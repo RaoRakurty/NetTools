@@ -1,0 +1,1386 @@
+NetOps360 demo  run 20261129T091320Z  mode: DISRUPTIVE
+git cda55ad dirty=yes  host load: 0.90 1.11 1.17
+evidence: artifacts/evidence/demo/20261129T091320Z
+
+==============================================================================
+[01/25] doctor    (09:13:20Z)
+==============================================================================
+EXPECTED: read-only host checks (uv, python, docker, containerlab, RAM, disk, load) all OK or WARN with reason
+$ make -s doctor
+CHECK            STATUS  DETAIL
+---------------  ------  ------
+uv               OK      uv 0.13.10 (x86_64-unknown-linux-gnu)
+python (venv)    OK      Python 3.12.16
+python (doctor)  OK      3.10.12; project pin 3.12
+docker           OK      Docker version 29.10.1, build c48360f
+docker socket    OK      /var/run/docker.sock
+containerlab     OK      ⣴⡾⠛⠛⠖ ⢠⣶⠟⠛⢷⣦ ⢸⣿⣧  ⣿ ⠘⠛⢻⡟⠛⠛  ⣾⣿⡀  ⣿⡇ ⣿⣿⡄ ⢸⡇ ⣿⡟⠛⠛⠃⢸⣿⠛⠛⣷⡄ [38;2;0;201;255m⣿⡇[0m      [38;2;0;201;255m⣿⡇[0m    
+memory           OK      27.7 GiB available of 31.3 GiB
+disk             OK      128.2 GiB free at /home/rao/projects/NetTools
+load             OK      0.90 1.11 1.17 on 4 CPUs
+[exit 0]
+--> step 01 ok [LIVE] in 0s
+
+==============================================================================
+[02/25] pinned SONiC build identity    (09:13:20Z)
+==============================================================================
+EXPECTED: intent pins docker-sonic-vs:202511; every switch reports branch 202511, build 1290417, asic vs
+$ grep -nE switch_image(_id|_digest)?: intent/fabric.yml
+10:  switch_image: "docker-sonic-vs:202511"
+11:  switch_image_digest: null # pinned after image discovery (Slice B)
+[exit 0]
+$ docker image inspect --format {{.Id}} {{.RepoTags}} docker-sonic-vs:202511
+sha256:917ac32e2840184dfcd05c2acdd90df0003ad84db4481ffd1eba27d81f5e04ee [docker-sonic-vs:202511]
+[exit 0]
+$ docker exec clab-netops360-full-spine1 cat /etc/sonic/sonic_version.yml | grep -E 'branch|build_number|build_date|commit_id|asic_type'
+spine1  asic_type: vs commit_id: '199608ef8' branch: '202511' build_date: Sat Nov 28 14:55:42 UTC 2026 build_number: 1290417 sonic_os_version: 13 
+$ docker exec clab-netops360-full-spine2 cat /etc/sonic/sonic_version.yml | grep -E 'branch|build_number|build_date|commit_id|asic_type'
+spine2  asic_type: vs commit_id: '199608ef8' branch: '202511' build_date: Sat Nov 28 14:55:42 UTC 2026 build_number: 1290417 sonic_os_version: 13 
+$ docker exec clab-netops360-full-leaf1 cat /etc/sonic/sonic_version.yml | grep -E 'branch|build_number|build_date|commit_id|asic_type'
+leaf1   asic_type: vs commit_id: '199608ef8' branch: '202511' build_date: Sat Nov 28 14:55:42 UTC 2026 build_number: 1290417 sonic_os_version: 13 
+$ docker exec clab-netops360-full-leaf2 cat /etc/sonic/sonic_version.yml | grep -E 'branch|build_number|build_date|commit_id|asic_type'
+leaf2   asic_type: vs commit_id: '199608ef8' branch: '202511' build_date: Sat Nov 28 14:55:42 UTC 2026 build_number: 1290417 sonic_os_version: 13 
+$ docker exec clab-netops360-full-leaf3 cat /etc/sonic/sonic_version.yml | grep -E 'branch|build_number|build_date|commit_id|asic_type'
+leaf3   asic_type: vs commit_id: '199608ef8' branch: '202511' build_date: Sat Nov 28 14:55:42 UTC 2026 build_number: 1290417 sonic_os_version: 13 
+--> step 02 ok [LIVE] in 0s
+
+==============================================================================
+[03/25] minimal lab    (09:13:20Z)
+==============================================================================
+EXPECTED: minimal lab: 1 spine, 2 leaves, 2 hosts; bootstrap, idempotent re-run, 31/31 gate incl. bypass test
+-- would run: make lab-down LAB_ENV=full; make lab-up-minimal; netops lab validate --env minimal;
+--            make lab-down LAB_ENV=minimal; make lab-up   (needs DEMO_DISRUPTIVE=1 DEMO_REBUILD_LAB=1)
+-- the minimal and full labs share the management subnet, so they cannot run side by side
+
+>>> SHOWN FROM RECORDED EVIDENCE (not executed live in this demo): destroying the running full lab is out of scope for a non-disruptive demo
+evidence bundle artifacts/evidence/milestones/slice-b/20261129T053100Z-6d72a3ba8995 verified OK
+  bundle      artifacts/evidence/milestones/slice-b/20261129T053100Z-6d72a3ba8995
+  operation   lab-bootstrap  status passed  env minimal  platform sonic-vs
+  finished    2026-11-29T05:32:49Z  git e190f41fc0e6
+  checks      11/11 passed
+evidence bundle artifacts/evidence/milestones/slice-b/20261129T053255Z-b930b88a1bc1 verified OK
+  bundle      artifacts/evidence/milestones/slice-b/20261129T053255Z-b930b88a1bc1
+  operation   lab-bootstrap  status passed  env minimal  platform sonic-vs
+  finished    2026-11-29T05:33:33Z  git e190f41fc0e6
+  checks      11/11 passed
+evidence bundle artifacts/evidence/milestones/slice-b/20261129T053334Z-4cf56231eecf verified OK
+  bundle      artifacts/evidence/milestones/slice-b/20261129T053334Z-4cf56231eecf
+  operation   lab-validate  status passed  env minimal  platform sonic-vs
+  finished    2026-11-29T05:33:54Z  git e190f41fc0e6
+  checks      31/31 passed
+<<< end of recorded evidence
+--> step 03 ok [RECORDED] in 2s
+
+==============================================================================
+[04/25] full lab    (09:13:22Z)
+==============================================================================
+EXPECTED: 8 containers running (2 spines, 3 leaves, 3 hosts); services RUNNING and BGP Established on all 5 switches
+$ .venv/bin/netops lab status --env full
+clab-netops360-full-host1        running  Up 4 hours               alpine:3.22
+clab-netops360-full-host2        running  Up 4 hours               alpine:3.22
+clab-netops360-full-host3        running  Up 4 hours               alpine:3.22
+clab-netops360-full-leaf1        running  Up 4 hours               docker-sonic-vs:202511
+clab-netops360-full-leaf2        running  Up 4 hours               docker-sonic-vs:202511
+clab-netops360-full-leaf3        running  Up 4 hours               docker-sonic-vs:202511
+clab-netops360-full-spine1       running  Up 4 hours               docker-sonic-vs:202511
+clab-netops360-full-spine2       running  Up 4 hours               docker-sonic-vs:202511
+[exit 0]
+$ .venv/bin/netops lab health --env full
+[PASS] services-running     leaf1 {'required': ['redis-server', 'syncd', 'orchagent', 'portsyncd', 'portmgrd', 'intfmgrd', 'fpmsyncd', 'zebra', 'bgpd'], 'bad': {}}
+[PASS] bgp-established      leaf1 {'peers': [{'peer_ip': '10.0.0.0', 'peer_device': 'spine1', 'remote_as': 65000, 'state': 'Established', 'pfx_rcd': 5}, {'peer_ip': '10.0.0.6', 'peer_device': 'spine2', 'remote_as': 65000, 'state': 'Established', 'pfx_rcd': 5}], 'unexpected': []}
+[PASS] services-running     leaf2 {'required': ['redis-server', 'syncd', 'orchagent', 'portsyncd', 'portmgrd', 'intfmgrd', 'fpmsyncd', 'zebra', 'bgpd'], 'bad': {}}
+[PASS] bgp-established      leaf2 {'peers': [{'peer_ip': '10.0.0.2', 'peer_device': 'spine1', 'remote_as': 65000, 'state': 'Established', 'pfx_rcd': 5}, {'peer_ip': '10.0.0.8', 'peer_device': 'spine2', 'remote_as': 65000, 'state': 'Established', 'pfx_rcd': 5}], 'unexpected': []}
+[PASS] services-running     leaf3 {'required': ['redis-server', 'syncd', 'orchagent', 'portsyncd', 'portmgrd', 'intfmgrd', 'fpmsyncd', 'zebra', 'bgpd'], 'bad': {}}
+[PASS] bgp-established      leaf3 {'peers': [{'peer_ip': '10.0.0.10', 'peer_device': 'spine2', 'remote_as': 65000, 'state': 'Established', 'pfx_rcd': 5}, {'peer_ip': '10.0.0.4', 'peer_device': 'spine1', 'remote_as': 65000, 'state': 'Established', 'pfx_rcd': 5}], 'unexpected': []}
+[PASS] services-running     spine1 {'required': ['redis-server', 'syncd', 'orchagent', 'portsyncd', 'portmgrd', 'intfmgrd', 'fpmsyncd', 'zebra', 'bgpd'], 'bad': {}}
+[PASS] bgp-established      spine1 {'peers': [{'peer_ip': '10.0.0.1', 'peer_device': 'leaf1', 'remote_as': 65001, 'state': 'Established', 'pfx_rcd': 2}, {'peer_ip': '10.0.0.3', 'peer_device': 'leaf2', 'remote_as': 65002, 'state': 'Established', 'pfx_rcd': 2}, {'peer_ip': '10.0.0.5', 'peer_device': 'leaf3', 'remote_as': 65003, 'state': 'Established', 'pfx_rcd': 2}], 'unexpected': []}
+[PASS] services-running     spine2 {'required': ['redis-server', 'syncd', 'orchagent', 'portsyncd', 'portmgrd', 'intfmgrd', 'fpmsyncd', 'zebra', 'bgpd'], 'bad': {}}
+[PASS] bgp-established      spine2 {'peers': [{'peer_ip': '10.0.0.11', 'peer_device': 'leaf3', 'remote_as': 65003, 'state': 'Established', 'pfx_rcd': 2}, {'peer_ip': '10.0.0.7', 'peer_device': 'leaf1', 'remote_as': 65001, 'state': 'Established', 'pfx_rcd': 2}, {'peer_ip': '10.0.0.9', 'peer_device': 'leaf2', 'remote_as': 65002, 'state': 'Established', 'pfx_rcd': 2}], 'unexpected': []}
+[exit 0]
+--> step 04 ok [LIVE] in 2s
+
+==============================================================================
+[05/25] six BGP adjacencies    (09:13:24Z)
+==============================================================================
+EXPECTED: each spine has 3 Established eBGP neighbors (one per leaf): 6 adjacencies = 12 device-side views
+$ docker exec clab-netops360-full-spine1 vtysh -c show bgp ipv4 unicast summary
+BGP router identifier 10.255.0.1, local AS number 65000 VRF default vrf-id 0
+BGP table version 63
+RIB entries 13, using 1664 bytes of memory
+Peers 3, using 71 KiB of memory
+
+Neighbor        V         AS   MsgRcvd   MsgSent   TblVer  InQ OutQ  Up/Down State/PfxRcd   PfxSnt Desc
+10.0.0.1        4      65001      2937      2939       63    0    0 00:49:41            2        7 leaf1:Ethernet0
+10.0.0.3        4      65002      2868      2876       63    0    0 02:17:11            2        7 leaf2:Ethernet0
+10.0.0.5        4      65003      2845      2854       63    0    0 02:16:40            2        7 leaf3:Ethernet0
+
+Total number of neighbors 3
+[exit 0]
+$ docker exec clab-netops360-full-spine2 vtysh -c show bgp ipv4 unicast summary
+BGP router identifier 10.255.0.2, local AS number 65000 VRF default vrf-id 0
+BGP table version 51
+RIB entries 13, using 1664 bytes of memory
+Peers 3, using 71 KiB of memory
+
+Neighbor        V         AS   MsgRcvd   MsgSent   TblVer  InQ OutQ  Up/Down State/PfxRcd   PfxSnt Desc
+10.0.0.7        4      65001      3015      2996       51    0    0 02:22:57            2        7 leaf1:Ethernet4
+10.0.0.9        4      65002      2866      2867       51    0    0 02:17:07            2        7 leaf2:Ethernet4
+10.0.0.11       4      65003      2814      2830       51    0    0 00:53:22            2        7 leaf3:Ethernet4
+
+Total number of neighbors 3
+[exit 0]
+-- exporter: sum(netops_bgp_neighbor_up) = 12 (expected 12)
+--> step 05 ok [LIVE] in 0s
+
+==============================================================================
+[06/25] host connectivity    (09:13:24Z)
+==============================================================================
+EXPECTED: every host pair pings across the fabric (data interfaces only, never mgmt eth0)
+$ docker exec clab-netops360-full-host1 ping -c 3 -W 2 192.168.20.10
+PING 192.168.20.10 (192.168.20.10): 56 data bytes
+64 bytes from 192.168.20.10: seq=0 ttl=61 time=0.555 ms
+64 bytes from 192.168.20.10: seq=1 ttl=61 time=0.990 ms
+64 bytes from 192.168.20.10: seq=2 ttl=61 time=1.329 ms
+
+--- 192.168.20.10 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 0.555/0.958/1.329 ms
+[exit 0]
+$ docker exec clab-netops360-full-host1 ping -c 3 -W 2 192.168.30.10
+PING 192.168.30.10 (192.168.30.10): 56 data bytes
+64 bytes from 192.168.30.10: seq=0 ttl=61 time=0.894 ms
+64 bytes from 192.168.30.10: seq=1 ttl=61 time=0.629 ms
+64 bytes from 192.168.30.10: seq=2 ttl=61 time=1.443 ms
+
+--- 192.168.30.10 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 0.629/0.988/1.443 ms
+[exit 0]
+$ docker exec clab-netops360-full-host2 ping -c 3 -W 2 192.168.30.10
+PING 192.168.30.10 (192.168.30.10): 56 data bytes
+64 bytes from 192.168.30.10: seq=0 ttl=61 time=0.736 ms
+64 bytes from 192.168.30.10: seq=1 ttl=61 time=0.919 ms
+64 bytes from 192.168.30.10: seq=2 ttl=61 time=0.661 ms
+
+--- 192.168.30.10 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 0.661/0.772/0.919 ms
+[exit 0]
+--> step 06 ok [LIVE] in 6s
+
+==============================================================================
+[07/25] bypass negative test    (09:13:30Z)
+==============================================================================
+EXPECTED: host default route points at its leaf (eth1); with the leaf's uplinks shut, host pings FAIL 100%
+$ docker exec clab-netops360-full-host1 ip route
+default via 192.168.10.1 dev eth1 
+172.30.100.0/24 dev eth0 scope link  src 172.30.100.31 
+192.168.10.0/24 dev eth1 scope link  src 192.168.10.10 
+[exit 0]
+$ .venv/bin/netops scenario run fabric-isolation --env full --param leaf=leaf1
+scenario fabric-isolation {'leaf': 'leaf1'} authorized by env NETOPS360_ALLOW_FAULTS=1
+blast radius: {'devices': ['leaf1', 'spine1', 'spine2'], 'links': ['spine1-leaf1', 'spine2-leaf1'], 'traffic': 'all traffic to/from the host behind leaf1'}
+[PASS] pre:bgp-established                  leaf1
+[PASS] pre:bgp-established                  leaf2
+[PASS] pre:bgp-established                  leaf3
+[PASS] pre:bgp-established                  spine1
+[PASS] pre:bgp-established                  spine2
+[PASS] pre:routes-frr-kernel-appl-asic      leaf1
+[PASS] pre:ecmp-asic                        leaf1
+[PASS] pre:routes-frr-kernel-appl-asic      leaf2
+[PASS] pre:ecmp-asic                        leaf2
+[PASS] pre:routes-frr-kernel-appl-asic      leaf3
+[PASS] pre:ecmp-asic                        leaf3
+[PASS] pre:host-ping                        host1
+[PASS] pre:host-ping                        host1
+[PASS] pre:host-ping                        host2
+[PASS] pre:host-ping                        host2
+[PASS] pre:host-ping                        host3
+[PASS] pre:host-ping                        host3
+[PASS] pre:leaf-two-uplinks-established     leaf1
+[PASS] pre:target-ports-admin-up            leaf1
+  leaf1: config interface shutdown Ethernet0 (0.58s)
+  leaf1: config interface shutdown Ethernet4 (0.37s)
+  leaf1:bgp->spine1            0.77s
+  leaf1:bgp->spine2            1.09s
+  leaf1:frr                    1.78s
+  leaf1:kernel                 1.13s
+  leaf1:appl_db                1.64s
+  leaf1:asic_db                1.33s
+[PASS] fabric-isolation-ping-fails          host1
+[PASS] fabric-isolation-ping-fails          host1
+[PASS] fabric-isolation-ping-fails          host2
+[PASS] fabric-isolation-ping-fails          host3
+  leaf1: config interface startup Ethernet0 (rc=0)
+  leaf1: config interface startup Ethernet4 (rc=0)
+  leaf1:bgp->spine1            1.08s
+  spine1:bgp->leaf1            1.13s
+  leaf1:bgp->spine2            1.90s
+  spine2:bgp->leaf1            1.76s
+  leaf1:frr                    3.08s
+  leaf1:kernel                 3.42s
+  leaf1:appl_db                3.45s
+  leaf1:asic_db                3.95s
+  leaf2:frr                    2.69s
+  leaf2:kernel                 2.70s
+  leaf2:appl_db                2.41s
+  leaf2:asic_db                3.32s
+  leaf3:frr                    2.34s
+  leaf3:kernel                 2.68s
+  leaf3:appl_db                2.33s
+  leaf3:asic_db                3.30s
+[PASS] post:restored-ports-admin-up         leaf1
+[PASS] post:bgp-established                 leaf1
+[PASS] post:bgp-established                 leaf2
+[PASS] post:bgp-established                 leaf3
+[PASS] post:bgp-established                 spine1
+[PASS] post:bgp-established                 spine2
+[PASS] post:routes-frr-kernel-appl-asic     leaf1
+[PASS] post:ecmp-asic                       leaf1
+[PASS] post:routes-frr-kernel-appl-asic     leaf2
+[PASS] post:ecmp-asic                       leaf2
+[PASS] post:routes-frr-kernel-appl-asic     leaf3
+[PASS] post:ecmp-asic                       leaf3
+[PASS] post:host-ping                       host1
+[PASS] post:host-ping                       host1
+[PASS] post:host-ping                       host2
+[PASS] post:host-ping                       host2
+[PASS] post:host-ping                       host3
+[PASS] post:host-ping                       host3
+[PASS] post:running-vs-intended             leaf1
+[PASS] post:saved-equals-running            leaf1
+[PASS] expect:isolated-host-unreachable     leaf1
+[PASS] expect:restored-ecmp-and-reachability leaf1
+scenario fabric-isolation: passed
+evidence bundle: artifacts/evidence/20261129T091331Z-6589525a5161 (status passed)
+[exit 0]
+--> step 07 ok [LIVE] in 64s
+
+==============================================================================
+[08/25] intent change    (09:14:34Z)
+==============================================================================
+EXPECTED: policies.yml gains a deny for unused TEST-NET-2 on import: FRR config changes on 5 switches, no intended prefix affected
+$ .venv/bin/netops maintenance add --devices spine1,spine2,leaf1,leaf2,leaf3 --duration 3600 --reason demo intent change
+maintenance ab1be5a2a4484b869dfce72e8841ef46 ['leaf1', 'leaf2', 'leaf3', 'spine1', 'spine2'] until 2026-11-29T10:14:35.069Z
+[exit 0]
+$ git diff -- intent/policies.yml
+diff --git a/intent/policies.yml b/intent/policies.yml
+index e91b495..6e3e82d 100644
+--- a/intent/policies.yml
++++ b/intent/policies.yml
+@@ -22,6 +22,9 @@ prefix_sets:
+   - name: DEFAULT_ROUTE
+     entries:
+       - { prefix: 0.0.0.0/0 }
++  - name: DEMO_TEST_NET # DEMO ONLY (reverted): TEST-NET-2, never used
++    entries:
++      - { prefix: 198.51.100.0/24 }
+ 
+ policies:
+   - name: FABRIC-EXPORT
+@@ -39,6 +42,7 @@ policies:
+     rules:
+       - { seq: 10, action: deny, match_prefix_set: MGMT }
+       - { seq: 20, action: deny, match_prefix_set: DEFAULT_ROUTE }
++      - { seq: 25, action: deny, match_prefix_set: DEMO_TEST_NET }
+       - { seq: 30, action: deny, match_prefix_set: FABRIC_P2P }
+       - { seq: 40, action: permit, match_prefix_set: LOOPBACKS }
+       - { seq: 50, action: permit, match_prefix_set: HOST_SUBNETS }
+[exit 0]
+$ .venv/bin/netops intent validate --env all
+intent OK: environment full (intent-sha256 ff3b159248448a350e769be168db0dc9a3294d4b8f01fe485f7714caec615a6f)
+intent OK: environment full-gnmi (intent-sha256 ff3b159248448a350e769be168db0dc9a3294d4b8f01fe485f7714caec615a6f)
+intent OK: environment minimal (intent-sha256 ff3b159248448a350e769be168db0dc9a3294d4b8f01fe485f7714caec615a6f)
+[exit 0]
+$ .venv/bin/netops generate --env all
+generated: artifacts/generated/full (24 files)
+generated: artifacts/generated/full-gnmi (25 files)
+generated: artifacts/generated/minimal (17 files)
+[exit 0]
+$ git diff --stat -- artifacts/generated
+ artifacts/generated/full-gnmi/ansible/inventory.yml  |  2 +-
+ .../full-gnmi/containerlab/topology.clab.yml         |  2 +-
+ artifacts/generated/full-gnmi/manifest.json          | 20 ++++++++++----------
+ artifacts/generated/full-gnmi/sonic/README.txt       |  2 +-
+ artifacts/generated/full-gnmi/sonic/leaf1/frr.conf   |  7 ++++++-
+ artifacts/generated/full-gnmi/sonic/leaf2/frr.conf   |  7 ++++++-
+ artifacts/generated/full-gnmi/sonic/leaf3/frr.conf   |  7 ++++++-
+ artifacts/generated/full-gnmi/sonic/spine1/frr.conf  |  7 ++++++-
+ artifacts/generated/full-gnmi/sonic/spine2/frr.conf  |  7 ++++++-
+ artifacts/generated/full-gnmi/telemetry/gnmic.yml    |  2 +-
+ artifacts/generated/full/ansible/inventory.yml       |  2 +-
+ .../generated/full/containerlab/topology.clab.yml    |  2 +-
+ artifacts/generated/full/manifest.json               | 18 +++++++++---------
+ artifacts/generated/full/sonic/README.txt            |  2 +-
+ artifacts/generated/full/sonic/leaf1/frr.conf        |  7 ++++++-
+ artifacts/generated/full/sonic/leaf2/frr.conf        |  7 ++++++-
+ artifacts/generated/full/sonic/leaf3/frr.conf        |  7 ++++++-
+ artifacts/generated/full/sonic/spine1/frr.conf       |  7 ++++++-
+ artifacts/generated/full/sonic/spine2/frr.conf       |  7 ++++++-
+ artifacts/generated/minimal/ansible/inventory.yml    |  2 +-
+ .../generated/minimal/containerlab/topology.clab.yml |  2 +-
+ artifacts/generated/minimal/manifest.json            | 14 +++++++-------
+ artifacts/generated/minimal/sonic/README.txt         |  2 +-
+ artifacts/generated/minimal/sonic/leaf1/frr.conf     |  7 ++++++-
+ artifacts/generated/minimal/sonic/leaf2/frr.conf     |  7 ++++++-
+ artifacts/generated/minimal/sonic/spine1/frr.conf    |  7 ++++++-
+ 26 files changed, 114 insertions(+), 49 deletions(-)
+[exit 0]
+--> step 08 ok [LIVE] in 2s
+
+==============================================================================
+[09/25] deterministic generation    (09:14:36Z)
+==============================================================================
+EXPECTED: generate --check finds no drift; two independent renders are byte-identical (same manifest sha256)
+$ .venv/bin/netops generate --env all --check
+up to date: artifacts/generated/full (24 files)
+up to date: artifacts/generated/full-gnmi (25 files)
+up to date: artifacts/generated/minimal (17 files)
+[exit 0]
+$ .venv/bin/netops generate --env full --output-dir tmp/demo-work.Acw1eL/gen-a
+generated: tmp/demo-work.Acw1eL/gen-a/full (24 files)
+[exit 0]
+$ .venv/bin/netops generate --env full --output-dir tmp/demo-work.Acw1eL/gen-b
+generated: tmp/demo-work.Acw1eL/gen-b/full (24 files)
+[exit 0]
+$ diff -r tmp/demo-work.Acw1eL/gen-a/full tmp/demo-work.Acw1eL/gen-b/full
+[exit 0]
+$ sha256sum tmp/demo-work.Acw1eL/gen-a/full/manifest.json tmp/demo-work.Acw1eL/gen-b/full/manifest.json artifacts/generated/full/manifest.json
+8e9383492994e4f68624c063dcd92443e19669a3a25ebcdace02b3489aa95b20  tmp/demo-work.Acw1eL/gen-a/full/manifest.json
+8e9383492994e4f68624c063dcd92443e19669a3a25ebcdace02b3489aa95b20  tmp/demo-work.Acw1eL/gen-b/full/manifest.json
+8e9383492994e4f68624c063dcd92443e19669a3a25ebcdace02b3489aa95b20  artifacts/generated/full/manifest.json
+[exit 0]
+--> step 09 ok [LIVE] in 2s
+
+==============================================================================
+[10/25] plan/diff    (09:14:38Z)
+==============================================================================
+EXPECTED: plan: frr-apply on 5 switches, canary leaf first, spines in separate stages; diff shows only the new prefix-list + route-map entry
+$ .venv/bin/netops plan --env full --target all
+plan 2ebc03e28c38473cb19fa2dbaecf1674
+  digest     a22bcc1622bb264872de4d5906e47a3d105cc88d4b37c867cb88fb1a8b81d006
+  creator    rao  created 2026-11-29T09:14:38.436Z  expires 2026-11-29T09:44:38.436Z
+  git        cda55ad832e3 dirty=True
+  intent     ff3b159248448a35  manifest 8e9383492994e4f6
+  targets    leaf1, leaf2, leaf3, spine1, spine2
+  snapshot   1f6898d0b585e868da998a59d0734f893687fc64f0c508daafbcc8618868c617
+  diff       3482280329df826a420b1874d4395989d8edd47a18f55adc32c222c48186deb9  changed: ['leaf1', 'leaf2', 'leaf3', 'spine1', 'spine2']
+  prechecks  0b464e731b9f6b9194f2988fa6ce12fcabd6f82b4c70ef5b6bc9a631dfc610d9  45/45 passed
+  risk       medium  approval: single-approver
+  stages     canary:leaf1 | batch-1:leaf2,leaf3 | batch-2:spine1 | batch-3:spine2
+  operations 29 (15 writes)
+      1 canary   leaf1   backup
+      2 canary   leaf1   checkpoint
+      3 canary   leaf1   frr-apply {'lines': 4}
+      4 canary   leaf1   postcheck
+      5 canary   leaf1   persist
+      6 canary   (fabric) stage-gate
+      7 batch-1  leaf2   backup
+      8 batch-1  leaf2   checkpoint
+      9 batch-1  leaf2   frr-apply {'lines': 4}
+     10 batch-1  leaf2   postcheck
+     11 batch-1  leaf2   persist
+     12 batch-1  leaf3   backup
+     13 batch-1  leaf3   checkpoint
+     14 batch-1  leaf3   frr-apply {'lines': 4}
+     15 batch-1  leaf3   postcheck
+     16 batch-1  leaf3   persist
+     17 batch-1  (fabric) stage-gate
+     18 batch-2  spine1  backup
+     19 batch-2  spine1  checkpoint
+     20 batch-2  spine1  frr-apply {'lines': 4}
+     21 batch-2  spine1  postcheck
+     22 batch-2  spine1  persist
+     23 batch-2  (fabric) stage-gate
+     24 batch-3  spine2  backup
+     25 batch-3  spine2  checkpoint
+     26 batch-3  spine2  frr-apply {'lines': 4}
+     27 batch-3  spine2  postcheck
+     28 batch-3  spine2  persist
+     29 batch-3  (fabric) stage-gate
+job 05702389eddf4c4e9e5cf220863ecc73 state WAITING_APPROVAL
+evidence bundle: /home/rao/projects/NetTools/artifacts/evidence/20261129T091438Z-b6c94b43f397
+[exit 0]
+-- plan 2ebc03e28c38473cb19fa2dbaecf1674 digest a22bcc1622bb264872de4d5906e47a3d105cc88d4b37c867cb88fb1a8b81d006 operations 29
+$ .venv/bin/netops diff --plan 2ebc03e28c38473cb19fa2dbaecf1674
+plan 2ebc03e28c38473cb19fa2dbaecf1674 digest a22bcc1622bb264872de4d5906e47a3d105cc88d4b37c867cb88fb1a8b81d006 (verified) diff 3482280329df826a420b1874d4395989d8edd47a18f55adc32c222c48186deb9
+--- leaf1
+  FRR       ip prefix-list DEMO_TEST_NET seq 10 permit 198.51.100.0/24
+  FRR       route-map FABRIC-IMPORT deny 25
+  FRR        match ip address prefix-list DEMO_TEST_NET
+  FRR       exit
+--- leaf2
+  FRR       ip prefix-list DEMO_TEST_NET seq 10 permit 198.51.100.0/24
+  FRR       route-map FABRIC-IMPORT deny 25
+  FRR        match ip address prefix-list DEMO_TEST_NET
+  FRR       exit
+--- leaf3
+  FRR       ip prefix-list DEMO_TEST_NET seq 10 permit 198.51.100.0/24
+  FRR       route-map FABRIC-IMPORT deny 25
+  FRR        match ip address prefix-list DEMO_TEST_NET
+  FRR       exit
+--- spine1
+  FRR       ip prefix-list DEMO_TEST_NET seq 10 permit 198.51.100.0/24
+  FRR       route-map FABRIC-IMPORT deny 25
+  FRR        match ip address prefix-list DEMO_TEST_NET
+  FRR       exit
+--- spine2
+  FRR       ip prefix-list DEMO_TEST_NET seq 10 permit 198.51.100.0/24
+  FRR       route-map FABRIC-IMPORT deny 25
+  FRR        match ip address prefix-list DEMO_TEST_NET
+  FRR       exit
+[exit 0]
+$ .venv/bin/netops plans verify 2ebc03e28c38473cb19fa2dbaecf1674
+plan 2ebc03e28c38473cb19fa2dbaecf1674 digest a22bcc1622bb264872de4d5906e47a3d105cc88d4b37c867cb88fb1a8b81d006 verified OK
+[exit 0]
+--> step 10 ok [LIVE] in 8s
+
+==============================================================================
+[11/25] approval    (09:14:46Z)
+==============================================================================
+EXPECTED: approval binds to the exact plan digest: a wrong digest is REFUSED
+$ .venv/bin/netops approve 2ebc03e28c38473cb19fa2dbaecf1674 --digest 0000000000000000000000000000000000000000000000000000000000000000 --reason demo: wrong digest    # expected to be REFUSED
+REFUSED (ApprovalError): approval digest 0000000000000000000000000000000000000000000000000000000000000000 does not match plan a22bcc1622bb264872de4d5906e47a3d105cc88d4b37c867cb88fb1a8b81d006
+[exit 4]
+$ .venv/bin/netops approve 2ebc03e28c38473cb19fa2dbaecf1674 --digest a22bcc1622bb264872de4d5906e47a3d105cc88d4b37c867cb88fb1a8b81d006 --reason demo: harmless TEST-NET-2 deny (reverted later)
+approval 20b2024467c045bf84b961f1b1938f71 for plan 2ebc03e28c38473cb19fa2dbaecf1674 digest a22bcc1622bb264872de4d5906e47a3d105cc88d4b37c867cb88fb1a8b81d006 by rao; expires 2026-11-29T09:44:38.436Z  [AUDIT FLAG: SELF-APPROVAL]
+[exit 0]
+--> step 11 ok [LIVE] in 1s
+
+==============================================================================
+[12/25] canary    (09:14:47Z)
+==============================================================================
+EXPECTED: worker: canary leaf first, postchecks pass, then remaining leaves, then spines one at a time; SUCCEEDED
+$ env PROFILE=lab scripts/netops-ctl.sh start worker
+worker started (pid 2795803, profile lab, log tmp/run/worker.log)
+[exit 0]
+$ .venv/bin/netops execute 2ebc03e28c38473cb19fa2dbaecf1674 --wait --timeout 1800
+queued job 05702389eddf4c4e9e5cf220863ecc73 (state APPROVED); the worker executes it
+job 05702389 APPROVED
+job 05702389 PRECHECKING
+job 05702389 RUNNING
+job 05702389 VALIDATING
+job 05702389 SUCCEEDED
+job 05702389eddf4c4e9e5cf220863ecc73 kind=change state=SUCCEEDED plan=2ebc03e28c38473cb19fa2dbaecf1674
+  executed_by=rao approval=20b2024467c045bf84b961f1b1938f71 write_phase=verified last_safe_step=28:persist:spine2
+  transitions:
+    2026-11-29T09:14:46.099Z  -                 -> CREATED           rao: plan saved
+    2026-11-29T09:14:46.099Z  CREATED           -> PLANNED           rao: plan digest a22bcc1622bb264872de4d5906e47a3d105cc88d4b37c867cb88fb1a8b81d006
+    2026-11-29T09:14:46.099Z  PLANNED           -> WAITING_APPROVAL  rao: awaiting approval
+    2026-11-29T09:14:47.709Z  WAITING_APPROVAL  -> APPROVED          rao: approval 20b2024467c045bf84b961f1b1938f71
+    2026-11-29T09:14:52.247Z  APPROVED          -> ACQUIRING_LOCKS   worker-EVE-NG-2795803-ad7fed: targets ['leaf1', 'leaf2', 'leaf3', 'spine1', 'spine2']
+    2026-11-29T09:14:52.295Z  ACQUIRING_LOCKS   -> PRECHECKING       worker-EVE-NG-2795803-ad7fed: locks held, fencing tokens {'leaf1': 35, 'leaf2': 36, 'leaf3': 37, 'spine1': 38, 'spine2': 39}
+    2026-11-29T09:15:16.921Z  PRECHECKING       -> RUNNING           worker-EVE-NG-2795803-ad7fed: 29 operations
+    2026-11-29T09:16:40.600Z  RUNNING           -> VALIDATING        worker-EVE-NG-2795803-ad7fed: all stages complete
+    2026-11-29T09:17:24.174Z  VALIDATING        -> SUCCEEDED         worker-EVE-NG-2795803-ad7fed: writes issued: 25
+[exit 0]
+$ .venv/bin/netops jobs show 05702389eddf4c4e9e5cf220863ecc73
+job 05702389eddf4c4e9e5cf220863ecc73 kind=change state=SUCCEEDED plan=2ebc03e28c38473cb19fa2dbaecf1674
+  executed_by=rao approval=20b2024467c045bf84b961f1b1938f71 write_phase=verified last_safe_step=28:persist:spine2
+  transitions:
+    2026-11-29T09:14:46.099Z  -                 -> CREATED           rao: plan saved
+    2026-11-29T09:14:46.099Z  CREATED           -> PLANNED           rao: plan digest a22bcc1622bb264872de4d5906e47a3d105cc88d4b37c867cb88fb1a8b81d006
+    2026-11-29T09:14:46.099Z  PLANNED           -> WAITING_APPROVAL  rao: awaiting approval
+    2026-11-29T09:14:47.709Z  WAITING_APPROVAL  -> APPROVED          rao: approval 20b2024467c045bf84b961f1b1938f71
+    2026-11-29T09:14:52.247Z  APPROVED          -> ACQUIRING_LOCKS   worker-EVE-NG-2795803-ad7fed: targets ['leaf1', 'leaf2', 'leaf3', 'spine1', 'spine2']
+    2026-11-29T09:14:52.295Z  ACQUIRING_LOCKS   -> PRECHECKING       worker-EVE-NG-2795803-ad7fed: locks held, fencing tokens {'leaf1': 35, 'leaf2': 36, 'leaf3': 37, 'spine1': 38, 'spine2': 39}
+    2026-11-29T09:15:16.921Z  PRECHECKING       -> RUNNING           worker-EVE-NG-2795803-ad7fed: 29 operations
+    2026-11-29T09:16:40.600Z  RUNNING           -> VALIDATING        worker-EVE-NG-2795803-ad7fed: all stages complete
+    2026-11-29T09:17:24.174Z  VALIDATING        -> SUCCEEDED         worker-EVE-NG-2795803-ad7fed: writes issued: 25
+[exit 0]
+--> step 12 ok [LIVE] in 158s
+
+==============================================================================
+[13/25] validation    (09:17:25Z)
+==============================================================================
+EXPECTED: non-disruptive full suite: 50/50 (identity, mapping, services, IPs, 12 BGP views, routes FRR/kernel/APPL_DB/ASIC_DB ECMP, host pairs, running=intended, saved=running)
+$ .venv/bin/netops validate --suite full --env full
+[PASS] sonic-identity                   leaf1
+[PASS] interface-mapping                leaf1
+[PASS] services-running                 leaf1
+[PASS] interfaces-and-ips               leaf1
+[PASS] bgp-established                  leaf1
+[PASS] routes-frr-kernel-appl-asic      leaf1
+[PASS] ecmp-asic                        leaf1
+[PASS] running-vs-intended              leaf1
+[PASS] saved-equals-running             leaf1
+[PASS] sonic-identity                   leaf2
+[PASS] interface-mapping                leaf2
+[PASS] services-running                 leaf2
+[PASS] interfaces-and-ips               leaf2
+[PASS] bgp-established                  leaf2
+[PASS] routes-frr-kernel-appl-asic      leaf2
+[PASS] ecmp-asic                        leaf2
+[PASS] running-vs-intended              leaf2
+[PASS] saved-equals-running             leaf2
+[PASS] sonic-identity                   leaf3
+[PASS] interface-mapping                leaf3
+[PASS] services-running                 leaf3
+[PASS] interfaces-and-ips               leaf3
+[PASS] bgp-established                  leaf3
+[PASS] routes-frr-kernel-appl-asic      leaf3
+[PASS] ecmp-asic                        leaf3
+[PASS] running-vs-intended              leaf3
+[PASS] saved-equals-running             leaf3
+[PASS] sonic-identity                   spine1
+[PASS] interface-mapping                spine1
+[PASS] services-running                 spine1
+[PASS] interfaces-and-ips               spine1
+[PASS] bgp-established                  spine1
+[PASS] running-vs-intended              spine1
+[PASS] saved-equals-running             spine1
+[PASS] sonic-identity                   spine2
+[PASS] interface-mapping                spine2
+[PASS] services-running                 spine2
+[PASS] interfaces-and-ips               spine2
+[PASS] bgp-established                  spine2
+[PASS] running-vs-intended              spine2
+[PASS] saved-equals-running             spine2
+[PASS] host-data-interface              host1
+[PASS] host-data-interface              host2
+[PASS] host-data-interface              host3
+[PASS] host-ping                        host1
+[PASS] host-ping                        host2
+[PASS] host-ping                        host1
+[PASS] host-ping                        host3
+[PASS] host-ping                        host2
+[PASS] host-ping                        host3
+50/50 checks passed
+evidence bundle: /home/rao/projects/NetTools/artifacts/evidence/20261129T091726Z-4007bdddfc89 (status passed)
+[exit 0]
+--> step 13 ok [LIVE] in 25s
+
+==============================================================================
+[14/25] no-op reapply    (09:17:50Z)
+==============================================================================
+EXPECTED: re-planning the same intent yields 0 operations; executing it writes nothing (idempotent)
+$ .venv/bin/netops plan --env full --target all
+plan 82d9fbf3c0374776beac2a3011cbb3d4
+  digest     42b939f00d2c3184969c678524ebdb9bf9792e00ae9e6124527469a6b239b7ea
+  creator    rao  created 2026-11-29T09:17:51.635Z  expires 2026-11-29T09:47:51.635Z
+  git        cda55ad832e3 dirty=True
+  intent     ff3b159248448a35  manifest 8e9383492994e4f6
+  targets    leaf1, leaf2, leaf3, spine1, spine2
+  snapshot   bcb76fc0a357a1ced7b23f22076b0b63f604415f2ecf6d09ad9f8336cad14b63
+  diff       a33220a11e7cd082591b448bdf1a90e2108bd334e53c842ce8f89906a516b383  changed: none
+  prechecks  0b464e731b9f6b9194f2988fa6ce12fcabd6f82b4c70ef5b6bc9a631dfc610d9  45/45 passed
+  risk       none  approval: none
+  stages     
+  operations 0 (0 writes)
+job bb2ad6ba873e449d8dffa04abafc970f state APPROVED
+evidence bundle: /home/rao/projects/NetTools/artifacts/evidence/20261129T091751Z-151c38aace31
+[exit 0]
+-- plan 82d9fbf3c0374776beac2a3011cbb3d4 operations 0
+$ .venv/bin/netops execute 82d9fbf3c0374776beac2a3011cbb3d4 --wait --timeout 600
+queued job bb2ad6ba873e449d8dffa04abafc970f (state APPROVED); the worker executes it
+job bb2ad6ba APPROVED
+job bb2ad6ba PRECHECKING
+job bb2ad6ba VALIDATING
+job bb2ad6ba SUCCEEDED
+job bb2ad6ba873e449d8dffa04abafc970f kind=change state=SUCCEEDED plan=82d9fbf3c0374776beac2a3011cbb3d4
+  executed_by=rao approval=None write_phase=none last_safe_step=None
+  transitions:
+    2026-11-29T09:17:59.665Z  -                 -> CREATED           rao: plan saved
+    2026-11-29T09:17:59.666Z  CREATED           -> PLANNED           rao: plan digest 42b939f00d2c3184969c678524ebdb9bf9792e00ae9e6124527469a6b239b7ea
+    2026-11-29T09:17:59.666Z  PLANNED           -> APPROVED          system: empty change: no approval
+    2026-11-29T09:18:01.222Z  APPROVED          -> ACQUIRING_LOCKS   worker-EVE-NG-2795803-ad7fed: targets ['leaf1', 'leaf2', 'leaf3', 'spine1', 'spine2']
+    2026-11-29T09:18:01.261Z  ACQUIRING_LOCKS   -> PRECHECKING       worker-EVE-NG-2795803-ad7fed: locks held, fencing tokens {'leaf1': 40, 'leaf2': 41, 'leaf3': 42, 'spine1': 43, 'spine2': 44}
+    2026-11-29T09:18:26.581Z  PRECHECKING       -> RUNNING           worker-EVE-NG-2795803-ad7fed: 0 operations
+    2026-11-29T09:18:26.600Z  RUNNING           -> VALIDATING        worker-EVE-NG-2795803-ad7fed: all stages complete
+    2026-11-29T09:19:10.344Z  VALIDATING        -> SUCCEEDED         worker-EVE-NG-2795803-ad7fed: writes issued: 0
+  result: {"devices_unchanged": ["leaf1", "leaf2", "leaf3", "spine1", "spine2"], "evidence": "/home/rao/projects/NetTools/artifacts/evidence/20261129T091801Z-bb2ad6ba873e449d8dffa04abafc970f", "final_state": "SUCCEEDED", "plan_digest": "42b939f00d2c3184969c678524ebdb9bf9792e00ae9e6124527469a6b239b7ea", "plan_id": "82d9fbf3c0374776beac2a3011cbb3d4", "state_digests": {"leaf1": {"changed": false, "end": "2d7808f084acc52d5c15dec63af70b089ed695c702f46abbb0c30323513b46fc", "plan": "2d7808f084acc52d5c15dec63af70b089ed695c702f46abbb0c30323513b46fc"}, "leaf2": {"changed": false, "end": "ec3a300a0f47988389e299527a83216b0602be4ebcf12d244c72fb2b8260c498", "plan": "ec3a300a0f47988389e299527a83216b0602be4ebcf12d244c72fb2b8260c498"}, "leaf3": {"changed": false, "end": "5fb30401e20abac09124a7a6f54c4e3e40a894eec387127701966f16578ec38a", "plan": "5fb30401e20abac09124a7a6f54c4e3e40a894eec387127701966f16578ec38a"}, "spine1": {"changed": false, "end": "5c7835c227717ccb48378541c3fa360d62db3c1264dc06548329e71e7d2fba18", "plan": "5c7835c227717ccb48378541c3fa360d62db3c1264dc06548329e71e7d2fba18"}, "spine2": {"changed": false, "end": "5d08eeb2fee3c8f2cc38d008523b10b37fd43f92707261205ea75a1043f4a4b4", "plan": "5d08eeb2fee3c8f2cc38d008523b10b37fd43f92707261205ea75a1043f4a4b4"}}, "touched_devices": [], "validation": {"checks_passed": 92, "checks_total": 92, "passed": true}, "writes_issued": 0}
+  evidence: /home/rao/projects/NetTools/artifacts/evidence/20261129T091801Z-bb2ad6ba873e449d8dffa04abafc970f
+[exit 0]
+$ .venv/bin/netops jobs show bb2ad6ba873e449d8dffa04abafc970f
+job bb2ad6ba873e449d8dffa04abafc970f kind=change state=SUCCEEDED plan=82d9fbf3c0374776beac2a3011cbb3d4
+  executed_by=rao approval=None write_phase=none last_safe_step=None
+  transitions:
+    2026-11-29T09:17:59.665Z  -                 -> CREATED           rao: plan saved
+    2026-11-29T09:17:59.666Z  CREATED           -> PLANNED           rao: plan digest 42b939f00d2c3184969c678524ebdb9bf9792e00ae9e6124527469a6b239b7ea
+    2026-11-29T09:17:59.666Z  PLANNED           -> APPROVED          system: empty change: no approval
+    2026-11-29T09:18:01.222Z  APPROVED          -> ACQUIRING_LOCKS   worker-EVE-NG-2795803-ad7fed: targets ['leaf1', 'leaf2', 'leaf3', 'spine1', 'spine2']
+    2026-11-29T09:18:01.261Z  ACQUIRING_LOCKS   -> PRECHECKING       worker-EVE-NG-2795803-ad7fed: locks held, fencing tokens {'leaf1': 40, 'leaf2': 41, 'leaf3': 42, 'spine1': 43, 'spine2': 44}
+    2026-11-29T09:18:26.581Z  PRECHECKING       -> RUNNING           worker-EVE-NG-2795803-ad7fed: 0 operations
+    2026-11-29T09:18:26.600Z  RUNNING           -> VALIDATING        worker-EVE-NG-2795803-ad7fed: all stages complete
+    2026-11-29T09:19:10.344Z  VALIDATING        -> SUCCEEDED         worker-EVE-NG-2795803-ad7fed: writes issued: 0
+  result: {"devices_unchanged": ["leaf1", "leaf2", "leaf3", "spine1", "spine2"], "evidence": "/home/rao/projects/NetTools/artifacts/evidence/20261129T091801Z-bb2ad6ba873e449d8dffa04abafc970f", "final_state": "SUCCEEDED", "plan_digest": "42b939f00d2c3184969c678524ebdb9bf9792e00ae9e6124527469a6b239b7ea", "plan_id": "82d9fbf3c0374776beac2a3011cbb3d4", "state_digests": {"leaf1": {"changed": false, "end": "2d7808f084acc52d5c15dec63af70b089ed695c702f46abbb0c30323513b46fc", "plan": "2d7808f084acc52d5c15dec63af70b089ed695c702f46abbb0c30323513b46fc"}, "leaf2": {"changed": false, "end": "ec3a300a0f47988389e299527a83216b0602be4ebcf12d244c72fb2b8260c498", "plan": "ec3a300a0f47988389e299527a83216b0602be4ebcf12d244c72fb2b8260c498"}, "leaf3": {"changed": false, "end": "5fb30401e20abac09124a7a6f54c4e3e40a894eec387127701966f16578ec38a", "plan": "5fb30401e20abac09124a7a6f54c4e3e40a894eec387127701966f16578ec38a"}, "spine1": {"changed": false, "end": "5c7835c227717ccb48378541c3fa360d62db3c1264dc06548329e71e7d2fba18", "plan": "5c7835c227717ccb48378541c3fa360d62db3c1264dc06548329e71e7d2fba18"}, "spine2": {"changed": false, "end": "5d08eeb2fee3c8f2cc38d008523b10b37fd43f92707261205ea75a1043f4a4b4", "plan": "5d08eeb2fee3c8f2cc38d008523b10b37fd43f92707261205ea75a1043f4a4b4"}}, "touched_devices": [], "validation": {"checks_passed": 92, "checks_total": 92, "passed": true}, "writes_issued": 0}
+  evidence: /home/rao/projects/NetTools/artifacts/evidence/20261129T091801Z-bb2ad6ba873e449d8dffa04abafc970f
+[exit 0]
+
+>>> SHOWN FROM RECORDED EVIDENCE (not executed live in this demo): the Slice D no-op second apply for comparison
+evidence bundle artifacts/evidence/milestones/slice-d/20261129T065912Z-bfc8d6e9cbaf497ca2f5d8d46287649b verified OK
+  bundle      artifacts/evidence/milestones/slice-d/20261129T065912Z-bfc8d6e9cbaf497ca2f5d8d46287649b
+  operation   change-execute  status succeeded  env full  platform sonic-vs
+  finished    2026-11-29T07:00:21Z  git 495af72b7f37
+  checks      92/92 passed
+<<< end of recorded evidence
+
+--- 14b: revert the demo intent change through the same pipeline ---
+$ .venv/bin/netops generate --env all
+generated: artifacts/generated/full (24 files)
+generated: artifacts/generated/full-gnmi (25 files)
+generated: artifacts/generated/minimal (17 files)
+[exit 0]
+$ git diff --exit-code --stat -- intent artifacts/generated
+[exit 0]
+$ .venv/bin/netops plan --env full --target all
+plan 902701604a8a4f989a8a3d77ea0828e2
+  digest     c34651430db7549638cdc426866fb97ed5072002be16ddf5f211037ed6b53fa2
+  creator    rao  created 2026-11-29T09:19:14.029Z  expires 2026-11-29T09:49:14.029Z
+  git        cda55ad832e3 dirty=True
+  intent     cf75e58d9be30dc9  manifest 08acf5d6f8022f53
+  targets    leaf1, leaf2, leaf3, spine1, spine2
+  snapshot   bcb76fc0a357a1ced7b23f22076b0b63f604415f2ecf6d09ad9f8336cad14b63
+  diff       fc7591bd709b85244e1d74388859aa42b3114004a7af847e2b0087e88e80b704  changed: ['leaf1', 'leaf2', 'leaf3', 'spine1', 'spine2']
+  prechecks  0b464e731b9f6b9194f2988fa6ce12fcabd6f82b4c70ef5b6bc9a631dfc610d9  45/45 passed
+  risk       medium  approval: single-approver
+  stages     canary:leaf1 | batch-1:leaf2,leaf3 | batch-2:spine1 | batch-3:spine2
+  operations 29 (15 writes)
+      1 canary   leaf1   backup
+      2 canary   leaf1   checkpoint
+      3 canary   leaf1   frr-apply {'lines': 2}
+      4 canary   leaf1   postcheck
+      5 canary   leaf1   persist
+      6 canary   (fabric) stage-gate
+      7 batch-1  leaf2   backup
+      8 batch-1  leaf2   checkpoint
+      9 batch-1  leaf2   frr-apply {'lines': 2}
+     10 batch-1  leaf2   postcheck
+     11 batch-1  leaf2   persist
+     12 batch-1  leaf3   backup
+     13 batch-1  leaf3   checkpoint
+     14 batch-1  leaf3   frr-apply {'lines': 2}
+     15 batch-1  leaf3   postcheck
+     16 batch-1  leaf3   persist
+     17 batch-1  (fabric) stage-gate
+     18 batch-2  spine1  backup
+     19 batch-2  spine1  checkpoint
+     20 batch-2  spine1  frr-apply {'lines': 2}
+     21 batch-2  spine1  postcheck
+     22 batch-2  spine1  persist
+     23 batch-2  (fabric) stage-gate
+     24 batch-3  spine2  backup
+     25 batch-3  spine2  checkpoint
+     26 batch-3  spine2  frr-apply {'lines': 2}
+     27 batch-3  spine2  postcheck
+     28 batch-3  spine2  persist
+     29 batch-3  (fabric) stage-gate
+job 5fc331c4c7c44b78b2dbb5d5d94fab28 state WAITING_APPROVAL
+evidence bundle: /home/rao/projects/NetTools/artifacts/evidence/20261129T091914Z-c4f869927da0
+[exit 0]
+-- plan 902701604a8a4f989a8a3d77ea0828e2 digest c34651430db7549638cdc426866fb97ed5072002be16ddf5f211037ed6b53fa2 operations 29
+$ .venv/bin/netops diff --plan 902701604a8a4f989a8a3d77ea0828e2
+plan 902701604a8a4f989a8a3d77ea0828e2 digest c34651430db7549638cdc426866fb97ed5072002be16ddf5f211037ed6b53fa2 (verified) diff fc7591bd709b85244e1d74388859aa42b3114004a7af847e2b0087e88e80b704
+--- leaf1
+  FRR       no route-map FABRIC-IMPORT deny 25
+  FRR       no ip prefix-list DEMO_TEST_NET seq 10 permit 198.51.100.0/24
+--- leaf2
+  FRR       no route-map FABRIC-IMPORT deny 25
+  FRR       no ip prefix-list DEMO_TEST_NET seq 10 permit 198.51.100.0/24
+--- leaf3
+  FRR       no route-map FABRIC-IMPORT deny 25
+  FRR       no ip prefix-list DEMO_TEST_NET seq 10 permit 198.51.100.0/24
+--- spine1
+  FRR       no route-map FABRIC-IMPORT deny 25
+  FRR       no ip prefix-list DEMO_TEST_NET seq 10 permit 198.51.100.0/24
+--- spine2
+  FRR       no route-map FABRIC-IMPORT deny 25
+  FRR       no ip prefix-list DEMO_TEST_NET seq 10 permit 198.51.100.0/24
+[exit 0]
+$ .venv/bin/netops approve 902701604a8a4f989a8a3d77ea0828e2 --digest c34651430db7549638cdc426866fb97ed5072002be16ddf5f211037ed6b53fa2 --reason demo: revert demo TEST-NET-2 deny
+approval e5d96f92254e4b01ad1a95a2b9e9452d for plan 902701604a8a4f989a8a3d77ea0828e2 digest c34651430db7549638cdc426866fb97ed5072002be16ddf5f211037ed6b53fa2 by rao; expires 2026-11-29T09:49:14.029Z  [AUDIT FLAG: SELF-APPROVAL]
+[exit 0]
+$ .venv/bin/netops execute 902701604a8a4f989a8a3d77ea0828e2 --wait --timeout 1800
+queued job 5fc331c4c7c44b78b2dbb5d5d94fab28 (state APPROVED); the worker executes it
+job 5fc331c4 APPROVED
+job 5fc331c4 PRECHECKING
+job 5fc331c4 RUNNING
+job 5fc331c4 VALIDATING
+job 5fc331c4 SUCCEEDED
+job 5fc331c4c7c44b78b2dbb5d5d94fab28 kind=change state=SUCCEEDED plan=902701604a8a4f989a8a3d77ea0828e2
+  executed_by=rao approval=e5d96f92254e4b01ad1a95a2b9e9452d write_phase=verified last_safe_step=28:persist:spine2
+  transitions:
+    2026-11-29T09:19:22.406Z  -                 -> CREATED           rao: plan saved
+    2026-11-29T09:19:22.406Z  CREATED           -> PLANNED           rao: plan digest c34651430db7549638cdc426866fb97ed5072002be16ddf5f211037ed6b53fa2
+    2026-11-29T09:19:22.406Z  PLANNED           -> WAITING_APPROVAL  rao: awaiting approval
+    2026-11-29T09:19:23.273Z  WAITING_APPROVAL  -> APPROVED          rao: approval e5d96f92254e4b01ad1a95a2b9e9452d
+    2026-11-29T09:19:23.869Z  APPROVED          -> ACQUIRING_LOCKS   worker-EVE-NG-2795803-ad7fed: targets ['leaf1', 'leaf2', 'leaf3', 'spine1', 'spine2']
+    2026-11-29T09:19:23.908Z  ACQUIRING_LOCKS   -> PRECHECKING       worker-EVE-NG-2795803-ad7fed: locks held, fencing tokens {'leaf1': 45, 'leaf2': 46, 'leaf3': 47, 'spine1': 48, 'spine2': 49}
+    2026-11-29T09:19:48.662Z  PRECHECKING       -> RUNNING           worker-EVE-NG-2795803-ad7fed: 29 operations
+    2026-11-29T09:21:12.650Z  RUNNING           -> VALIDATING        worker-EVE-NG-2795803-ad7fed: all stages complete
+    2026-11-29T09:21:55.861Z  VALIDATING        -> SUCCEEDED         worker-EVE-NG-2795803-ad7fed: writes issued: 25
+[exit 0]
+$ .venv/bin/netops jobs show 5fc331c4c7c44b78b2dbb5d5d94fab28
+job 5fc331c4c7c44b78b2dbb5d5d94fab28 kind=change state=SUCCEEDED plan=902701604a8a4f989a8a3d77ea0828e2
+  executed_by=rao approval=e5d96f92254e4b01ad1a95a2b9e9452d write_phase=verified last_safe_step=28:persist:spine2
+  transitions:
+    2026-11-29T09:19:22.406Z  -                 -> CREATED           rao: plan saved
+    2026-11-29T09:19:22.406Z  CREATED           -> PLANNED           rao: plan digest c34651430db7549638cdc426866fb97ed5072002be16ddf5f211037ed6b53fa2
+    2026-11-29T09:19:22.406Z  PLANNED           -> WAITING_APPROVAL  rao: awaiting approval
+    2026-11-29T09:19:23.273Z  WAITING_APPROVAL  -> APPROVED          rao: approval e5d96f92254e4b01ad1a95a2b9e9452d
+    2026-11-29T09:19:23.869Z  APPROVED          -> ACQUIRING_LOCKS   worker-EVE-NG-2795803-ad7fed: targets ['leaf1', 'leaf2', 'leaf3', 'spine1', 'spine2']
+    2026-11-29T09:19:23.908Z  ACQUIRING_LOCKS   -> PRECHECKING       worker-EVE-NG-2795803-ad7fed: locks held, fencing tokens {'leaf1': 45, 'leaf2': 46, 'leaf3': 47, 'spine1': 48, 'spine2': 49}
+    2026-11-29T09:19:48.662Z  PRECHECKING       -> RUNNING           worker-EVE-NG-2795803-ad7fed: 29 operations
+    2026-11-29T09:21:12.650Z  RUNNING           -> VALIDATING        worker-EVE-NG-2795803-ad7fed: all stages complete
+    2026-11-29T09:21:55.861Z  VALIDATING        -> SUCCEEDED         worker-EVE-NG-2795803-ad7fed: writes issued: 25
+[exit 0]
+$ .venv/bin/netops validate --suite full --env full
+[PASS] sonic-identity                   leaf1
+[PASS] interface-mapping                leaf1
+[PASS] services-running                 leaf1
+[PASS] interfaces-and-ips               leaf1
+[PASS] bgp-established                  leaf1
+[PASS] routes-frr-kernel-appl-asic      leaf1
+[PASS] ecmp-asic                        leaf1
+[PASS] running-vs-intended              leaf1
+[PASS] saved-equals-running             leaf1
+[PASS] sonic-identity                   leaf2
+[PASS] interface-mapping                leaf2
+[PASS] services-running                 leaf2
+[PASS] interfaces-and-ips               leaf2
+[PASS] bgp-established                  leaf2
+[PASS] routes-frr-kernel-appl-asic      leaf2
+[PASS] ecmp-asic                        leaf2
+[PASS] running-vs-intended              leaf2
+[PASS] saved-equals-running             leaf2
+[PASS] sonic-identity                   leaf3
+[PASS] interface-mapping                leaf3
+[PASS] services-running                 leaf3
+[PASS] interfaces-and-ips               leaf3
+[PASS] bgp-established                  leaf3
+[PASS] routes-frr-kernel-appl-asic      leaf3
+[PASS] ecmp-asic                        leaf3
+[PASS] running-vs-intended              leaf3
+[PASS] saved-equals-running             leaf3
+[PASS] sonic-identity                   spine1
+[PASS] interface-mapping                spine1
+[PASS] services-running                 spine1
+[PASS] interfaces-and-ips               spine1
+[PASS] bgp-established                  spine1
+[PASS] running-vs-intended              spine1
+[PASS] saved-equals-running             spine1
+[PASS] sonic-identity                   spine2
+[PASS] interface-mapping                spine2
+[PASS] services-running                 spine2
+[PASS] interfaces-and-ips               spine2
+[PASS] bgp-established                  spine2
+[PASS] running-vs-intended              spine2
+[PASS] saved-equals-running             spine2
+[PASS] host-data-interface              host1
+[PASS] host-data-interface              host2
+[PASS] host-data-interface              host3
+[PASS] host-ping                        host1
+[PASS] host-ping                        host2
+[PASS] host-ping                        host1
+[PASS] host-ping                        host3
+[PASS] host-ping                        host2
+[PASS] host-ping                        host3
+50/50 checks passed
+evidence bundle: /home/rao/projects/NetTools/artifacts/evidence/20261129T092158Z-565ba6690b1a (status passed)
+[exit 0]
+$ .venv/bin/netops maintenance end ab1be5a2a4484b869dfce72e8841ef46
+maintenance ab1be5a2a4484b869dfce72e8841ef46 ended
+[exit 0]
+$ scripts/netops-ctl.sh stop worker
+worker stopped (pid 2795803)
+[exit 0]
+--> step 14 ok [LIVE+RECORDED] in 274s
+
+==============================================================================
+[15/25] telemetry    (09:22:24Z)
+==============================================================================
+EXPECTED: exporter polls 5/5 switches; Prometheus targets up; device_up=1, 3/2 established neighbors, drift 0
+$ .venv/bin/netops telemetry status
+OK    exporter      5/5 devices up
+OK    prometheus    targets alertmanager=up, grafana=up, netops-api=up, netops-exporter=up, prometheus=up
+OK    alertmanager  HTTP 200
+OK    grafana       HTTP 200
+[exit 0]
+netops_device_up{device="leaf1",role="leaf"} 1.0
+netops_device_up{device="leaf2",role="leaf"} 1.0
+netops_device_up{device="leaf3",role="leaf"} 1.0
+netops_device_up{device="spine1",role="spine"} 1.0
+netops_device_up{device="spine2",role="spine"} 1.0
+netops_bgp_established_neighbors{device="leaf1"} 2.0
+netops_bgp_established_neighbors{device="leaf2"} 2.0
+netops_bgp_established_neighbors{device="leaf3"} 2.0
+netops_bgp_established_neighbors{device="spine1"} 3.0
+netops_bgp_established_neighbors{device="spine2"} 3.0
+netops_config_drift{device="leaf1",scope="config_db"} 0.0
+netops_config_drift{device="leaf1",scope="frr"} 0.0
+netops_config_drift{device="leaf2",scope="config_db"} 0.0
+netops_config_drift{device="leaf2",scope="frr"} 0.0
+netops_config_drift{device="leaf3",scope="config_db"} 0.0
+netops_config_drift{device="leaf3",scope="frr"} 0.0
+netops_config_drift{device="spine1",scope="config_db"} 0.0
+netops_config_drift{device="spine1",scope="frr"} 0.0
+netops_config_drift{device="spine2",scope="config_db"} 0.0
+netops_config_drift{device="spine2",scope="frr"} 0.0
+netops_collection_cycle_duration_seconds 1.5966945340005623
+--> step 15 ok [LIVE] in 0s
+
+==============================================================================
+[16/25] Prometheus    (09:22:24Z)
+==============================================================================
+EXPECTED: every scrape target up; 12 BGP views up; recording/alert rules loaded; no firing alerts
+$ curl -s 127.0.0.1:9090/api/v1/targets | jq ...
+  alertmanager	up	0.010193252s
+  grafana	up	0.01709535s
+  netops-api	up	0.013902183s
+  netops-exporter	up	0.006762734s
+  prometheus	up	0.004531596s
+$ promql: count(netops_bgp_neighbor_up == 1)
+  = 12
+$ promql: sum(netops_config_drift)
+  = 0
+$ promql: count(ALERTS{alertstate="firing"}) or vector(0)
+  = 0
+$ curl -s 127.0.0.1:9090/api/v1/rules | jq (rule count)
+  rule groups 4, rules 18
+--> step 16 ok [LIVE] in 0s
+
+==============================================================================
+[17/25] Grafana    (09:22:24Z)
+==============================================================================
+EXPECTED: Grafana healthy; 5 provisioned dashboards with stable UIDs (admin credential read from the git-ignored .env, never printed)
+$ curl -s http://127.0.0.1:3000/api/health
+{
+  "database": "ok",
+  "version": "13.3.2",
+  "commit": "bd754986872f554d30a147ebd605a7fe15881a28"
+}[exit 0]
+$ (python) GET /api/search?type=dash-db with basic auth from .env
+  dashboard uid=netops-automation      Automation Operations
+  dashboard uid=netops-bgp             BGP and Routing
+  dashboard uid=netops-interfaces      Interface Analytics
+  dashboard uid=netops-overview        Network Operations Overview
+  dashboard uid=netops-sonic-health    SONiC Device Health
+--> step 17 ok [LIVE] in 0s
+
+==============================================================================
+[18/25] controlled link failure    (09:22:24Z)
+==============================================================================
+EXPECTED: leaf1 Ethernet0 (to spine1) shut: leaf converges in ~2.6 s, spine detects within the 9 s hold time, ECMP 2->1->2, restored
+$ .venv/bin/netops scenario run uplink-failure --env full --param leaf=leaf1 --param spine=spine1
+scenario uplink-failure {'leaf': 'leaf1', 'spine': 'spine1'} authorized by env NETOPS360_ALLOW_FAULTS=1
+blast radius: {'devices': ['leaf1', 'spine1'], 'links': ['spine1-leaf1'], 'traffic': 'flows to/from the host behind leaf1 that hash onto spine1; the other spine keeps one path for every prefix'}
+[PASS] pre:bgp-established                  leaf1
+[PASS] pre:bgp-established                  leaf2
+[PASS] pre:bgp-established                  leaf3
+[PASS] pre:bgp-established                  spine1
+[PASS] pre:bgp-established                  spine2
+[PASS] pre:routes-frr-kernel-appl-asic      leaf1
+[PASS] pre:ecmp-asic                        leaf1
+[PASS] pre:routes-frr-kernel-appl-asic      leaf2
+[PASS] pre:ecmp-asic                        leaf2
+[PASS] pre:routes-frr-kernel-appl-asic      leaf3
+[PASS] pre:ecmp-asic                        leaf3
+[PASS] pre:host-ping                        host1
+[PASS] pre:host-ping                        host1
+[PASS] pre:host-ping                        host2
+[PASS] pre:host-ping                        host2
+[PASS] pre:host-ping                        host3
+[PASS] pre:host-ping                        host3
+[PASS] pre:leaf-two-uplinks-established     leaf1
+[PASS] pre:target-ports-admin-up            leaf1
+  flow host1->host2: leaf1 -> spine2 (10.0.0.6)
+  flow host1->host3: leaf1 -> spine2 (10.0.0.6)
+  flow host2->host1: leaf2 -> spine2 (10.0.0.8)
+  flow host3->host1: leaf3 -> spine2 (10.0.0.10)
+  started 4 ping streams; baseline 3.0s
+  leaf1: config interface shutdown Ethernet0 (0.96s)
+  leaf1:bgp->spine1            0.98s
+  spine1:bgp->leaf1            7.96s
+  leaf1:frr                    1.75s
+  leaf1:kernel                 1.71s
+  leaf1:appl_db                1.56s
+  leaf1:asic_db                2.80s
+  leaf2:frr                    8.05s
+  leaf2:kernel                 8.22s
+  leaf2:appl_db                8.29s
+  leaf2:asic_db                8.35s
+  leaf3:frr                    8.17s
+  leaf3:kernel                 7.96s
+  leaf3:appl_db                8.06s
+  leaf3:asic_db                8.55s
+[PASS] degraded:routes-frr-kernel-appl-asic leaf1
+[PASS] degraded:ecmp-asic                   leaf1
+[PASS] degraded:routes-frr-kernel-appl-asic leaf2
+[PASS] degraded:ecmp-asic                   leaf2
+[PASS] degraded:routes-frr-kernel-appl-asic leaf3
+[PASS] degraded:ecmp-asic                   leaf3
+[PASS] degraded:leaf-bgp                    leaf1
+  leaf1: config interface startup Ethernet0 (rc=0)
+  leaf1:bgp->spine1            1.22s
+  spine1:bgp->leaf1            1.16s
+  leaf1:frr                    2.93s
+  leaf1:kernel                 3.26s
+  leaf1:appl_db                2.79s
+  leaf1:asic_db                3.43s
+  leaf2:frr                    2.91s
+  leaf2:kernel                 2.48s
+  leaf2:appl_db                2.49s
+  leaf2:asic_db                3.09s
+  leaf3:frr                    2.78s
+  leaf3:kernel                 2.48s
+  leaf3:appl_db                2.68s
+  leaf3:asic_db                3.08s
+[PASS] post:restored-ports-admin-up         leaf1
+[PASS] post:bgp-established                 leaf1
+[PASS] post:bgp-established                 leaf2
+[PASS] post:bgp-established                 leaf3
+[PASS] post:bgp-established                 spine1
+[PASS] post:bgp-established                 spine2
+[PASS] post:routes-frr-kernel-appl-asic     leaf1
+[PASS] post:ecmp-asic                       leaf1
+[PASS] post:routes-frr-kernel-appl-asic     leaf2
+[PASS] post:ecmp-asic                       leaf2
+[PASS] post:routes-frr-kernel-appl-asic     leaf3
+[PASS] post:ecmp-asic                       leaf3
+[PASS] post:host-ping                       host1
+[PASS] post:host-ping                       host1
+[PASS] post:host-ping                       host2
+[PASS] post:host-ping                       host2
+[PASS] post:host-ping                       host3
+[PASS] post:host-ping                       host3
+[PASS] post:running-vs-intended             leaf1
+[PASS] post:saved-equals-running            leaf1
+[PASS] expect:failure-converged-all-views   leaf1
+[PASS] expect:ecmp-restored-all-views       leaf1
+[PASS] expect:connectivity-preserved-degraded leaf1
+[PASS] expect:loss-bounded-by-convergence   leaf1
+[PASS] expect:pings-recovered               leaf1
+scenario uplink-failure: passed
+evidence bundle: artifacts/evidence/20261129T092225Z-4651fc95eb08 (status passed)
+[exit 0]
+  bundle      artifacts/evidence/20261129T092225Z-4651fc95eb08
+  operation   scenario-uplink-failure  status passed  env full  platform sonic-vs
+  finished    2026-11-29T09:23:47Z  git cda55ad832e3  authorization: env NETOPS360_ALLOW_FAULTS=1
+  checks      51/51 passed
+  measured    {'spine_detection_s': 7.963, 'leaf_local_converged_s': 2.797, 'failure_converged_s': 8.547, 'restore_converged_s': 3.434}
+  pings       host1->host2: failure phase lost 0/95, worst gap 0.0 s
+  pings       host1->host3: failure phase lost 0/95, worst gap 0.0 s
+  pings       host2->host1: failure phase lost 0/95, worst gap 0.0 s
+  pings       host3->host1: failure phase lost 0/95, worst gap 0.0 s
+--> step 18 ok [LIVE] in 83s
+
+==============================================================================
+[19/25] redundant forwarding    (09:23:47Z)
+==============================================================================
+EXPECTED: every remote prefix has 2 equal next hops (one per spine) in FRR; one uplink loss keeps reachability
+$ docker exec clab-netops360-full-leaf1 vtysh -c show ip route 192.168.30.0/24
+Routing entry for 192.168.30.0/24
+  Known via "bgp", distance 20, metric 0, best
+  Last update 00:00:38 ago
+  * 10.0.0.0, via Ethernet0, weight 1
+  * 10.0.0.6, via Ethernet4, weight 1
+
+[exit 0]
+$ docker exec clab-netops360-full-leaf1 ip route show 192.168.30.0/24
+192.168.30.0/24 nhid 195 proto bgp metric 20 
+	nexthop via 10.0.0.0 dev Ethernet0 weight 1 
+	nexthop via 10.0.0.6 dev Ethernet4 weight 1 
+[exit 0]
+-- the step 18 bundle above holds the ping loss measured during the live failure
+--> step 19 ok [LIVE] in 0s
+
+==============================================================================
+[20/25] alert    (09:23:47Z)
+==============================================================================
+EXPECTED: config-drift-port (leaf1 port to spine1 shut out of band): NetOpsInterfaceDownUnexpected + NetOpsBgpNeighborDown fire
+-- active incidents before the drill: 0
+$ env PROFILE=lab scripts/netops-ctl.sh start worker
+worker started (pid 2978545, profile lab, log tmp/run/worker.log)
+[exit 0]
+$ .venv/bin/netops scenario run config-drift-port --env full --param leaf=leaf1 --param spine=spine1 &
+-- waiting for the incident to reach AWAITING_APPROVAL (alert -> incident -> diagnosis -> plan)
+  [09:25:24] incident 087e466b link:spine1-leaf1 -> OPEN
+  [09:25:45] incident 087e466b link:spine1-leaf1 -> DIAGNOSING
+  [09:25:48] incident 087e466b link:spine1-leaf1 -> AWAITING_APPROVAL
+-- incident 087e466bb2ba475ca3f83bac9910ddaf remediation plan fe2751a16ed24abe894f59b300ca4c82 digest 0c0e6a1cdaa2eba22dc356b3781bfcb58b0d7d69ea22ac7b59dc5cb0b037a617
+$ curl -s http://127.0.0.1:9093/api/v2/alerts
+[{"annotations":{"description":"Intended eBGP session is not Established.","summary":"BGP leaf1 -\u003e spine1 (10.0.0.0) down"},"endsAt":"2026-11-29T09:29:07.384Z","fingerprint":"06b3485ea28076b5","receivers":[{"name":"netops360-api"}],"startsAt":"2026-11-29T09:25:07.384Z","status":{"inhibitedBy":[],"mutedBy":[],"silencedBy":[],"state":"active"},"updatedAt":"2026-11-29T09:25:07.388Z","generatorURL":"http://3e190d098fc2:9090/graph?g0.expr=netops_bgp_neighbor_up%7Bpeer_device%21%3D%22unexpected%22%7D+%3D%3D+0\u0026g0.tab=1","labels":{"alertname":"NetOpsBgpNeighborDown","device":"leaf1","environment":"full","instance":"172.31.250.1:9180","job":"netops-exporter","lab":"netops360","peer":"10.0.0.0","peer_device":"spine1","severity":"critical"}},{"annotations":{"description":"Intended eBGP session is not Established.","summary":"BGP spine1 -\u003e leaf1 (10.0.0.1) down"},"endsAt":"2026-11-29T09:29:07.384Z","fingerprint":"c37689e67ec29cd2","receivers":[{"name":"netops360-api"}],"startsAt":"2026-11-29T09:25:07.384Z","status":{"inhibitedBy":[],"mutedBy":[],"silencedBy":[],"state":"active"},"updatedAt":"2026-11-29T09:25:07.388Z","generatorURL":"http://3e190d098fc2:9090/graph?g0.expr=netops_bgp_neighbor_up%7Bpeer_device%21%3D%22unexpected%22%7D+%3D%3D+0\u0026g0.tab=1","labels":{"alertname":"NetOpsBgpNeighborDown","device":"spine1","environment":"full","instance":"172.31.250.1:9180","job":"netops-exporter","lab":"netops360","peer":"10.0.0.1","peer_device":"leaf1","severity":"critical"}},{"annotations":{"description":"Intent expects this interface up; APPL_DB oper_status is not up.","summary":"leaf1 Ethernet0 (fabric to spine1) is down"},"endsAt":"2026-11-29T09:29:07.384Z","fingerprint":"d1ff4364e4a15921","receivers":[{"name":"netops360-api"}],"startsAt":"2026-11-29T09:25:07.384Z","status":{"inhibitedBy":[],"mutedBy":[],"silencedBy":[],"state":"active"},"updatedAt":"2026-11-29T09:25:07.388Z","generatorURL":"http://3e190d098fc2:9090/graph?g0.expr=netops_interface_oper_up+%3D%3D+0\u0026g0.tab=1","labels":{"alertname":"NetOpsInterfaceDownUnexpected","device":"leaf1","environment":"full","instance":"172.31.250.1:9180","interface":"Ethernet0","job":"netops-exporter","lab":"netops360","link_kind":"fabric","peer_device":"spine1","severity":"critical"}},{"annotations":{"description":"Intent expects this interface up; APPL_DB oper_status is not up.","summary":"spine1 Ethernet0 (fabric to leaf1) is down"},"endsAt":"2026-11-29T09:29:07.384Z","fingerprint":"d44c8501315941ef","receivers":[{"name":"netops360-api"}],"startsAt":"2026-11-29T09:25:07.384Z","status":{"inhibitedBy":[],"mutedBy":[],"silencedBy":[],"state":"active"},"updatedAt":"2026-11-29T09:25:07.388Z","generatorURL":"http://3e190d098fc2:9090/graph?g0.expr=netops_interface_oper_up+%3D%3D+0\u0026g0.tab=1","labels":{"alertname":"NetOpsInterfaceDownUnexpected","device":"spine1","environment":"full","instance":"172.31.250.1:9180","interface":"Ethernet0","job":"netops-exporter","lab":"netops360","link_kind":"fabric","peer_device":"leaf1","severity":"critical"}}]
+[exit 0]
+--> step 20 ok [LIVE] in 121s
+
+==============================================================================
+[21/25] incident    (09:25:48Z)
+==============================================================================
+EXPECTED: one incident for link spine1-leaf1 (alerts from both ends correlated), diagnosed CONFIG_DRIFT
+$ .venv/bin/netops incidents show 087e466bb2ba475ca3f83bac9910ddaf
+incident 087e466bb2ba475ca3f83bac9910ddaf [AWAITING_APPROVAL] link spine1-leaf1 (link:spine1-leaf1, env full)
+  devices ['leaf1', 'spine1']  cause CONFIG_DRIFT  action restore-port-admin-state
+  plan fe2751a16ed24abe894f59b300ca4c82  job 9861b3be33b2434992d85136f494a425
+  timings {'alert_firing_to_incident_s': 15.15}
+  alerts:
+    firing   NetOpsBgpNeighborDown          startsAt 2026-11-29T09:25:07.384000Z resolved - {'device': 'leaf1', 'environment': 'full', 'instance': '172.31.250.1:9180', 'job': 'netops-exporter', 'peer': '10.0.0.0', 'peer_device': 'spine1'}
+    firing   NetOpsBgpNeighborDown          startsAt 2026-11-29T09:25:07.384000Z resolved - {'device': 'spine1', 'environment': 'full', 'instance': '172.31.250.1:9180', 'job': 'netops-exporter', 'peer': '10.0.0.1', 'peer_device': 'leaf1'}
+    firing   NetOpsInterfaceDownUnexpected  startsAt 2026-11-29T09:25:07.384000Z resolved - {'device': 'leaf1', 'environment': 'full', 'instance': '172.31.250.1:9180', 'interface': 'Ethernet0', 'job': 'netops-exporter', 'link_kind': 'fabric', 'peer_device': 'spine1'}
+    firing   NetOpsInterfaceDownUnexpected  startsAt 2026-11-29T09:25:07.384000Z resolved - {'device': 'spine1', 'environment': 'full', 'instance': '172.31.250.1:9180', 'interface': 'Ethernet0', 'job': 'netops-exporter', 'link_kind': 'fabric', 'peer_device': 'leaf1'}
+  transitions:
+    2026-11-29T09:25:22.534Z  -                    -> OPEN                 alertmanager: NetOpsBgpNeighborDown firing
+    2026-11-29T09:25:42.632Z  OPEN                 -> DIAGNOSING           netops-worker: diagnosis started
+    2026-11-29T09:25:45.700Z  DIAGNOSING           -> REMEDIATION_PROPOSED netops-worker: restore-port-admin-state on ['leaf1'] (plan fe2751a16ed24abe894f59b300ca4c82, digest 0c0e6a1cdaa2eba2)
+    2026-11-29T09:25:45.701Z  REMEDIATION_PROPOSED -> AWAITING_APPROVAL    netops-worker: approval bound to the plan digest required
+  diagnoses:
+    2026-11-29T09:25:43.866Z  CONFIG_DRIFT      action=restore-port-admin-state target=leaf1: leaf1: PORT admin_status of ['Ethernet0'] is down in running CONFIG_DB but up in intent
+      evidence /home/rao/projects/NetTools/artifacts/evidence/20261129T092542Z-ccc0ac042790
+[exit 0]
+--> step 21 ok [LIVE] in 0s
+
+==============================================================================
+[22/25] remediation plan    (09:25:48Z)
+==============================================================================
+EXPECTED: allowlisted action restore-port-admin-state on leaf1, immutable plan waiting for approval
+$ .venv/bin/netops plans show fe2751a16ed24abe894f59b300ca4c82
+plan fe2751a16ed24abe894f59b300ca4c82
+  digest     0c0e6a1cdaa2eba22dc356b3781bfcb58b0d7d69ea22ac7b59dc5cb0b037a617
+  creator    netops-worker  created 2026-11-29T09:25:43.914Z  expires 2026-11-29T09:55:43.914Z
+  git        cda55ad832e3 dirty=True
+  intent     cf75e58d9be30dc9  manifest 08acf5d6f8022f53
+  targets    leaf1
+  snapshot   a12e31f026fc178d051e7819b84295cdfe51ad92808d7898450a3a99df9df87b
+  diff       c0aa6fa4cced82ea175efd484b01ec478a79f873227d9f7cc626df1cf0046587  changed: ['leaf1']
+  prechecks  c4555d80683a0ba7faabc75fede4c4a392e15b02f88d9360408ff3614f52fc75  10/10 passed
+  risk       low  approval: single-approver
+  stages     remediation:leaf1
+  operations 5 (2 writes)
+      1 remediation leaf1   backup
+      2 remediation leaf1   checkpoint
+      3 remediation leaf1   gcu-apply {'action': 'restore-port-admin-state', 'ops': 1, 'ports': ['Ethernet0']}
+      4 remediation leaf1   postcheck
+      5 remediation (fabric) stage-gate
+job 9861b3be33b2434992d85136f494a425 state WAITING_APPROVAL
+[exit 0]
+--> step 22 ok [LIVE] in 1s
+
+==============================================================================
+[23/25] approval/execution where appropriate    (09:25:49Z)
+==============================================================================
+EXPECTED: operator approves the exact digest; worker executes; job SUCCEEDED; link-carrier-loss would be refused (ESCALATED)
+$ .venv/bin/netops remediation approve fe2751a16ed24abe894f59b300ca4c82 --digest 0c0e6a1cdaa2eba22dc356b3781bfcb58b0d7d69ea22ac7b59dc5cb0b037a617 --reason demo: restore intended admin state
+approval de783a4e913b4f47a15d387bb777c6b1 for remediation plan fe2751a16ed24abe894f59b300ca4c82 by rao
+[exit 0]
+$ .venv/bin/netops remediation execute fe2751a16ed24abe894f59b300ca4c82 --wait --timeout 900
+queued remediation job 9861b3be33b2434992d85136f494a425; the worker executes it
+job 9861b3be APPROVED
+job 9861b3be PRECHECKING
+job 9861b3be RUNNING
+job 9861b3be VALIDATING
+job 9861b3be SUCCEEDED
+job 9861b3be33b2434992d85136f494a425 kind=remediation state=SUCCEEDED plan=fe2751a16ed24abe894f59b300ca4c82
+  executed_by=rao approval=de783a4e913b4f47a15d387bb777c6b1 write_phase=verified last_safe_step=3:gcu-apply:leaf1
+  transitions:
+    2026-11-29T09:25:45.663Z  -                 -> CREATED           netops-worker: plan saved
+    2026-11-29T09:25:45.663Z  CREATED           -> PLANNED           netops-worker: plan digest 0c0e6a1cdaa2eba22dc356b3781bfcb58b0d7d69ea22ac7b59dc5cb0b037a617
+    2026-11-29T09:25:45.663Z  PLANNED           -> WAITING_APPROVAL  netops-worker: awaiting approval
+    2026-11-29T09:25:49.432Z  WAITING_APPROVAL  -> APPROVED          rao: approval de783a4e913b4f47a15d387bb777c6b1
+    2026-11-29T09:25:51.884Z  APPROVED          -> ACQUIRING_LOCKS   worker-EVE-NG-2978545-3bb183: targets ['leaf1']
+    2026-11-29T09:25:51.924Z  ACQUIRING_LOCKS   -> PRECHECKING       worker-EVE-NG-2978545-3bb183: locks held, fencing tokens {'leaf1': 50}
+    2026-11-29T09:26:11.908Z  PRECHECKING       -> RUNNING           worker-EVE-NG-2978545-3bb183: 5 operations
+    2026-11-29T09:26:36.192Z  RUNNING           -> VALIDATING        worker-EVE-NG-2978545-3bb183: all stages complete
+    2026-11-29T09:27:18.020Z  VALIDATING        -> SUCCEEDED         worker-EVE-NG-2978545-3bb183: writes issued: 5
+  result: {"devices_unchanged": [], "evidence": "/home/rao/projects/NetTools/artifacts/evidence/20261129T092551Z-9861b3be33b2434992d85136f494a425", "final_state": "SUCCEEDED", "plan_digest": "0c0e6a1cdaa2eba22dc356b3781bfcb58b0d7d69ea22ac7b59dc5cb0b037a617", "plan_id": "fe2751a16ed24abe894f59b300ca4c82", "state_digests": {"leaf1": {"changed": true, "end": "4ffff040f318f864ed2554a8bf8a12502d2e4238b5253cada81e6db59878f134", "plan": "a31cb40a5509fadeee4e6a37adf6479f85ace567a2e5a0f0ed95d8a4f7d14ba2"}}, "touched_devices": ["leaf1"], "validation": {"checks_passed": 93, "checks_total": 93, "passed": true}, "writes_issued": 6}
+  evidence: /home/rao/projects/NetTools/artifacts/evidence/20261129T092551Z-9861b3be33b2434992d85136f494a425
+incident 087e466bb2ba475ca3f83bac9910ddaf now RESOLVED
+[exit 0]
+-- waiting for the drill to finish (restore -> RESOLVED -> CLOSED)
+scenario config-drift-port {'leaf': 'leaf1', 'spine': 'spine1'} authorized by env NETOPS360_ALLOW_FAULTS=1
+blast radius: {'devices': ['leaf1', 'spine1'], 'links': ['spine1-leaf1'], 'traffic': 'flows hashed onto spine1 via leaf1 move to the other spine (ECMP); no host loses reachability (the other uplink stays up)'}
+[PASS] pre:bgp-established                  leaf1
+[PASS] pre:bgp-established                  leaf2
+[PASS] pre:bgp-established                  leaf3
+[PASS] pre:bgp-established                  spine1
+[PASS] pre:bgp-established                  spine2
+[PASS] pre:routes-frr-kernel-appl-asic      leaf1
+[PASS] pre:ecmp-asic                        leaf1
+[PASS] pre:routes-frr-kernel-appl-asic      leaf2
+[PASS] pre:ecmp-asic                        leaf2
+[PASS] pre:routes-frr-kernel-appl-asic      leaf3
+[PASS] pre:ecmp-asic                        leaf3
+[PASS] pre:host-ping                        host1
+[PASS] pre:host-ping                        host1
+[PASS] pre:host-ping                        host2
+[PASS] pre:host-ping                        host2
+[PASS] pre:host-ping                        host3
+[PASS] pre:host-ping                        host3
+[PASS] pre:leaf-two-uplinks-established     leaf1
+[PASS] pre:target-ports-admin-up            leaf1
+[PASS] pre:no-open-incident-on-leaf         leaf1
+  leaf1: config interface shutdown Ethernet0 (out of band, not restored by us)
+  fault injected at 2026-11-29T09:24:11.696Z; handing off to remediation
+  incident 087e466b -> OPEN
+  incident 087e466b -> DIAGNOSING
+  incident 087e466b -> AWAITING_APPROVAL
+  incident 087e466b -> REMEDIATING
+  intent restored after 124.689s (by whom: see timeline)
+  incident 087e466b -> VALIDATING
+  incident 087e466b -> RESOLVED
+  incident 087e466b -> CLOSED
+  restore: intent already restored by the remediation pipeline (no-op)
+[PASS] post:restored-ports-admin-up         leaf1
+[PASS] post:bgp-established                 leaf1
+[PASS] post:bgp-established                 leaf2
+[PASS] post:bgp-established                 leaf3
+[PASS] post:bgp-established                 spine1
+[PASS] post:bgp-established                 spine2
+[PASS] post:routes-frr-kernel-appl-asic     leaf1
+[PASS] post:ecmp-asic                       leaf1
+[PASS] post:routes-frr-kernel-appl-asic     leaf2
+[PASS] post:ecmp-asic                       leaf2
+[PASS] post:routes-frr-kernel-appl-asic     leaf3
+[PASS] post:ecmp-asic                       leaf3
+[PASS] post:host-ping                       host1
+[PASS] post:host-ping                       host1
+[PASS] post:host-ping                       host2
+[PASS] post:host-ping                       host2
+[PASS] post:host-ping                       host3
+[PASS] post:host-ping                       host3
+[PASS] post:running-vs-intended             leaf1
+[PASS] post:saved-equals-running            leaf1
+[PASS] expect:restored-by-remediation       leaf1
+[PASS] expect:incident-resolved-with-evidence leaf1
+scenario config-drift-port: passed
+evidence bundle: artifacts/evidence/20261129T092351Z-2cf427c31974 (status passed)
+[drill exit 0]
+  bundle      artifacts/evidence/20261129T092351Z-2cf427c31974
+  operation   scenario-config-drift-port  status passed  env full  platform sonic-vs
+  finished    2026-11-29T09:27:43Z  git cda55ad832e3  authorization: env NETOPS360_ALLOW_FAULTS=1
+  checks      42/42 passed
+  measured    {'intent_restored_after_s': 124.689}
+  timeline s  {'alert_firing_s': 55.688, 'approved_s': 97.733, 'execute_requested_s': 98.179, 'incident_closed_s': 190.901, 'incident_created_s': 70.838, 'incident_resolved_s': 187.245, 'job_running_s': 120.212, 'job_succeeded_s': 186.324, 'plan_proposed_s': 94.005}
+  incident    link:spine1-leaf1 cause CONFIG_DRIFT action restore-port-admin-state state CLOSED job SUCCEEDED
+
+>>> SHOWN FROM RECORDED EVIDENCE (not executed live in this demo): refusal case: carrier loss is escalated, never auto-remediated
+evidence bundle artifacts/evidence/milestones/slice-g/20261129T081750Z-07a64a896c61 verified OK
+  bundle      artifacts/evidence/milestones/slice-g/20261129T081750Z-07a64a896c61
+  operation   scenario-link-carrier-loss  status passed  env full  platform sonic-vs
+  finished    2026-11-29T08:20:25Z  git 0527d72772d3  authorization: env NETOPS360_ALLOW_FAULTS=1
+  checks      41/41 passed
+  measured    {'escalated_after_s': 93.907}
+  timeline s  {'alert_firing_s': 56.256, 'approved_s': None, 'execute_requested_s': None, 'incident_closed_s': None, 'incident_created_s': 71.383, 'incident_resolved_s': None, 'job_running_s': None, 'job_succeeded_s': None, 'plan_proposed_s': None}
+  incident    link:spine2-leaf3 cause LINK_FAILURE action None state ESCALATED job None
+<<< end of recorded evidence
+--> step 23 ok [LIVE+RECORDED] in 114s
+
+==============================================================================
+[24/25] recovery validation    (09:27:43Z)
+==============================================================================
+EXPECTED: fabric at intended state: drift 0 on every switch, full suite 50/50, no open incidents
+netops_config_drift{device="leaf1",scope="config_db"} 0.0
+netops_config_drift{device="leaf1",scope="frr"} 0.0
+netops_config_drift{device="leaf2",scope="config_db"} 0.0
+netops_config_drift{device="leaf2",scope="frr"} 0.0
+netops_config_drift{device="leaf3",scope="config_db"} 0.0
+netops_config_drift{device="leaf3",scope="frr"} 0.0
+netops_config_drift{device="spine1",scope="config_db"} 0.0
+netops_config_drift{device="spine1",scope="frr"} 0.0
+netops_config_drift{device="spine2",scope="config_db"} 0.0
+netops_config_drift{device="spine2",scope="frr"} 0.0
+$ .venv/bin/netops validate --suite full --env full
+[PASS] sonic-identity                   leaf1
+[PASS] interface-mapping                leaf1
+[PASS] services-running                 leaf1
+[PASS] interfaces-and-ips               leaf1
+[PASS] bgp-established                  leaf1
+[PASS] routes-frr-kernel-appl-asic      leaf1
+[PASS] ecmp-asic                        leaf1
+[PASS] running-vs-intended              leaf1
+[PASS] saved-equals-running             leaf1
+[PASS] sonic-identity                   leaf2
+[PASS] interface-mapping                leaf2
+[PASS] services-running                 leaf2
+[PASS] interfaces-and-ips               leaf2
+[PASS] bgp-established                  leaf2
+[PASS] routes-frr-kernel-appl-asic      leaf2
+[PASS] ecmp-asic                        leaf2
+[PASS] running-vs-intended              leaf2
+[PASS] saved-equals-running             leaf2
+[PASS] sonic-identity                   leaf3
+[PASS] interface-mapping                leaf3
+[PASS] services-running                 leaf3
+[PASS] interfaces-and-ips               leaf3
+[PASS] bgp-established                  leaf3
+[PASS] routes-frr-kernel-appl-asic      leaf3
+[PASS] ecmp-asic                        leaf3
+[PASS] running-vs-intended              leaf3
+[PASS] saved-equals-running             leaf3
+[PASS] sonic-identity                   spine1
+[PASS] interface-mapping                spine1
+[PASS] services-running                 spine1
+[PASS] interfaces-and-ips               spine1
+[PASS] bgp-established                  spine1
+[PASS] running-vs-intended              spine1
+[PASS] saved-equals-running             spine1
+[PASS] sonic-identity                   spine2
+[PASS] interface-mapping                spine2
+[PASS] services-running                 spine2
+[PASS] interfaces-and-ips               spine2
+[PASS] bgp-established                  spine2
+[PASS] running-vs-intended              spine2
+[PASS] saved-equals-running             spine2
+[PASS] host-data-interface              host1
+[PASS] host-data-interface              host2
+[PASS] host-data-interface              host3
+[PASS] host-ping                        host1
+[PASS] host-ping                        host2
+[PASS] host-ping                        host1
+[PASS] host-ping                        host3
+[PASS] host-ping                        host2
+[PASS] host-ping                        host3
+50/50 checks passed
+evidence bundle: /home/rao/projects/NetTools/artifacts/evidence/20261129T092744Z-0b939aff61ea (status passed)
+[exit 0]
+$ scripts/netops-ctl.sh stop worker
+worker stopped (pid 2978545)
+[exit 0]
+$ (python) active incidents
+  active incidents: 0
+
+>>> SHOWN FROM RECORDED EVIDENCE (not executed live in this demo): post-drill validation 50/50 (Slice G)
+evidence bundle artifacts/evidence/milestones/slice-g/20261129T082621Z-ca993eb5788f verified OK
+  bundle      artifacts/evidence/milestones/slice-g/20261129T082621Z-ca993eb5788f
+  operation   validate-full  status passed  env full  platform sonic-vs
+  finished    2026-11-29T08:26:45Z  git 0527d72772d3
+  checks      50/50 passed
+<<< end of recorded evidence
+--> step 24 ok [LIVE+RECORDED] in 26s
+
+==============================================================================
+[25/25] evidence verification    (09:28:09Z)
+==============================================================================
+EXPECTED: every bundle written by this demo and every milestone bundle verifies (SHA-256 of each file)
+$ .venv/bin/netops evidence verify artifacts/evidence/20261129T091331Z-6589525a5161
+evidence bundle artifacts/evidence/20261129T091331Z-6589525a5161 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/20261129T092225Z-4651fc95eb08
+evidence bundle artifacts/evidence/20261129T092225Z-4651fc95eb08 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/20261129T092351Z-2cf427c31974
+evidence bundle artifacts/evidence/20261129T092351Z-2cf427c31974 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify /home/rao/projects/NetTools/artifacts/evidence/20261129T091438Z-b6c94b43f397
+evidence bundle /home/rao/projects/NetTools/artifacts/evidence/20261129T091438Z-b6c94b43f397 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify /home/rao/projects/NetTools/artifacts/evidence/20261129T091726Z-4007bdddfc89
+evidence bundle /home/rao/projects/NetTools/artifacts/evidence/20261129T091726Z-4007bdddfc89 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify /home/rao/projects/NetTools/artifacts/evidence/20261129T091751Z-151c38aace31
+evidence bundle /home/rao/projects/NetTools/artifacts/evidence/20261129T091751Z-151c38aace31 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify /home/rao/projects/NetTools/artifacts/evidence/20261129T091914Z-c4f869927da0
+evidence bundle /home/rao/projects/NetTools/artifacts/evidence/20261129T091914Z-c4f869927da0 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify /home/rao/projects/NetTools/artifacts/evidence/20261129T092158Z-565ba6690b1a
+evidence bundle /home/rao/projects/NetTools/artifacts/evidence/20261129T092158Z-565ba6690b1a verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify /home/rao/projects/NetTools/artifacts/evidence/20261129T092744Z-0b939aff61ea
+evidence bundle /home/rao/projects/NetTools/artifacts/evidence/20261129T092744Z-0b939aff61ea verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-b/20261129T052750Z-9a3299b1fb41
+evidence bundle artifacts/evidence/milestones/slice-b/20261129T052750Z-9a3299b1fb41 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-b/20261129T053100Z-6d72a3ba8995
+evidence bundle artifacts/evidence/milestones/slice-b/20261129T053100Z-6d72a3ba8995 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-b/20261129T053255Z-b930b88a1bc1
+evidence bundle artifacts/evidence/milestones/slice-b/20261129T053255Z-b930b88a1bc1 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-b/20261129T053334Z-4cf56231eecf
+evidence bundle artifacts/evidence/milestones/slice-b/20261129T053334Z-4cf56231eecf verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-c/20261129T060519Z-ae7843867037
+evidence bundle artifacts/evidence/milestones/slice-c/20261129T060519Z-ae7843867037 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-c/20261129T060835Z-7e44cd9e0f28
+evidence bundle artifacts/evidence/milestones/slice-c/20261129T060835Z-7e44cd9e0f28 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-c/20261129T061250Z-7099a63c9fe5
+evidence bundle artifacts/evidence/milestones/slice-c/20261129T061250Z-7099a63c9fe5 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-c/20261129T061812Z-70b4ac071dcc
+evidence bundle artifacts/evidence/milestones/slice-c/20261129T061812Z-70b4ac071dcc verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-c/20261129T062121Z-236d5a65f5e7
+evidence bundle artifacts/evidence/milestones/slice-c/20261129T062121Z-236d5a65f5e7 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-c-timers/20261129T070123Z-93ca80fcf68a
+evidence bundle artifacts/evidence/milestones/slice-c-timers/20261129T070123Z-93ca80fcf68a verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-c-timers/20261129T070305Z-27750b0c1630
+evidence bundle artifacts/evidence/milestones/slice-c-timers/20261129T070305Z-27750b0c1630 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-d/20261129T064650Z-68b0657c3f3f4f618577a59912b941a1
+evidence bundle artifacts/evidence/milestones/slice-d/20261129T064650Z-68b0657c3f3f4f618577a59912b941a1 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-d/20261129T064851Z-5d7349950c1a4d6ab95c6e48a70b29ca
+evidence bundle artifacts/evidence/milestones/slice-d/20261129T064851Z-5d7349950c1a4d6ab95c6e48a70b29ca verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-d/20261129T064954Z-bbd279a02ff8456797a14ea1280150eb
+evidence bundle artifacts/evidence/milestones/slice-d/20261129T064954Z-bbd279a02ff8456797a14ea1280150eb verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-d/20261129T065544Z-3d7c55dfa5e440fab8910d122fc22f8f
+evidence bundle artifacts/evidence/milestones/slice-d/20261129T065544Z-3d7c55dfa5e440fab8910d122fc22f8f verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-d/20261129T065912Z-bfc8d6e9cbaf497ca2f5d8d46287649b
+evidence bundle artifacts/evidence/milestones/slice-d/20261129T065912Z-bfc8d6e9cbaf497ca2f5d8d46287649b verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-d/20261129T070027Z-e2df57f56ad4
+evidence bundle artifacts/evidence/milestones/slice-d/20261129T070027Z-e2df57f56ad4 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-g/20261129T080526Z-41d6f33d7170
+evidence bundle artifacts/evidence/milestones/slice-g/20261129T080526Z-41d6f33d7170 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-g/20261129T080754Z-4024608400f642049607bbff9ba8b564
+evidence bundle artifacts/evidence/milestones/slice-g/20261129T080754Z-4024608400f642049607bbff9ba8b564 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-g/20261129T080816Z-762878adba864ebf9992571f6ad75696
+evidence bundle artifacts/evidence/milestones/slice-g/20261129T080816Z-762878adba864ebf9992571f6ad75696 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-g/20261129T081032Z-49eb0908df90
+evidence bundle artifacts/evidence/milestones/slice-g/20261129T081032Z-49eb0908df90 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-g/20261129T081059Z-ccec507e6cec
+evidence bundle artifacts/evidence/milestones/slice-g/20261129T081059Z-ccec507e6cec verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-g/20261129T081750Z-07a64a896c61
+evidence bundle artifacts/evidence/milestones/slice-g/20261129T081750Z-07a64a896c61 verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-g/20261129T082608Z-38226d99d66c
+evidence bundle artifacts/evidence/milestones/slice-g/20261129T082608Z-38226d99d66c verified OK
+[exit 0]
+$ .venv/bin/netops evidence verify artifacts/evidence/milestones/slice-g/20261129T082621Z-ca993eb5788f
+evidence bundle artifacts/evidence/milestones/slice-g/20261129T082621Z-ca993eb5788f verified OK
+[exit 0]
+--> step 25 ok [LIVE] in 14s
+
+==============================================================================
+SUMMARY  run 20261129T091320Z
+step  title                                 mode           status  seconds  evidence
+1     doctor                                LIVE           ok      0        
+2     pinned SONiC build identity           LIVE           ok      0        
+3     minimal lab                           RECORDED       ok      2        slice-b/20261129T053100Z-6d72a3ba8995 slice-b/20261129T053255Z-b930b88a1bc1 slice-b/20261129T053334Z-4cf56231eecf
+4     full lab                              LIVE           ok      2        
+5     six BGP adjacencies                   LIVE           ok      0        
+6     host connectivity                     LIVE           ok      6        
+7     bypass negative test                  LIVE           ok      64       
+8     intent change                         LIVE           ok      2        
+9     deterministic generation              LIVE           ok      2        
+10    plan/diff                             LIVE           ok      8        
+11    approval                              LIVE           ok      1        
+12    canary                                LIVE           ok      158      
+13    validation                            LIVE           ok      25       
+14    no-op reapply                         LIVE+RECORDED  ok      274      slice-d/20261129T065912Z-bfc8d6e9cbaf497ca2f5d8d46287649b
+15    telemetry                             LIVE           ok      0        
+16    Prometheus                            LIVE           ok      0        
+17    Grafana                               LIVE           ok      0        
+18    controlled link failure               LIVE           ok      83       
+19    redundant forwarding                  LIVE           ok      0        
+20    alert                                 LIVE           ok      121      
+21    incident                              LIVE           ok      0        
+22    remediation plan                      LIVE           ok      1        
+23    approval/execution where appropriate  LIVE+RECORDED  ok      114      slice-g/20261129T081750Z-07a64a896c61
+24    recovery validation                   LIVE+RECORDED  ok      26       slice-g/20261129T082621Z-ca993eb5788f
+25    evidence verification                 LIVE           ok      14       
+all 25 steps ok
+end state: worker not running, intent diff vs HEAD: none

@@ -81,6 +81,7 @@ markers = [
     "slow: takes more than a few seconds",
     "requires_lab: needs a running Containerlab SONiC lab (skips explicitly when absent)",
     "requires_gnmi: needs a reachable gNMI service (skips explicitly when absent)",
+    "perf: performance/scale tests (tests/perf; skipped unless -m perf or NETOPS360_PERF=1)",
 ]
 
 [tool.ruff.lint.isort]

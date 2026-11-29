@@ -106,7 +106,7 @@ endef
 
 .PHONY: test-contract lab-up-minimal lab-status lab-health lab-down validate evidence-verify \
 	lab-up scenario scenario-list test-integration test-failure plan snapshot validate-pre validate-post api-up \
-	api-down worker-up worker-down ansible-check ansible-site telemetry-up telemetry-down telemetry-status demo
+	api-down worker-up worker-down ansible-check ansible-site telemetry-up telemetry-down telemetry-status demo perf
 
 # ------------------------------------------------------------------ change pipeline (Slice D)
 PLAN_ENV ?= full
@@ -155,8 +155,12 @@ telemetry-down: ## Stop exporter and monitoring stack (keeps volumes)
 	docker compose down
 telemetry-status: ## Exporter + Prometheus/Alertmanager/Grafana health
 	$(RUN) netops telemetry status
-demo: ## (not yet implemented -- Slice H)
-	$(call not_implemented,Slice H)
+demo: ## Guided 25-item demo + evidence (non-disruptive; DEMO_DISRUPTIVE=1 NETOPS360_ALLOW_FAULTS=1 for live faults)
+	UV=$(UV) PROFILE=$(PROFILE) scripts/demo.sh
+PERF_SIZES ?= 5,50,500
+PERF_ARGS ?=
+perf: ## Perf/scale tests (simulated devices) + report under artifacts/evidence/perf/<ts> (PERF_SIZES, PERF_ARGS=--live)
+	$(RUN) netops perf run --sizes $(PERF_SIZES) $(PERF_ARGS)
 
 # --- Supply chain / CI (Slice H) ---
 .PHONY: sbom audit workflow-lint telemetry-check ci-local

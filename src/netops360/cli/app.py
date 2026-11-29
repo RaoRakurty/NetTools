@@ -20,6 +20,7 @@ from netops360.cli import gnmi as gnmi_mod
 from netops360.cli import incidents as incidents_mod
 from netops360.cli.api import api_app
 from netops360.cli.lab import evidence_app, lab_app
+from netops360.cli.perf import perf_app
 from netops360.cli.scenario import scenario_app
 from netops360.cli.telemetry import telemetry_app
 from netops360.domain.derive import build_environment
@@ -48,6 +49,7 @@ app.add_typer(change_mod.worker_app, name="worker")
 app.add_typer(change_mod.snapshot_app, name="snapshot")
 app.add_typer(change_mod.recovery_app, name="recovery")
 app.add_typer(api_app, name="api")
+app.add_typer(perf_app, name="perf")
 incidents_mod.register(app)
 app.command("plan")(change_mod.plan_cmd)
 app.command("diff")(change_mod.diff_cmd)

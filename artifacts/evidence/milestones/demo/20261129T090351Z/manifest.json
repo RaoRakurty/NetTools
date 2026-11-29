@@ -1,0 +1,33 @@
+{
+  "bundle_version": 1,
+  "environment": "full",
+  "files": [
+    {
+      "path": "bundles.txt",
+      "sha256": "4326ef56c79bdf36078126a7ca0513368f0934420eb52d300fbe4a9bc1210c50"
+    },
+    {
+      "path": "steps.tsv",
+      "sha256": "a59512ecc0dc55901681ff39d2c0d6388d01edd4f72f8951b3079d15a2e78f47"
+    },
+    {
+      "path": "transcript.txt",
+      "sha256": "11ca5a34a3917d4599a859f54f7eae1180f4e73e3a50c59e08e05d6eed79e5ce"
+    }
+  ],
+  "finished_utc": "2026-11-29T09:06:20Z",
+  "git": {
+    "dirty": true,
+    "revision": "cda55ad832e3f575325ff8cf24da9393c83b9b0d"
+  },
+  "limitations": [
+    "virtual switch: no ASIC hashing, line-rate, QoS/PFC/ECN, optics or platform claims",
+    "steps marked RECORDED show milestone evidence; they were not re-run in this demo"
+  ],
+  "mode": "non-disruptive",
+  "operation": "demo",
+  "platform": "sonic-vs",
+  "run_id": "20261129T090351Z",
+  "started_utc": "2026-11-29T09:03:51Z",
+  "status": "passed"
+}
