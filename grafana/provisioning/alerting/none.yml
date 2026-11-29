@@ -1,0 +1,2 @@
+# Alerting is done by Prometheus + Alertmanager, not Grafana (present to avoid a missing-dir error).
+apiVersion: 1

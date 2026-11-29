@@ -68,6 +68,11 @@ The user directed (2026-11-29) that **all network devices are built on this same
 Planned NetOps360 host ports, all free today: API `127.0.0.1:8000`, Prometheus `9090`, Alertmanager `9093`, Grafana `3000`, polling exporter `9180`.
 **Conflict:** `8080` is taken on loopback. If gNMI on SONiC uses 8080 it must be reached on the container mgmt IP, never published to the host on 8080.
 
+## Observed on the lab (2026-11-29)
+
+- Each sonic-vs switch uses about 125 MB RAM and under 1% CPU at idle. The 5-switch + 3-host full lab barely moves the host (load average below 1).
+- sonic-vs creates all 32 Force10-S6000 ports in CONFIG_DB and the kernel. Only linked ports appear in `lanemap.ini`.
+
 ## Risks specific to this host
 
 1. **Docker vs EVE-NG networking.** Installing Docker Engine enables `ip_forward` and, by default, sets the iptables `FORWARD` chain policy to `DROP`. EVE-NG labs bridge traffic through `pnet*` Linux bridges. If `br_netfilter` gets loaded (Docker loads it for some network modes), bridged EVE-NG traffic would cross the `FORWARD` chain and could be dropped. This must be handled deliberately in the Docker daemon config. That change needs approval and is tracked in ADR-0002.

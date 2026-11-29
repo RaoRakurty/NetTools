@@ -1,0 +1,123 @@
+# NetOps360 monitoring stack (Slice E). Project name: netops360-telemetry.
+#
+#   uv run netops telemetry init-env          # .env + placeholder webhook token (git-ignored)
+#   docker compose up -d                       # this file
+#   uv run netops telemetry exporter --env full --listen 172.31.250.1:9180   # on the host
+#
+# Hardening: images pinned by digest; no privileged mode, no host network, no
+# Docker socket (T8); all capabilities dropped; no-new-privileges; read-only
+# root filesystems with explicit data volumes / tmpfs; non-root users;
+# healthchecks; published ports bound to 127.0.0.1 only (the host LAN
+# 192.168.2.0/24 on pnet0 never sees them; reach Grafana via an SSH tunnel).
+# The polling exporter runs on the host and listens on the bridge gateway
+# 172.31.250.1 (inside the project Docker pool 172.31.0.0/16, T20).
+name: netops360-telemetry
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [telemetry]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  prometheus:
+    <<: *hardening
+    # prom/prometheus:v3.16.0
+    image: prom/prometheus@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    user: "65534:65534"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+      - --web.listen-address=:9090
+    volumes:
+      - ./telemetry/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./telemetry/prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus-data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      alertmanager:
+        condition: service_healthy
+
+  alertmanager:
+    <<: *hardening
+    # prom/alertmanager:v0.35.1
+    image: prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    # Runs as the operator's uid so it can read the 0600 webhook token file
+    # and write its data dir (tmp/telemetry/alertmanager, git-ignored).
+    user: "${NETOPS_UID:?run netops telemetry init-env}:${NETOPS_GID:?run netops telemetry init-env}"
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=:9093
+      - --cluster.listen-address=
+    volumes:
+      - ./telemetry/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./telemetry/secrets/alertmanager_webhook_token:/etc/alertmanager/secrets/alertmanager_webhook_token:ro
+      - ./tmp/telemetry/alertmanager:/alertmanager
+    ports: ["127.0.0.1:9093:9093"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9093/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  grafana:
+    <<: *hardening
+    # grafana/grafana:13.3.2 (OSS)
+    image: grafana/grafana@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    user: "472:0"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?run netops telemetry init-env}"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_SERVER_ROOT_URL: http://127.0.0.1:3000/
+      GF_PATHS_PROVISIONING: /etc/grafana/provisioning
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      prometheus:
+        condition: service_healthy
+
+networks:
+  telemetry:
+    name: netops360-telemetry
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-netops-tel
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+          gateway: 172.31.250.1
+
+volumes:
+  prometheus-data:
+  grafana-data:

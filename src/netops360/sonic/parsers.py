@@ -317,3 +317,101 @@ def parse_sha256sum(text: str) -> dict[str, str]:
         if len(parts) == 2 and re.fullmatch(r"[0-9a-f]{64}", parts[0]):
             out[parts[1]] = parts[0]
     return out
+
+
+# --------------------------------------------------------------------------- ASIC_DB ECMP
+# Object/attribute names OBSERVED in ASIC_DB (redis db 1) on docker-sonic-vs 202511
+# build 1290417 (fixtures asic_db_*.full.*): a route entry's NEXT_HOP_ID points at a
+# NEXT_HOP_GROUP (ECMP), a NEXT_HOP (single path), or something else (router
+# interface for connected subnets, CPU port for local addresses).
+
+ASIC_ROUTE_PREFIX = "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:"
+ASIC_NH_PREFIX = "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:"
+ASIC_NHG_PREFIX = "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP:"
+ASIC_NHGM_PREFIX = "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:"
+ROUTE_NEXT_HOP_ID = "SAI_ROUTE_ENTRY_ATTR_NEXT_HOP_ID"
+NH_IP = "SAI_NEXT_HOP_ATTR_IP"
+NHG_TYPE = "SAI_NEXT_HOP_GROUP_ATTR_TYPE"
+NHGM_GROUP_ID = "SAI_NEXT_HOP_GROUP_MEMBER_ATTR_NEXT_HOP_GROUP_ID"
+NHGM_NH_ID = "SAI_NEXT_HOP_GROUP_MEMBER_ATTR_NEXT_HOP_ID"
+
+
+@dataclass(frozen=True)
+class AsicRoute:
+    """How ASIC_DB programs one route (SAI objects only: no hashing/line-rate meaning)."""
+
+    prefix: str
+    kind: str  # "next_hop_group" | "next_hop" | "other" | "absent"
+    target_oid: str  # value of SAI_ROUTE_ENTRY_ATTR_NEXT_HOP_ID ("" if absent/unset)
+    group_type: str  # SAI_NEXT_HOP_GROUP_ATTR_TYPE ("" unless next_hop_group)
+    member_count: int  # NEXT_HOP_GROUP_MEMBER objects referencing the group (1 for next_hop)
+    next_hops: tuple[str, ...]  # sorted SAI_NEXT_HOP_ATTR_IP values
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "prefix": self.prefix,
+            "kind": self.kind,
+            "target_oid": self.target_oid,
+            "group_type": self.group_type,
+            "member_count": self.member_count,
+            "next_hops": list(self.next_hops),
+        }
+
+
+def asic_route_key_index(keys: list[str]) -> dict[str, str]:
+    """{dest prefix: full ROUTE_ENTRY key} from ``KEYS <ASIC_ROUTE_PREFIX>*``."""
+    out: dict[str, str] = {}
+    for key in keys:
+        if not key.startswith(ASIC_ROUTE_PREFIX):
+            continue
+        try:
+            dest = json.loads(key[len(ASIC_ROUTE_PREFIX) :]).get("dest")
+        except json.JSONDecodeError:
+            continue
+        if dest:
+            out[str(dest)] = key
+    return out
+
+
+def resolve_asic_route(
+    prefix: str, route_fields: dict[str, str] | None, objects: dict[str, dict[str, str]]
+) -> AsicRoute:
+    """Follow a route entry's NEXT_HOP_ID through ``objects`` (NEXT_HOP* keys -> fields)."""
+    if route_fields is None:
+        return AsicRoute(prefix, "absent", "", "", 0, ())
+    oid = route_fields.get(ROUTE_NEXT_HOP_ID, "")
+    nh = objects.get(f"{ASIC_NH_PREFIX}{oid}")
+    if nh is not None:
+        return AsicRoute(prefix, "next_hop", oid, "", 1, (nh.get(NH_IP, ""),))
+    group = objects.get(f"{ASIC_NHG_PREFIX}{oid}")
+    if group is None:
+        return AsicRoute(prefix, "other", oid, "", 0, ())
+    members = [
+        f
+        for k, f in objects.items()
+        if k.startswith(ASIC_NHGM_PREFIX) and f.get(NHGM_GROUP_ID) == oid
+    ]
+    ips = []
+    for m in members:
+        member_nh = objects.get(f"{ASIC_NH_PREFIX}{m.get(NHGM_NH_ID, '')}")
+        ips.append(member_nh.get(NH_IP, "") if member_nh is not None else "UNRESOLVED")
+    return AsicRoute(
+        prefix, "next_hop_group", oid, group.get(NHG_TYPE, ""), len(members), tuple(sorted(ips))
+    )
+
+
+_PING_SEQ_RE = re.compile(r"^\d+ bytes from \S+: seq=(\d+) ", re.MULTILINE)
+
+
+def parse_ping_seqs(text: str) -> frozenset[int]:
+    """busybox ping reply lines (``64 bytes from X: seq=N ttl=..``) -> answered seq numbers."""
+    return frozenset(int(m.group(1)) for m in _PING_SEQ_RE.finditer(text))
+
+
+def parse_route_get(text: str) -> tuple[str, str]:
+    """iproute2 ``ip -j route get D from S iif I`` -> (gateway or "", dev): the kernel's
+    per-flow choice among ECMP next hops (read-only lookup, no packet sent)."""
+    data = parse_json(text, "ip route get")
+    if not isinstance(data, list) or not data or not isinstance(data[0], dict):
+        raise CommandError("ip route get: unexpected JSON shape")
+    return str(data[0].get("gateway", "")), str(data[0].get("dev", ""))

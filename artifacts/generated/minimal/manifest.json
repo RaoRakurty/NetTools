@@ -2,11 +2,11 @@
   "artifacts": [
     {
       "path": "ansible/inventory.yml",
-      "sha256": "3e4a09dfe411468ad73fb6ec341021eb7c9b9a63ccfa847a6703dbd926f725d6"
+      "sha256": "6f5a2d49fc4152fbbbc49abe656211b1eb6b11fbd08c551143b95cfd14b70698"
     },
     {
       "path": "containerlab/topology.clab.yml",
-      "sha256": "35644bdaade5de41d80bbd015cadd1fb8d2a07733bd13ac0d29939098cade5a3"
+      "sha256": "07e4b9ea5794b9b89c90752966b196cc8519ffc0f9f65d4f65de5a8c8777afde"
     },
     {
       "path": "model/host1.json",
@@ -30,7 +30,7 @@
     },
     {
       "path": "sonic/README.txt",
-      "sha256": "12cd168bd8375804fd7f8bc5ff45f0b1554475dc2bf33ebb767ed3a6d953ad8c"
+      "sha256": "373bdb6e9a6bbbcbd161fb5a1dfed5e0a4311bff9f36dee8d9b6d3346254d557"
     },
     {
       "path": "sonic/leaf1/config_db.base.json",
@@ -38,7 +38,7 @@
     },
     {
       "path": "sonic/leaf1/frr.conf",
-      "sha256": "9f040939fe39ac85ec1f3af50a1672da6672b2b2ce18bc7beedad82d42fe15ca"
+      "sha256": "ba28f228b57718f4cdfa894a684ba03850f257d8de99c6f9fb20e8a1eb5383e3"
     },
     {
       "path": "sonic/leaf2/config_db.base.json",
@@ -46,7 +46,7 @@
     },
     {
       "path": "sonic/leaf2/frr.conf",
-      "sha256": "7fb90031e2cc3ace716b2aff1a20b42d496d6f6333c71fc23047f922fd8307af"
+      "sha256": "c5bc6517ff580725f3bf0248ee347e0c0e084c5e2d8224bd7f6f7bcfca00fae7"
     },
     {
       "path": "sonic/spine1/config_db.base.json",
@@ -54,7 +54,7 @@
     },
     {
       "path": "sonic/spine1/frr.conf",
-      "sha256": "805332ea893629695b74eefc67fb5fc3124c397d65a04a6686dd2ba690916138"
+      "sha256": "e3fb5e938ecca672b8ebe54f02e111b2345909e3ae6d4cfe1c09b296ed3d5501"
     },
     {
       "path": "telemetry/prometheus_targets.json",
@@ -67,6 +67,6 @@
   ],
   "environment": "minimal",
   "generator": "netops360 0.1.0",
-  "intent_sha256": "815a62aa9c8df431544d4238df914db4ed22a848129015bc5938bb2d77611f79",
+  "intent_sha256": "642034b655bbd4bd93bcf35329c675cb6545e7ecb5e15577099453ccb49510f7",
   "schema_version": 1
 }

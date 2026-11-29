@@ -1,0 +1,56 @@
+# Fault scenario: one leaf->spine uplink administratively down, then restored.
+# DISRUPTIVE. Disabled by default; never run in CI. Requires
+#   netops scenario run uplink-failure --env full --param leaf=<leaf> --param spine=<spine> \
+#     --i-understand-this-is-disruptive        (or NETOPS360_ALLOW_FAULTS=1)
+name: uplink-failure
+implementation: uplink-failure
+description: >-
+  Shut the {leaf} port facing {spine} with 'config interface shutdown' while
+  continuous host pings run through {leaf}; measure BGP detection on both ends,
+  convergence of the remote-prefix next-hop sets from 2 to 1 in FRR, kernel,
+  APPL_DB and ASIC_DB (on {leaf} and on the remote leaves), and ping loss; then
+  'config interface startup' and measure reconvergence back to 2 paths.
+disruptive: true
+environments: [full]
+params:
+  leaf:
+    description: leaf whose uplink is shut
+    role: leaf
+  spine:
+    description: spine at the far end of the shut uplink
+    role: spine
+blast_radius:
+  devices: ["{leaf}", "{spine}"]
+  links: ["{spine}-{leaf}"]
+  traffic: >-
+    flows to/from the host behind {leaf} that hash onto {spine}; the other
+    spine keeps one path for every prefix
+prechecks:
+  - id: fabric-healthy
+    description: all 12 BGP views Established, nominal routes in FRR/kernel/APPL_DB/ASIC_DB on every leaf, all host pairs ping
+  - id: leaf-two-uplinks-established
+    description: "{leaf} has exactly 2 uplinks and both sessions are Established"
+  - id: target-ports-admin-up
+    description: the port to shut is admin up in CONFIG_DB (so restore returns to intent)
+action: "config interface shutdown <{leaf} port facing {spine}>"
+expected:
+  - "{leaf} and {spine} sessions on the shut link leave Established"
+  - "every watched prefix converges to the single surviving next hop in FRR, kernel, APPL_DB and ASIC_DB (ASIC: route -> NEXT_HOP, no group)"
+  - "connectivity is preserved: zero ping loss in the degraded steady state"
+  - ping loss, if any, ends before convergence completes (plus a small grace)
+  - "after restore every view returns to 2 paths (ASIC: NEXT_HOP_GROUP with 2 members) and pings stay clean"
+restore: "config interface startup <same port>; verify admin up, sessions Established, nominal ECMP in all views, all host pairs ping, running == intended == saved"
+abort_conditions:
+  - any precheck fails (nothing is changed)
+  - the shutdown command fails or the port is not admin down afterwards
+  - convergence not observed in every view within limits.convergence_timeout_s
+  - operator interrupt (Ctrl-C) -- restore still runs
+limits:
+  convergence_timeout_s: 240
+  recovery_timeout_s: 300
+  poll_interval_s: 0.25
+  ping_interval_s: 0.2
+  ping_chunk: 25
+  baseline_s: 3
+  steady_state_s: 6
+  post_convergence_grace_s: 2

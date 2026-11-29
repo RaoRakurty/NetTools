@@ -13,9 +13,9 @@ Status values: Proposed → Accepted → Superseded by NNNN. An ADR whose decisi
 | [0006](0006-sonic-image-selection.md) | SONiC image/build selection (202511 / 1290417) | Accepted |
 | [0007](0007-bgp-config-ownership.md) | BGP configuration ownership (FRR-native, netops360 sole writer) | Accepted |
 | [0008](0008-config-apply-rollback-semantics.md) | Config apply / rollback semantics (GCU + compensating FRR) | Accepted |
-| 0009 | Transport abstraction | Not started (Slice B) |
-| 0010 | Telemetry collection modes | Not started (Slice E/F) |
-| 0011 | Job execution architecture and persistence store | Not started (Slice D) |
-| 0012 | Approval-binding model | Not started (Slice D) |
-| 0013 | API authentication | Not started (Slice D/G) |
+| [0009](0009-transport-abstraction.md) | Transport abstraction (docker exec; SSH deferred) | Accepted |
+| [0010](0010-telemetry-collection-modes.md) | Telemetry collection modes (host polling exporter; gNMI blocked on sonic-vs) | Accepted |
+| [0011](0011-jobs-and-persistence.md) | Job execution architecture and persistence store (SQLite WAL + worker, fencing) | Proposed |
+| [0012](0012-approval-binding.md) | Approval-binding model (plan digest, single-use, revalidate → STALE) | Proposed |
+| [0013](0013-api-authentication.md) | API authentication (hashed bearer tokens, scoped roles) | Proposed |
 | 0014 | CI runner trust boundary | Not started (Slice H) |

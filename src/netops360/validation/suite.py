@@ -1,4 +1,4 @@
-"""The Slice B live validation suite (``netops lab validate`` / ``make validate``)."""
+"""The live validation suite (``netops lab validate`` / ``make validate``)."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from netops360.validation.live import (
     LiveContext,
     bgp_established,
     bypass_negative_test,
+    check_ecmp_asic,
     check_host_config,
     check_identity,
     check_interface_mapping,
@@ -42,7 +43,23 @@ def bypass_target(ctx: LiveContext) -> tuple[str, str, str] | None:
     return None
 
 
-def run_validation(ctx: LiveContext, *, echo: Echo = print, bypass: bool = True) -> bool:
+def isolation_target(ctx: LiveContext) -> str:
+    """Leaf behind the source host of the first reachability pair (full env bypass test)."""
+    src = ctx.gen.devices[ctx.gen.expectations["host_reachability"][0]["src"]]
+    return next(i.peer_device for i in src.interfaces if i.link_kind == "host")
+
+
+def run_validation(
+    ctx: LiveContext,
+    *,
+    echo: Echo = print,
+    bypass: bool = True,
+    isolation: Callable[[str], bool] | None = None,
+) -> bool:
+    """Run every live check. ``bypass`` runs the management-bypass negative test: the
+    single-uplink shut (minimal env) or, where every leaf is dual-homed (full env), the
+    ``fabric-isolation`` scenario via ``isolation(leaf)`` -- only when the caller was
+    authorized for faults (``--with-faults``); otherwise it is reported as NOT RUN."""
     gen = ctx.gen
     results: list[CheckResult] = []
 
@@ -73,18 +90,34 @@ def run_validation(ctx: LiveContext, *, echo: Echo = print, bypass: bool = True)
         if dev.role is Role.LEAF:
             routes = gen.expectations["routes"].get(name, [])
             rec(wait_for(ctx, lambda c=c, routes=routes: check_routes(c, routes), 60))  # type: ignore[misc]
+            rec(wait_for(ctx, lambda c=c, routes=routes: check_ecmp_asic(c, routes), 30))  # type: ignore[misc]
         rec(check_running_vs_intended(c, gen))
         rec(check_saved_vs_running(c))
     for name, h in sorted(ctx.hosts.items()):
         rec(check_host_config(h, gen.devices[name], gen.mgmt_subnet))
-    for pair in gen.expectations["host_reachability"]:
+    for pair in gen.expectations["host_reachability"]:  # every ordered pair (both directions)
         rec(ping_pair(ctx, pair["src"], pair["dst"], attempts=5))
         rec(ping_pair(ctx, pair["dst"], pair["src"], attempts=5))
 
     if bypass:
         target = bypass_target(ctx)
-        if target is None:
-            echo("bypass test: no single-uplink leaf in this environment (skipped)")
+        if target is None and isolation is not None:
+            iso_leaf = isolation_target(ctx)
+            echo(f"bypass test: fabric-isolation scenario on {iso_leaf} (disruptive, restoring)")
+            ok = isolation(iso_leaf)
+            rec(
+                CheckResult(
+                    "bypass-fabric-isolation", iso_leaf, ok, {"scenario": "fabric-isolation"}
+                )
+            )
+        elif target is None:
+            msg = (
+                "bypass test NOT RUN: every leaf is dual-homed, so it needs the disruptive "
+                "fabric-isolation scenario; re-run with --with-faults"
+            )
+            echo(msg)
+            if rec_ is not None:
+                rec_.limitation(msg)
         else:
             for r in bypass_negative_test(ctx, *target):
                 rec(r)
