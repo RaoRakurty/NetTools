@@ -294,7 +294,6 @@ class Worker:
                     reason + " -> resume validation",
                     lease_owner=w,
                 )
-                state = JobState.VALIDATING
             gen = self.gen_loader(ex.plan.environment)
             switches, hosts = ex.build_clients(gen)
             ctx = LiveContext(gen, switches, hosts, ex.rec, sleep=self.sleep, clock=self.monotonic)

@@ -212,6 +212,7 @@ def test_ensure_keypair_and_forget_use_argv(tmp_path: Path) -> None:
     kh = tmp_path / "kh"
     kh.write_text("")
     seen: list[list[str]] = []
-    assert forget_host_key("172.30.99.11", kh, runner=lambda a: seen.append(a) or 0)
+    forgot = forget_host_key("172.30.99.11", kh, runner=lambda a: seen.append(a) or 0)
+    assert forgot
     assert seen[0] == ["ssh-keygen", "-q", "-f", str(kh), "-R", "172.30.99.11"]
     assert os.access(kh, os.R_OK)

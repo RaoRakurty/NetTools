@@ -74,7 +74,7 @@ def running_api(tmp: Path, **settings: Any) -> Iterator[ApiHarness]:
                 if httpx.get(f"{base}/health", timeout=2).status_code == 200:
                     break
             except httpx.HTTPError:
-                pass
+                pass  # server not accepting yet: keep polling until the deadline
             if time.monotonic() > deadline or proc.poll() is not None:
                 raise RuntimeError("api server not healthy")
             time.sleep(0.1)

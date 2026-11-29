@@ -48,7 +48,7 @@ def _meminfo() -> dict[str, float]:
             if key in ("MemTotal", "MemAvailable"):
                 out[key] = round(int(rest.split()[0]) / 1024 / 1024, 1)  # GiB
     except OSError:
-        pass
+        pass  # /proc/meminfo absent (non-Linux): memory facts are optional
     return out
 
 
@@ -210,8 +210,10 @@ def render_markdown(results: dict[str, Any]) -> str:
     md = [
         f"# NetOps360 perf/scale run {results['run_id']}",
         "",
-        "Simulated devices for scale; nothing here measures ASIC forwarding. "
-        "See docs/performance.md for method and limitations.",
+        (
+            "Simulated devices for scale; nothing here measures ASIC forwarding. "
+            "See docs/performance.md for method and limitations."
+        ),
         "",
         "## Host",
         "",

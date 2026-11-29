@@ -412,8 +412,10 @@ def build_expectations(model: EnvironmentModel) -> dict[str, object]:
         "host_reachability": reachability,
         "notes": [
             "Expectations encode intent; they are not observations.",
-            "ecmp_paths assumes FRR installs equal eBGP paths learned from both spines "
-            "(shared spine AS 65000 => identical AS paths); verified live in Slice C.",
+            (
+                "ecmp_paths assumes FRR installs equal eBGP paths learned from both spines "
+                "(shared spine AS 65000 => identical AS paths); verified live in Slice C."
+            ),
             "Reachability is tested from host data interfaces only (never via mgmt eth0).",
         ],
     }
