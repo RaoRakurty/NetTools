@@ -1,4 +1,5 @@
-"""Live Slice C gate checks against the running FULL lab (netops360-full).
+"""Live Slice C gate checks against the running FULL lab (netops360-full, or the
+full-topology variant named by NETOPS360_LAB_ENV, e.g. full-gnmi).
 
 Skipped explicitly (never mocked) when that lab is not running. The two fault
 scenarios are additionally DISRUPTIVE: they only run when faults are
@@ -13,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from lab_env import full_topology_env
 from netops360.errors import NetOps360Error
 from netops360.evidence.bundle import EvidenceRecorder, verify_bundle
 from netops360.lab.generated import GeneratedEnv, load_generated
@@ -34,7 +36,7 @@ from contract_fixtures import REPO_ROOT
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_lab, pytest.mark.e2e]
 
-ENV = "full"
+ENV = full_topology_env()  # full or a full-topology variant (e.g. full-gnmi)
 faults = pytest.mark.skipif(
     os.environ.get(ALLOW_ENV) != "1",
     reason=f"disruptive fault scenario: set {ALLOW_ENV}=1 to authorize (never in CI)",

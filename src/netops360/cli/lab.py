@@ -314,10 +314,34 @@ def lab_validate(  # noqa: PLR0917 (typer options)
     _recorded_run(gen, evidence_dir, "lab-validate", body)
 
 
+def _recorded_manifest_sha(bundle: Path, profile: str | None) -> str | None:
+    """The manifest SHA-256 the job DB recorded for this bundle (F8), if any job did."""
+    from netops360.config import load_settings  # noqa: PLC0415
+    from netops360.jobs.store import JobStore  # noqa: PLC0415
+
+    try:
+        settings = load_settings(Path.cwd(), profile)
+    except NetOps360Error:
+        return None
+    if not settings.db.is_file() or bundle.is_symlink():
+        return None
+    job = JobStore(settings.db).job_for_evidence(str(bundle.resolve()))
+    return job.evidence_manifest_sha256 if job is not None else None
+
+
 @evidence_app.command("verify")
-def evidence_verify(bundle: Annotated[Path, typer.Argument(help="Bundle directory.")]) -> None:
-    """Recompute every file hash in an evidence bundle (exit 1 on any mismatch)."""
-    problems = verify_bundle(bundle)
+def evidence_verify(
+    bundle: Annotated[Path, typer.Argument(help="Bundle directory.")],
+    profile: Annotated[str | None, typer.Option("--profile", help="Job DB to cross-check")] = None,
+) -> None:
+    """Recompute every file hash in an evidence bundle (exit 1 on any mismatch).
+
+    Symlinks are refused. When a job in the DB recorded this bundle, its manifest
+    SHA-256 must match too (a bundle edited and re-hashed afterwards fails)."""
+    expected = _recorded_manifest_sha(bundle, profile)
+    problems = verify_bundle(bundle, expected)
+    if expected is not None and not problems:
+        typer.echo(f"manifest sha256 matches the job record ({expected[:16]}...)")
     if problems:
         _err(f"evidence bundle {bundle} FAILED verification:")
         for p in problems:

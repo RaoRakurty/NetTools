@@ -14,6 +14,17 @@ Runs only inside the worker (``netops worker run``). Lifecycle per ADR-0008/0011
         -> validation -> ROLLED_BACK
     unmet write postcondition / uncertain write / failed rollback
         -> RECOVERY_REQUIRED (device locks held; exit 5; never retried)
+
+Per-device diff binding (ADR-0012 addendum): before a device's first write the delta
+is recomputed from live state and must equal the approved ``plan.diff[device]``
+(canonical JSON); the GCU/FRR apply steps re-check it atomically with the write. A
+mismatch writes nothing to that device: STALE when no device has been changed yet,
+else rollback of the devices already changed (the RUNNING -> STALE edge is guarded
+"no write has started").
+
+Unexpected exceptions (ADR-0011 addendum): anything that is not a NetOps360Error
+after a write began -> RECOVERY_REQUIRED (locks held); before any write -> FAILED
+(locks released). Locks are never released while the job is in a non-terminal state.
 """
 
 from __future__ import annotations
@@ -37,8 +48,8 @@ from netops360.errors import (
     RecoveryRequiredError,
     TransportError,
 )
-from netops360.evidence.bundle import EvidenceRecorder, git_info
-from netops360.jobs.states import JobState
+from netops360.evidence.bundle import EvidenceRecorder, git_info, manifest_digest
+from netops360.jobs.states import TERMINAL, JobState
 from netops360.jobs.store import Job, JobStore, LeaseLostError, LockLostError, LockUnavailableError
 from netops360.lab.generated import GeneratedEnv
 from netops360.lab.host_client import HostClient
@@ -49,9 +60,10 @@ from netops360.planning.snapshot import combined_digest, snapshot_digests
 from netops360.remediation.prechecks import remediation_prechecks
 from netops360.remediation.session import recover_session
 from netops360.sonic import apply as sonic_apply
-from netops360.sonic.apply import StepOutcome
+from netops360.sonic.apply import DiffMismatchError, StepOutcome, canonical
 from netops360.sonic.client import SonicClient
-from netops360.sonic.configdb import used_ports
+from netops360.sonic.configdb import compute_patch, used_ports
+from netops360.sonic.frr_config import compute_delta, parse_frr_config
 from netops360.transports.base import (
     DEFAULT_TIMEOUT_S,
     CommandResult,
@@ -71,6 +83,9 @@ GenLoader = Callable[[str], GeneratedEnv]
 WRITE_KINDS = frozenset(
     {"checkpoint", "gcu-apply", "frr-apply", "bgp-session-reset", "bgp-session-recover", "persist"}
 )
+# Writes that change the device's running/saved configuration or its sessions
+# (a GCU checkpoint alone only adds a checkpoint file).
+CONFIG_WRITE_KINDS = WRITE_KINDS - {"checkpoint"}
 TransitionHook = Callable[[JobStore, str, JobState], None]
 StaleGuard = Callable[[JobStore, ChangePlan], list[str]]
 
@@ -133,6 +148,8 @@ class DeviceProgress:
     checkpoint: str | None = None
     resets: list[str] = field(default_factory=list)  # peer IPs reset during apply
     complete: bool = False
+    config_written: bool = False  # a CONFIG_WRITE_KINDS write was started
+    diff_verified: bool = False  # live delta == approved plan.diff[device]
 
 
 class ChangeExecutor:
@@ -223,8 +240,7 @@ class ChangeExecutor:
     def step(self, outcome: StepOutcome) -> None:
         d = outcome.as_dict()
         self.rec.step(d)
-        self.store.add_step(
-            self.job.job_id,
+        self.add_step(
             outcome.step,
             outcome.status,
             outcome.device,
@@ -233,6 +249,14 @@ class ChangeExecutor:
         )
         warn = f" WARN {outcome.warnings}" if outcome.warnings else ""
         self.say(f"{outcome.device}: {outcome.step}: {outcome.status}{warn}")
+
+    def add_step(self, step: str, status: str, device: str = "", **detail: Any) -> None:
+        self.store.add_step(
+            self.job.job_id, step, status, device, lease_owner=self.worker_id, **detail
+        )
+
+    def write_phase(self, phase: str, step: str) -> None:
+        self.store.set_write_phase(self.job.job_id, phase, step, lease_owner=self.worker_id)
 
     def record_checks(self, results: list[CheckResult]) -> bool:
         ok = True
@@ -313,27 +337,90 @@ class ChangeExecutor:
             self.say(f"LEASE LOST: {exc}; stopping without further writes")
             self.result["lease_lost"] = str(exc)
             self.rec.limitation(f"worker lost lease: {exc}")
+        except Exception as exc:  # F1: nothing may leave a job RUNNING without its locks
+            self.unexpected(exc)
         finally:
-            self.result["final_state"] = str(self.state)
-            self.result["writes_issued"] = self.writes_issued
-            self.result["touched_devices"] = self.touched
-            self.record_post_digests()
-            if self.state not in (JobState.RECOVERY_REQUIRED,) and "lease_lost" not in self.result:
-                self.store.release_locks(self.job.job_id)
-            self.rec.set("result", self.result)
-            path = self.rec.finalize(str(self.state).lower())
-            self.result["evidence"] = str(path)
-            if "lease_lost" not in self.result:
-                self.store.finish(self.job.job_id, self.result, str(path))
-            self.store.audit(
-                self.worker_id,
-                "job.finish",
-                self.job.job_id,
-                str(self.state),
-                {"evidence": str(path), "writes_issued": self.writes_issued},
-            )
-            self.say(f"evidence bundle: {path}")
+            self.finish_job()
         return self.state
+
+    def unexpected(self, exc: BaseException) -> None:
+        """Classify an exception that escaped every specific handler (ADR-0011 addendum).
+
+        A write began -> RECOVERY_REQUIRED (locks held, never retried); no write yet ->
+        FAILED. If even that transition fails, the job stays non-terminal and its locks
+        stay held; ``finish_job`` clears the lease so restart classification takes over.
+        """
+        reason = f"unexpected {type(exc).__name__}: {exc}"
+        self.say(f"UNEXPECTED ERROR in {self.state}: {reason}")
+        self.result["unexpected_error"] = reason
+        self.rec.limitation(f"executor caught {reason}")
+        if self.state in TERMINAL:
+            return  # e.g. checkpoint cleanup after SUCCEEDED: the outcome stands
+        try:
+            if self.touched:
+                self.recovery_required(f"{reason} after writes started")
+            else:
+                self.result["error"] = reason
+                self.move(JobState.FAILED, f"{reason} (nothing written)")
+        except LeaseLostError as lexc:
+            self.result["lease_lost"] = str(lexc)
+        except Exception as mexc:  # the store itself failed: leave it to restart handling
+            self.result["classification_error"] = f"{type(mexc).__name__}: {mexc}"
+            self.rec.limitation(f"could not record the outcome: {type(mexc).__name__}: {mexc}")
+
+    def finish_job(self) -> None:
+        """Release (terminal, non-recovery) or keep locks, write evidence, finish the row."""
+        self.result["final_state"] = str(self.state)
+        self.result["writes_issued"] = self.writes_issued
+        self.result["touched_devices"] = self.touched
+        try:
+            self.record_post_digests()
+        except Exception as exc:  # evidence enrichment only
+            self.rec.limitation(f"post-state digests failed: {type(exc).__name__}: {exc}")
+        lease_lost = "lease_lost" in self.result
+        terminal = self.state in TERMINAL
+        if terminal and self.state is not JobState.RECOVERY_REQUIRED and not lease_lost:
+            self.store.release_locks(self.job.job_id)
+        elif not terminal and not lease_lost:
+            # Never release locks in a non-terminal state; restart classification decides.
+            self.rec.limitation(
+                f"job left in non-terminal state {self.state}: locks kept, lease cleared "
+                "for restart classification"
+            )
+        self.rec.set("result", self.result)
+        path: Path | None = None
+        manifest_sha: str | None = None
+        try:
+            path = self.rec.finalize(str(self.state).lower())
+            manifest_sha = manifest_digest(path)
+            self.result["evidence"] = str(path)
+            self.result["evidence_manifest_sha256"] = manifest_sha
+        except Exception as exc:
+            self.result["evidence_error"] = f"{type(exc).__name__}: {exc}"
+        if not lease_lost:
+            try:
+                self.store.finish(
+                    self.job.job_id,
+                    self.result,
+                    str(path) if path else None,
+                    evidence_manifest_sha256=manifest_sha,
+                    lease_owner=self.worker_id,
+                )
+            except LeaseLostError as exc:
+                self.result["lease_lost"] = str(exc)
+                self.say(f"LEASE LOST before finish: {exc}; result not recorded on the job")
+        self.store.audit(
+            self.worker_id,
+            "job.finish",
+            self.job.job_id,
+            str(self.state),
+            {
+                "evidence": str(path) if path else None,
+                "evidence_manifest_sha256": manifest_sha,
+                "writes_issued": self.writes_issued,
+            },
+        )
+        self.say(f"evidence bundle: {path}")
 
     def _run(self) -> None:
         plan = self.plan
@@ -379,23 +466,9 @@ class ChangeExecutor:
             self.move(JobState.SUCCEEDED, f"writes issued: {self.writes_issued}")
             self.cleanup_checkpoints(ctx)
         except NeedRollback as exc:
-            if not self.touched:
-                self.result["error"] = str(exc)
-                cancel = "cancel" in str(exc) and self.state is JobState.RUNNING
-                terminal = JobState.CANCELLED if cancel else JobState.FAILED
-                self.move(terminal, f"{exc} (no device was written)")
-                return
-            self.result["rollback_reason"] = str(exc)
-            self.move(JobState.ROLLBACK_REQUIRED, str(exc))
-            try:
-                self.move(JobState.ROLLING_BACK, f"devices {list(reversed(self.touched))}")
-                self.rollback(ctx)
-                self.move(JobState.ROLLED_BACK, "rollback validated")
-                self.cleanup_checkpoints(ctx)
-            except (RecoveryRequiredError, NetOps360Error) as rexc:
-                if isinstance(rexc, LeaseLostError):
-                    raise
-                self.recovery_required(f"rollback failed: {type(rexc).__name__}: {rexc}")
+            self.roll_back_or_fail(ctx, str(exc))
+        except DiffMismatchError as exc:
+            self.diff_mismatch(ctx, exc)
         except RecoveryRequiredError as exc:
             self.recovery_required(str(exc))
         except LeaseLostError:
@@ -413,6 +486,56 @@ class ChangeExecutor:
             else:
                 self.result["error"] = str(exc)
                 self.move(JobState.FAILED, f"{type(exc).__name__}: {exc} (nothing written)")
+
+    def roll_back_or_fail(self, ctx: LiveContext, reason: str) -> None:
+        """NeedRollback semantics: nothing written -> FAILED/CANCELLED, else roll back the
+        touched devices in reverse order (failure -> RECOVERY_REQUIRED)."""
+        if not self.touched:
+            self.result["error"] = reason
+            cancel = "cancel" in reason and self.state is JobState.RUNNING
+            terminal = JobState.CANCELLED if cancel else JobState.FAILED
+            self.move(terminal, f"{reason} (no device was written)")
+            return
+        self.result["rollback_reason"] = reason
+        self.move(JobState.ROLLBACK_REQUIRED, reason)
+        try:
+            self.move(JobState.ROLLING_BACK, f"devices {list(reversed(self.touched))}")
+            self.rollback(ctx)
+            self.move(JobState.ROLLED_BACK, "rollback validated")
+            self.cleanup_checkpoints(ctx)
+        except LeaseLostError:
+            raise
+        except (RecoveryRequiredError, NetOps360Error) as rexc:
+            self.recovery_required(f"rollback failed: {type(rexc).__name__}: {rexc}")
+
+    def diff_mismatch(self, ctx: LiveContext, exc: DiffMismatchError) -> None:
+        """The approved per-device diff no longer matches live state (ADR-0012 addendum).
+
+        Nothing is written to ``exc.device`` after the mismatch. A device whose only
+        write so far was the GCU checkpoint (the race window between the pre-write check
+        and the apply step) is dropped from the rollback set: its configuration was not
+        changed, and rolling it back to a backup older than the out-of-band change would
+        revert that change. Then: no configuration changed anywhere -> STALE; else the
+        changed devices are rolled back (RUNNING -> STALE requires "no write started").
+        """
+        dev = exc.device
+        reason = f"approved diff no longer matches live state: {exc}"
+        self.result["stale_reasons"] = reason
+        self.result["approved_diff_mismatch"] = {"device": dev, **exc.detail}
+        self.rec.result("approved-diff-binding", False, dev, **exc.detail)
+        prog = self.progress.get(dev)
+        if dev in self.touched and prog is not None and not prog.config_written:
+            self.touched.remove(dev)
+            self.rec.limitation(
+                f"{dev}: GCU checkpoint {prog.checkpoint} was taken before the diff mismatch "
+                "was detected; it is left in place (configuration unchanged)"
+            )
+        if not any(self.progress[d].config_written for d in self.touched):
+            self.result["writes_issued_before_stale"] = self.writes_issued
+            self.touched.clear()
+            self.move(JobState.STALE, f"{reason} (no configuration written; re-plan)")
+            return
+        self.roll_back_or_fail(ctx, reason)
 
     def record_post_digests(self) -> None:
         """Re-read every target's state digest at the end (proves what changed / not)."""
@@ -545,7 +668,27 @@ class ChangeExecutor:
             for op in [o for o in self.plan.operations if o.stage == stage.name]:
                 self.between_ops()
                 self.run_op(ctx, op)
-            self.store.add_step(self.job.job_id, f"stage-complete:{stage.name}", "ok")
+            self.add_step(f"stage-complete:{stage.name}", "ok")
+
+    def verify_device_diff(self, dev: str, c: SonicClient) -> None:
+        """ADR-0012 per-device binding: the delta recomputed from live state must equal
+        the approved ``plan.diff[dev]`` (canonical JSON). Reads only."""
+        approved = self.plan.diff.get(dev)
+        if approved is None:
+            raise DiffMismatchError(dev, "plan diff", None, "device has no approved diff")
+        try:
+            patch = compute_patch(c.config_db(), self.gen.candidate_config_db(dev))
+            delta = compute_delta(
+                parse_frr_config(c.frr_running_config()),
+                parse_frr_config(self.gen.candidate_frr(dev)),
+            )
+        except ValueError as exc:
+            raise DiffMismatchError(dev, "diff", "computable", f"{exc}") from None
+        if canonical(patch) != canonical(approved.config_db_patch):
+            raise DiffMismatchError(dev, "CONFIG_DB patch", approved.config_db_patch, patch)
+        if canonical(delta) != canonical(approved.frr_delta):
+            raise DiffMismatchError(dev, "FRR delta", approved.frr_delta, delta)
+        self.rec.result("approved-diff-binding", True, dev)
 
     def run_op(self, ctx: LiveContext, op: Operation) -> None:
         dev = op.device
@@ -555,9 +698,16 @@ class ChangeExecutor:
         if op.kind in WRITE_KINDS:
             if prog.backup is None:
                 raise NeedRollback(f"{dev}: no backup before write (fail closed)")
+            if not prog.diff_verified:
+                assert c is not None  # noqa: S101
+                self.verify_device_diff(dev, c)  # before ANY write to this device
+                prog.diff_verified = True
             if dev not in self.touched:
                 self.touched.append(dev)
-            self.store.set_write_phase(self.job.job_id, "in-flight", step)
+            prior_config_written = prog.config_written
+            if op.kind in CONFIG_WRITE_KINDS:
+                prog.config_written = True
+            self.write_phase("in-flight", step)
         if op.kind == "backup":
             assert c is not None  # noqa: S101
             try:
@@ -588,19 +738,30 @@ class ChangeExecutor:
             name = str(op.detail["name"])
             self.step(sonic_apply.take_checkpoint(c, name))
             prog.checkpoint = name
-        elif op.kind == "gcu-apply":
+        elif op.kind in ("gcu-apply", "frr-apply"):
             assert c is not None  # noqa: S101
-            self.step(
-                sonic_apply.apply_config_db(
-                    c,
-                    self.gen.candidate_config_db(dev),
-                    self.job.job_id,
-                    checkpoint=prog.checkpoint,
-                )
-            )
-        elif op.kind == "frr-apply":
-            assert c is not None  # noqa: S101
-            self.step(sonic_apply.apply_frr(c, self.gen.candidate_frr(dev), self.job.job_id))
+            try:
+                if op.kind == "gcu-apply":
+                    out = sonic_apply.apply_config_db(
+                        c,
+                        self.gen.candidate_config_db(dev),
+                        self.job.job_id,
+                        checkpoint=prog.checkpoint,
+                        expected_patch=self.plan.diff[dev].config_db_patch,
+                    )
+                else:
+                    out = sonic_apply.apply_frr(
+                        c,
+                        self.gen.candidate_frr(dev),
+                        self.job.job_id,
+                        expected_delta=self.plan.diff[dev].frr_delta,
+                    )
+            except DiffMismatchError:
+                # Raised before anything was staged or written by this step.
+                prog.config_written = prior_config_written
+                self.write_phase("verified", f"{step}:diff-mismatch")
+                raise
+            self.step(out)
         elif op.kind == "bgp-session-reset":
             assert c is not None  # noqa: S101
             peer_ip, peer_dev = str(op.detail["peer_ip"]), str(op.detail["peer_device"])
@@ -616,7 +777,7 @@ class ChangeExecutor:
                         {"reason": f"negotiated hold already {want} ms"},
                     )
                 )
-                self.store.set_write_phase(self.job.job_id, "verified", f"{step}:noop")
+                self.write_phase("verified", f"{step}:noop")
                 return
             try:
                 out = reset_session(
@@ -627,7 +788,7 @@ class ChangeExecutor:
                     clock=self.monotonic,
                 )
             except SessionResetRefusedError as exc:
-                self.store.set_write_phase(self.job.job_id, "verified", f"{step}:refused")
+                self.write_phase("verified", f"{step}:refused")
                 raise NeedRollback(str(exc)) from exc
             prog.resets.append(peer_ip)
             self.step(out)
@@ -643,7 +804,7 @@ class ChangeExecutor:
                     clock=self.monotonic,
                 )
             except SessionResetRefusedError as exc:
-                self.store.set_write_phase(self.job.job_id, "verified", f"{step}:refused")
+                self.write_phase("verified", f"{step}:refused")
                 raise NeedRollback(str(exc)) from exc
             self.step(out)
         elif op.kind == "postcheck":
@@ -661,7 +822,7 @@ class ChangeExecutor:
                     )
                 )
             ok = self.record_checks(results)
-            self.store.add_step(self.job.job_id, "postcheck", "pass" if ok else "fail", dev)
+            self.add_step("postcheck", "pass" if ok else "fail", dev)
             if not ok:
                 failed = [r.name for r in results if not r.passed]
                 raise NeedRollback(f"{dev}: postcheck failed {failed}")
@@ -670,7 +831,7 @@ class ChangeExecutor:
             assert c is not None  # noqa: S101
             self.step(sonic_apply.persist(c))
             prog.complete = True
-            self.store.add_step(self.job.job_id, "device-complete", "ok", dev)
+            self.add_step("device-complete", "ok", dev)
         elif op.kind == "stage-gate":
             results = self.hooks.stage_gate(ctx)
             if op.stage in self.faults.stage_gate_fail:
@@ -683,14 +844,14 @@ class ChangeExecutor:
                     )
                 )
             ok = self.record_checks(results)
-            self.store.add_step(self.job.job_id, f"stage-gate:{op.stage}", "pass" if ok else "fail")
+            self.add_step(f"stage-gate:{op.stage}", "pass" if ok else "fail")
             self.say(f"stage gate {op.stage}: {'PASS' if ok else 'FAIL'} ({len(results)} checks)")
             if not ok:
                 raise NeedRollback(f"stage gate after {op.stage} failed")
             return
         else:  # pragma: no cover - plan schema forbids other kinds
             raise NeedRollback(f"unknown operation kind {op.kind}")
-        self.store.set_write_phase(self.job.job_id, "verified", step)
+        self.write_phase("verified", step)
 
     # ------------------------------------------------------------------ validation
 
@@ -796,7 +957,7 @@ class ChangeExecutor:
         if prog.backup is None:
             raise RecoveryRequiredError(f"{dev}: no backup to roll back to")
         self.say(f"rolling back {dev}")
-        self.store.set_write_phase(self.job.job_id, "in-flight", f"rollback:{dev}")
+        self.write_phase("in-flight", f"rollback:{dev}")
         if prog.checkpoint is not None:
             ports = used_ports(ctx.gen.candidate_config_db(dev))
             self.step(
@@ -827,7 +988,7 @@ class ChangeExecutor:
                 )
             )
         self.step(sonic_apply.persist(c))
-        self.store.set_write_phase(self.job.job_id, "verified", f"rollback:{dev}")
+        self.write_phase("verified", f"rollback:{dev}")
         return {
             "checkpoint": prog.checkpoint,
             "backup": str(prog.backup.path),

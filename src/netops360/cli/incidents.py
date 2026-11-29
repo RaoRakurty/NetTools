@@ -252,7 +252,6 @@ def remediation_approve(
             who,
             reason=reason,
             ttl_s=settings.approval_ttl_s,
-            allow_self_approval=settings.allow_self_approval,
         )
     except StoreError as exc:
         raise _store_error(exc) from None

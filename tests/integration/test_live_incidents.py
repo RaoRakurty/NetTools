@@ -24,6 +24,7 @@ from typing import Any
 import httpx
 import pytest
 
+from lab_env import full_topology_env
 from netops360.errors import NetOps360Error
 from netops360.evidence.bundle import EvidenceRecorder, verify_bundle
 from netops360.lab.generated import GeneratedEnv, load_generated
@@ -41,7 +42,7 @@ pytestmark = [
     pytest.mark.failure,
     pytest.mark.slow,
 ]
-ENV = "full"
+ENV = full_topology_env()  # full or a full-topology variant (e.g. full-gnmi)
 API = os.environ.get("NETOPS360_API_URL", "http://172.31.250.1:8000")
 HEADER = Path(os.environ.get("NETOPS360_AGENT_HEADER", REPO_ROOT / "secrets/agent_api_header"))
 AM_TOKEN = REPO_ROOT / "telemetry/secrets/alertmanager_webhook_token"

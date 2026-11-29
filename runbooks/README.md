@@ -44,6 +44,7 @@ dx() { docker exec "clab-netops360-${LAB:-full}-$1" "${@:2}"; }   # dx leaf1 sup
 
 - `dx` is only a documentation shorthand for `docker exec clab-netops360-<env>-<device> ...` (ADR-0009). Containers are named `clab-netops360-<env>-<device>`.
 - Without `--profile` or `NETOPS360_PROFILE` the CLI uses the `default` profile, which refuses self-approval. Make targets pass `--profile $(PROFILE)` (default `lab`) to every plan/snapshot/validate/worker/API/incident command.
+- Self-approval is decided by the policy the API and worker pinned in the job DB from **their** profile at start-up (audit event `policy.self-approval`), not by the `--profile` of the approving command. The CLI acts as your OS account; `--actor`/`NETOPS360_ACTOR` may only restate it (security review F3, ADR-0012 addendum).
 - Every live make target defaults to `LAB_ENV=full` (the normally running lab). `make lab-down` and `make validate` refuse the implicit default: pass `LAB_ENV=minimal|full` explicitly.
 - Processes on the host: API and worker (`scripts/netops-ctl.sh start|stop|restart|status api|worker`, logs `tmp/run/api.log`, `tmp/run/worker.log`), exporter (`telemetry/exporter-ctl.sh start|stop|restart|status`, log `tmp/telemetry/exporter.log`). Prometheus, Alertmanager and Grafana run in compose project `netops360-telemetry`, bound to 127.0.0.1 (9090, 9093, 3000).
 

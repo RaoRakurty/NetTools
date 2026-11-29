@@ -346,7 +346,6 @@ class IncidentService:
             AUTO_APPROVER,
             reason="AUTO_REMEDIATION: allowlisted lab-safe action (remediation_auto_execute)",
             ttl_s=self.settings.approval_ttl_s,
-            allow_self_approval=False,
         )
         self.jobs.audit(
             AUTO_APPROVER,

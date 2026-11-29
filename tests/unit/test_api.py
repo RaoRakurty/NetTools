@@ -108,7 +108,9 @@ def test_alert_ingest_token_cannot_plan(env: Env) -> None:
 def test_unauthenticated_endpoints(env: Env) -> None:
     assert env.client.get("/health").json() == {"status": "ok"}
     r = env.client.get("/ready")
-    assert r.status_code == 200 and r.json()["checks"]["tokens_configured"] == len(ROLES) + 1
+    assert r.status_code == 200 and r.json() == {"ready": True}  # no details anonymously (F6)
+    r = env.client.get("/ready", headers=env.h("viewer"))
+    assert r.status_code == 200 and r.json()["checks"]["tokens_configured"] is True
     m = env.client.get("/metrics").text
     for name in (
         'netops_jobs_total{state="RUNNING"}',
@@ -291,7 +293,7 @@ def test_worker_down_inputs_expected_and_interval(env: Env) -> None:
     )
     plan = make_plan()
     env.store.save_plan(plan)
-    env.store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600, allow_self_approval=False)
+    env.store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600)
     assert _metric(env.client.get("/metrics").text, "netops_worker_expected") == 0.0
     env.store.request_execute(plan.plan_id, "carol")
     assert _metric(env.client.get("/metrics").text, "netops_worker_expected") == 1.0

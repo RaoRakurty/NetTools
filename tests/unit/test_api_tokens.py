@@ -70,6 +70,7 @@ def _patch(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Settings:
 
 
 def test_cli_list_and_revoke(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr("netops360.cli.change.os_user", lambda: "ops")  # CLI identity = OS user
     settings = _patch(monkeypatch, tmp_path)
     tf = tmp_path / "tokens.json"
     tok, entry = create_token(tf, "alice", ["viewer", "operator"])

@@ -33,5 +33,16 @@ Any drift between approve and execute, even a benign one, forces a re-plan. That
 ## Verification evidence (to collect)
 Failure tests: replayed approval, expired approval, state changed after approval (inject a CONFIG_DB change on the live lab, which must give STALE with no write), intent changed after approval, self-approval refused by default.
 
+## Addendum (security review F2/F3, 2026-11-29)
+**Per-device diff binding (F2).** Whole-plan revalidation runs once, before stage 1, so drift on a late-batch device could be written under an approval that never showed it. Now:
+1. Before a device's **first write** (the GCU checkpoint, or the first config write) the executor recomputes its CONFIG_DB patch and owned-FRR delta from live state and compares them with the approved `plan.diff[device]` as canonical JSON (sorted keys, no whitespace). An uncomputable diff counts as a mismatch.
+2. `apply_config_db` / `apply_frr` take the approved patch/delta and re-check it against the delta they compute at write time, **before** staging or writing anything (`DiffMismatchError`). This closes the window between step 1 and the write.
+3. On a mismatch nothing more is written to that device. If no device's configuration has been changed yet, the job goes **STALE** (re-plan). If earlier devices were already changed, the job rolls them back (ROLLBACK_REQUIRED → ROLLING_BACK → ROLLED_BACK, with `stale_reasons` and `approved_diff_mismatch` in the result), because the RUNNING → STALE edge is guarded "no write has started". A device whose only write was the GCU checkpoint (the race window in step 2) is left out of the rollback, so the out-of-band change is not reverted to an older backup; its checkpoint file is left in place and recorded as a limitation.
+4. The whole-plan STALE revalidation is unchanged. A passing binding is recorded per device as the `approved-diff-binding` check in the evidence.
+
+**Self-approval policy and identity (F3).** The policy is no longer an argument of `approve()`. The server processes (`netops api serve`, `netops worker run`) pin `allow_self_approval` from their profile into the job DB (`meta`), audited as `policy.self-approval` with flag `SELF_APPROVAL_ENABLED`; unpinned means refused. Every approval path (API, CLI, remediation) reads the pinned value, so neither a request body nor the approving command's `--profile` can change it. The API approver is the token identity. The CLI identity is the OS account (real uid); `--actor`/`NETOPS360_ACTOR` may only restate it. The CLI still opens the DB directly and is documented as a trusted-admin path (threat model AR4).
+
+Tests: `test_executor.py::test_live_state_shift_between_precheck_and_apply_is_stale_with_zero_writes`, `::test_drift_on_later_device_mid_job_never_writes_it_and_rolls_back`, `::test_drift_between_check_and_apply_is_caught_by_the_apply_step`, `::test_approved_diff_binding_is_recorded_on_success`; `test_security_hardening.py::test_apply_steps_refuse_a_delta_other_than_the_approved_one`, `::test_cli_identity_is_the_os_user`, `::test_cli_approve_ignores_the_callers_profile_policy`, `::test_api_pins_policy_from_server_config_and_approver_from_token`.
+
 ## Revisit triggers
 Multi-approver policies; signed approvals (stretch); external identity provider.

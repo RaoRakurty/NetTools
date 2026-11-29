@@ -7,7 +7,6 @@ refused approval, tampered plan, lock unavailable), 5 RECOVERY_REQUIRED.
 
 from __future__ import annotations
 
-import getpass
 import json
 import re
 import signal
@@ -55,7 +54,12 @@ locks_app = typer.Typer(no_args_is_help=True, help="Per-device change locks (rea
 
 ProfileOpt = Annotated[str | None, typer.Option("--profile", help="config/profiles/<name>.yml")]
 ActorOpt = Annotated[
-    str | None, typer.Option("--actor", help="Identity (default: $NETOPS360_ACTOR or OS user)")
+    str | None,
+    typer.Option(
+        "--actor",
+        help="Must equal your OS account (the CLI identity is the OS user; F3). Use the "
+        "API with a personal token to act as another identity.",
+    ),
 ]
 EnvOpt = Annotated[str, typer.Option("--env")]
 _ACTOR_RE = re.compile(r"^[A-Za-z][A-Za-z0-9._@-]{0,63}$")
@@ -74,10 +78,31 @@ def store_for(settings: Settings) -> JobStore:
     return JobStore(settings.db).init()
 
 
+def os_user() -> str:
+    """The OS account running the CLI, from the real uid (not $USER/$LOGNAME)."""
+    import os  # noqa: PLC0415
+    import pwd  # noqa: PLC0415
+
+    try:
+        return pwd.getpwuid(os.getuid()).pw_name
+    except KeyError:
+        return f"uid{os.getuid()}"
+
+
 def actor_of(actor: str | None) -> str:
+    """CLI identity = the OS account (F3). ``--actor`` / ``$NETOPS360_ACTOR`` may only
+    restate it: a self-asserted identity would defeat separation of duties (ADR-0012).
+    The CLI opens the job DB directly, so it is a trusted-admin path (threat model)."""
     import os  # noqa: PLC0415
 
-    name = actor or os.environ.get("NETOPS360_ACTOR") or getpass.getuser()
+    name = os_user()
+    claimed = actor or os.environ.get("NETOPS360_ACTOR")
+    if claimed and claimed != name:
+        _err(
+            f"--actor/NETOPS360_ACTOR {claimed!r} differs from your OS account {name!r}: the "
+            "CLI acts as the OS user; use the API with a personal token for other identities"
+        )
+        raise typer.Exit(EXIT_USAGE)
     if _ACTOR_RE.fullmatch(name) is None:
         _err(f"invalid actor {name!r}")
         raise typer.Exit(EXIT_USAGE)
@@ -276,7 +301,8 @@ def approve_cmd(  # noqa: PLR0917 (typer options)
     actor: ActorOpt = None,
     profile: ProfileOpt = None,
 ) -> None:
-    """Approve exactly one plan digest (single use, expiring; self-approval per profile)."""
+    """Approve exactly one plan digest (single use, expiring). Self-approval follows the
+    policy the API/worker pinned in the job DB from their profile, not --profile."""
     settings = settings_for(profile)
     store = store_for(settings)
     try:
@@ -286,7 +312,6 @@ def approve_cmd(  # noqa: PLR0917 (typer options)
             actor_of(actor),
             reason=reason,
             ttl_s=ttl or settings.approval_ttl_s,
-            allow_self_approval=settings.allow_self_approval,
         )
     except StoreError as exc:
         raise _store_error(exc) from None
@@ -573,6 +598,11 @@ def worker_run(
 
     settings = settings_for(profile)
     store = store_for(settings)
+    # F3: server-side processes pin the approval policy from their profile.
+    if store.pin_self_approval_policy(
+        settings.allow_self_approval, "netops-worker", f"worker profile {settings.profile}"
+    ):
+        typer.echo(f"self-approval policy pinned: allowed={settings.allow_self_approval}")
     worker = Worker(store, settings, echo=typer.echo, poll_s=poll)
     stop = threading.Event()
 

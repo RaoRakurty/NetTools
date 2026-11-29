@@ -71,7 +71,7 @@ netops remediation execute <plan_id> --wait        # worker executes; exit code 
 netops incidents show <incident_id>                # RESOLVED, then CLOSED once alerts clear
 ```
 
-Approver policy: under the `default` profile self-approval is refused, so the plan's creator cannot approve it. Under the `lab` profile it is allowed and flagged `[AUDIT FLAG: SELF-APPROVAL]`. A plan proposed by the worker has the worker as creator. Use `--actor` (or `NETOPS360_ACTOR`) so the audit trail names the human who decided. API equivalents need the `approver` and `executor` roles.
+Approver policy: the API/worker pin it in the job DB from their profile at start-up. Under `default` self-approval is refused, so the plan's creator cannot approve it; under `lab` it is allowed and flagged `[AUDIT FLAG: SELF-APPROVAL]`. The approving command's own `--profile` does not change it. A plan proposed by the worker has the worker as creator. The CLI records your OS account as the actor (`--actor`/`NETOPS360_ACTOR` may only restate it); to act under another identity use the API with that person's token. API equivalents need the `approver` and `executor` roles.
 
 B. **Decline**: do nothing; the plan expires and its job goes STALE. If the plan was created but never queued and all member alerts resolve, the pending job is cancelled automatically. Record why you declined in the change or incident log.
 

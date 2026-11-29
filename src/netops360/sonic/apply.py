@@ -20,7 +20,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from netops360.errors import CommandError, ReadinessError, RecoveryRequiredError, TransportError
+from netops360.errors import (
+    CommandError,
+    NetOps360Error,
+    ReadinessError,
+    RecoveryRequiredError,
+    TransportError,
+)
 from netops360.sonic.client import OWNED_ROUTING_MODE, SonicClient
 from netops360.sonic.configdb import compute_patch, managed_view
 from netops360.sonic.frr_config import compute_delta, parse_frr_config
@@ -63,6 +69,28 @@ BGP_PEER_TABLES = (
     "BGP_SENTINELS",
 )
 BGP_RESTART_TIMEOUT_S = 180.0
+
+
+class DiffMismatchError(NetOps360Error):
+    """The delta recomputed from live state at write time is not the approved one
+    (ADR-0012 per-device diff binding). Raised BEFORE anything is staged or written."""
+
+    def __init__(self, device: str, what: str, approved: Any, now: Any) -> None:
+        super().__init__(
+            f"{device}: {what} recomputed from live state differs from the approved plan diff"
+        )
+        self.device = device
+        self.detail: dict[str, Any] = {"what": what, "approved": approved, "now": now}
+
+
+def canonical(data: Any) -> str:
+    """Canonical JSON used to compare an approved delta with a recomputed one."""
+    return json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _bind(device: str, what: str, now: Any, approved: Any | None) -> None:
+    if approved is not None and canonical(now) != canonical(approved):
+        raise DiffMismatchError(device, what, approved, now)
 
 
 @dataclass
@@ -242,15 +270,19 @@ def apply_config_db(
     run_id: str,
     *,
     checkpoint: str | None = None,
+    expected_patch: list[dict[str, Any]] | None = None,
 ) -> StepOutcome:
     """Diff candidate vs running (managed scope) and apply via strict GCU.
 
     ``checkpoint``: name of a GCU checkpoint the caller already took (change jobs take
     one per plan before any write); when None a ``netops360-pre-<run>`` checkpoint is
     taken here, after the dry run (bootstrap behaviour).
+    ``expected_patch``: the approved patch (change jobs). The patch recomputed here must
+    equal it canonically, else :class:`DiffMismatchError` before anything is written.
     """
     out = StepOutcome(client.device, "gcu-apply-config-db", NOOP)
     patch = compute_patch(client.config_db(), candidate)
+    _bind(client.device, "CONFIG_DB patch", patch, expected_patch)
     out.detail["patch"] = patch
     if not patch:
         return out
@@ -269,11 +301,21 @@ def apply_config_db(
     return _settled(res.returncode, not remaining, "GCU apply", client.device, out)
 
 
-def apply_frr(client: SonicClient, candidate_text: str, run_id: str) -> StepOutcome:
-    """Declarative apply of owned FRR constructs via ``vtysh -f`` (no frr-reload.py)."""
+def apply_frr(
+    client: SonicClient,
+    candidate_text: str,
+    run_id: str,
+    *,
+    expected_delta: list[str] | None = None,
+) -> StepOutcome:
+    """Declarative apply of owned FRR constructs via ``vtysh -f`` (no frr-reload.py).
+
+    ``expected_delta``: the approved delta (change jobs); see :func:`apply_config_db`.
+    """
     out = StepOutcome(client.device, "frr-apply", NOOP)
     candidate = parse_frr_config(candidate_text)
     delta = compute_delta(parse_frr_config(client.frr_running_config()), candidate)
+    _bind(client.device, "FRR delta", delta, expected_delta)
     out.detail["delta"] = delta
     if not delta:
         return out

@@ -84,9 +84,7 @@ def env(tmp_path: Path) -> Env:
 
 
 def _approve(e: Env, plan_id: str, digest: str, who: str = "bob") -> str:
-    return e.store.approve(
-        plan_id, digest, who, ttl_s=600, allow_self_approval=e.settings.allow_self_approval
-    ).approval_id
+    return e.store.approve(plan_id, digest, who, ttl_s=600).approval_id
 
 
 def test_config_drift_end_to_end(env: Env) -> None:

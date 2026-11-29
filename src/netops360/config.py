@@ -38,12 +38,21 @@ class Settings(BaseModel):
     leaf_batch_size: int = Field(2, ge=1, le=16)
     backup_retention: int = Field(20, ge=1)
     api_body_limit_bytes: int = Field(65536, ge=1024)
+    # F5: authentication failures per client IP (token bucket: refill/s, capacity);
+    # beyond it requests get 429 before any token check or DB write. At most one
+    # api.authn audit row per client per window (the rest are counted in it).
+    api_auth_fail_rate_per_s: float = Field(0.5, gt=0)
+    api_auth_fail_burst: int = Field(20, ge=1)
+    api_auth_audit_window_s: int = Field(60, ge=1)
     api_token_file: Path = Path("secrets/api_tokens.json")
     telemetry_exporter_url: str | None = None
     # Slice G: alert ingestion, incidents, remediation
     webhook_body_limit_bytes: int = Field(262144, ge=1024, le=4194304)
     webhook_rate_per_s: float = Field(2.0, gt=0)  # token bucket refill per source
     webhook_burst: int = Field(30, ge=1)  # token bucket capacity per source
+    # F10: bytes of each delivery's raw body kept in the append-only table (the
+    # parsed alerts and the full body's SHA-256 are always kept)
+    webhook_raw_body_store_bytes: int = Field(16384, ge=0, le=262144)
     incident_auto_diagnose: bool = True  # worker diagnoses OPEN incidents (read-only)
     incident_auto_plan: bool = True  # ...and proposes a plan; execution needs approval
     incident_settle_s: int = Field(20, ge=0)  # let correlated alerts arrive first

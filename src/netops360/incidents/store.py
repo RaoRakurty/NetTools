@@ -373,8 +373,8 @@ class IncidentStore:
                 ).fetchall()
         return [dict(r) for r in rows]
 
-    def record_rejection(self, reason: str) -> None:
-        self.jobs.bump_counter(f"webhook_rejected_total:{reason}")
+    def record_rejection(self, reason: str, amount: int = 1) -> None:
+        self.jobs.bump_counter(f"webhook_rejected_total:{reason}", amount=amount)
 
     def _ingest_alert(
         self,
