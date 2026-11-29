@@ -24,24 +24,24 @@ scripts/netops-ctl.sh status worker
 curl -s 172.31.250.1:8000/metrics | grep -E '^netops_(active_locks|lock_failures_total|jobs_recovery_required|jobs_stuck)'
 ```
 
-There is no CLI or API endpoint that lists lock rows. If the holder is not obvious from the error text, read the table directly, strictly read-only:
+List the lock rows (read-only; the same data is `GET /api/v1/locks`, viewer role):
 
 ```bash
-sqlite3 'file:tmp/state/netops360.db?mode=ro' \
-  'SELECT device, holder_job_id, fencing_token, acquired_at, expires_at, recovery_hold FROM device_locks ORDER BY device;'
+netops locks list            # DEVICE STATUS TOKEN HOLDER-JOB HOLDER-STATE EXPIRES
+netops locks list --json
 ```
 
-(`sqlite3` is installed on the lab host; the query is against the schema in `jobs/store.py`. Never open the DB read-write.)
+`status` is `held` (live, within TTL), `expired` (leftover row; blocks nobody, `acquire_locks` ignores it) or `recovery-hold` (never expires; `netops recovery resolve`). Never open the DB read-write.
 
 ## Decisions
 
 | Observation | Meaning | Next step |
 |---|---|---|
 | Holder job is in an executing state and progressing | Legitimate contention: writes are serialized | Wait for it: `netops jobs wait <holder_job_id>`; then re-plan (your plan is probably stale now) |
-| Holder is `RECOVERY_REQUIRED`, `recovery_hold = 1` | Intentional hold until an operator decides | [rollback-failure](rollback-failure.md), ending with `netops recovery resolve` |
+| Holder is `RECOVERY_REQUIRED`, status `recovery-hold` | Intentional hold until an operator decides | [rollback-failure](rollback-failure.md), ending with `netops recovery resolve` |
 | Holder is in an executing state but the worker is down | Orphan; lock expires in at most 120 s, job will be classified on restart | [worker-crash](worker-crash.md) |
-| Holder is terminal, `recovery_hold = 0`, `expires_at` in the past | Expired leftover row; it does not block anyone (`acquire_locks` ignores expired rows) | No action; retry with a fresh plan |
-| Holder is terminal, `recovery_hold = 0`, `expires_at` in the future | Lock released late or lease lost at the very end | Wait out the TTL (2 minutes), then retry |
+| Holder is terminal, status `expired` | Expired leftover row; it does not block anyone (`acquire_locks` ignores expired rows) | No action; retry with a fresh plan |
+| Holder is terminal, status `held` | Lock released late or lease lost at the very end | Wait out the TTL (2 minutes), then retry |
 | Holder is a remediation job on the same device | Incident remediation in flight | Let it finish; see `netops incidents list --state active` |
 | `netops_active_locks > 0` for more than 5 minutes with no executing or recovery job | Inconsistent state | Stop; escalate |
 
@@ -61,7 +61,7 @@ sqlite3 'file:tmp/state/netops360.db?mode=ro' \
    netops recovery resolve <holder_job_id> --note "<what was verified or done>"
    ```
 
-   The command prints `released [<devices>]; re-plan to converge`. It only works on a job in `RECOVERY_REQUIRED`.
+   It first validates the held devices read-only (services, running == intended, BGP) and releases the hold only if every check passes: `recovery resolved (validated) for job <id>; released [<devices>]`. Otherwise it refuses with exit 4 and keeps the hold; `--force --reason "..."` releases it anyway, audit-flagged `FORCED_RECOVERY_RESOLUTION`. It only works once, on a job in `RECOVERY_REQUIRED`; the job stays in that state with a resolution record.
 
 3. **Orphaned holder**: `make worker-up`; the worker takes the job over, classifies it, and either releases the locks or converts them into a recovery hold.
 
@@ -79,5 +79,5 @@ Reference: `artifacts/evidence/milestones/slice-g/20261129T080816Z-762878adba864
 ## Evidence
 
 - `netops jobs show` for both the blocked job and the holder (transition reasons carry the fencing tokens: `locks held, fencing tokens {...}`).
-- The read-only `device_locks` query output and the metrics lines above.
-- For a resolved hold: the note text and the follow-up plan/job bundles; `netops evidence verify <bundle>`.
+- `netops locks list --json` output and the metrics lines above.
+- For a resolved hold: the `recovery-validate` bundle, the note (and forced reason) text, and the follow-up plan/job bundles; `netops evidence verify <bundle>`.

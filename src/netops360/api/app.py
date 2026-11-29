@@ -97,6 +97,14 @@ class MaintenanceRequest(_Body):
     reason: str = Field(min_length=1, max_length=500)
 
 
+class IncidentAckRequest(_Body):
+    note: str = Field(default="", max_length=500)
+
+
+class IncidentCloseRequest(_Body):
+    reason: str = Field(min_length=1, max_length=500)
+
+
 class ValidationRequest(_Body):
     suite: str = Field(default="full", pattern=r"^(full|change)$")
     env: str | None = None
@@ -233,10 +241,21 @@ class JobMetrics(Collector):
                 "worker_heartbeat",
                 "Last heartbeat of a running worker (unix seconds, 0 = none)",
             ),
+            (
+                "netops_worker_expected",
+                "worker_expected",
+                "1 when a worker is needed now (queued/executing jobs or validation runs)",
+            ),
         ):
             g = GaugeMetricFamily(name, help_)
             g.add_metric([], float(m[key]))
             yield g
+        hi = GaugeMetricFamily(
+            "netops_worker_heartbeat_interval_seconds",
+            "Configured worker heartbeat interval (worker_heartbeat_s)",
+        )
+        hi.add_metric([], float(self.settings.worker_heartbeat_s))
+        yield hi
         c = GaugeMetricFamily(
             "netops_lock_failures_total", "Lock acquisition / fencing failures (monotonic)"
         )
@@ -262,6 +281,12 @@ class IncidentMetrics(Collector):
             if st is not IncidentState.CLOSED:
                 g.add_metric([str(st)], float(m["incidents_by_state"].get(str(st), 0)))
         yield g
+        oldest = GaugeMetricFamily(
+            "netops_incident_oldest_open_created_timestamp_seconds",
+            "Creation time of the oldest incident not yet CLOSED (unix seconds, 0 = none)",
+        )
+        oldest.add_metric([], float(m["oldest_open_created"]))
+        yield oldest
         ctr = m["counters"]
         for name, help_ in (
             ("webhook_received_total", "Alertmanager webhook deliveries accepted for processing"),
@@ -758,6 +783,11 @@ def create_app(ctx: ApiContext) -> FastAPI:
             "steps": store.steps(job.job_id),
         }
 
+    @app.get("/api/v1/locks")
+    def list_locks(_: Principal = viewer) -> dict[str, Any]:
+        """Read-only device lock rows (holder job, fencing token, expiry, status)."""
+        return {"locks": store.lock_view()}
+
     @app.post("/api/v1/jobs/{job_id}/cancel", status_code=202)
     def cancel(job_id: str, request: Request, principal: Principal = executor) -> dict[str, Any]:
         job = store.request_cancel(check_id(job_id, "job id"), principal.identity, rid(request))
@@ -872,6 +902,31 @@ def create_app(ctx: ApiContext) -> FastAPI:
                 "approval_id": job.approval_id,
             }
         return {"incident": d}
+
+    @app.post("/api/v1/incidents/{incident_id}/ack")
+    def ack_incident(
+        incident_id: str, body: IncidentAckRequest | None = None, principal: Principal = operator
+    ) -> dict[str, Any]:
+        r = inc.acknowledge(
+            check_id(incident_id, "incident id"), principal.identity, body.note if body else ""
+        )
+        return {**r, "state": inc.get(incident_id)["state"]}
+
+    @app.post("/api/v1/incidents/{incident_id}/close")
+    def close_incident(
+        incident_id: str, body: IncidentCloseRequest, principal: Principal = operator
+    ) -> dict[str, Any]:
+        """Manual close, only from RESOLVED or ESCALATED (409 otherwise); audited."""
+        src = inc.close_manually(
+            check_id(incident_id, "incident id"), principal.identity, body.reason
+        )
+        d = inc.get(incident_id)
+        return {
+            "incident_id": incident_id,
+            "from_state": str(src),
+            "state": d["state"],
+            "alerts_still_firing": sum(a["status"] == "firing" for a in d["alerts"]),
+        }
 
     @app.post("/api/v1/incidents/{incident_id}/diagnose")
     def diagnose_incident(incident_id: str, principal: Principal = operator) -> dict[str, Any]:

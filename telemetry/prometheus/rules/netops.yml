@@ -156,3 +156,78 @@ groups:
         annotations:
           summary: "{{ $value }} job(s) in RECOVERY_REQUIRED"
           description: "A write's postconditions were not met; operator recovery needed (never retried automatically). Resolve with 'netops recovery resolve <job>'."
+      - alert: NetOpsWorkerDown
+        # Heartbeat age as of the scrape (timestamp() = sample time, so scrape and
+        # evaluation delays do not add to it); 0 = no live worker -> huge age.
+        # Fires when (a) a worker is needed now (queued/executing jobs or validation
+        # runs: netops_worker_expected == 1) and none heartbeats, or (b) a worker
+        # that never stopped cleanly (crash/SIGKILL) stopped heartbeating. An
+        # intentionally stopped worker (`make worker-down`, the lab's normal idle
+        # state) with nothing queued does NOT fire. Warning: nothing is written
+        # without the worker; queued jobs just wait (and later go STALE/expire).
+        expr: |
+          (
+            timestamp(netops_worker_heartbeat_timestamp_seconds)
+              - netops_worker_heartbeat_timestamp_seconds
+          ) > 3 * netops_worker_heartbeat_interval_seconds
+          and (netops_worker_expected == 1 or netops_worker_heartbeat_timestamp_seconds > 0)
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "NetOps360 worker is down"
+          description: "No worker heartbeat for more than 3x the heartbeat interval while work is queued or after an unclean stop. Start it with 'make worker-up' (runbooks/worker-crash.md)."
+      - alert: NetOpsJobStoreDown
+        expr: netops_job_store_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "NetOps360 job store unreadable"
+          description: "The API cannot read the SQLite job store; plans, approvals, jobs and incidents are unavailable (runbooks/db-unavailable.md)."
+      - alert: NetOpsWebhookRejectionsHigh
+        # Any of: bad/missing token, wrong role, rate limit, schema, body size. A
+        # few are normal (a probe, a restart race); a sustained rate means
+        # Alertmanager's token or payloads are broken and alerts are being lost.
+        expr: sum by (reason) (increase(netops_webhook_rejected_total[5m])) > 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Alertmanager webhook rejections ({{ $labels.reason }})"
+          description: "More than 5 webhook requests rejected in 5m (reason {{ $labels.reason }}); alerts may not be reaching the incident pipeline."
+
+  - name: netops-incidents
+    interval: 15s
+    rules:
+      - alert: NetOpsIncidentOpenTooLong
+        # Age of the oldest incident not yet CLOSED, as of the scrape. Routed to
+        # the operator-attention receiver, NOT the incident webhook (an incident
+        # about an incident would itself stay open and keep this alert firing).
+        expr: |
+          (
+            timestamp(netops_incident_oldest_open_created_timestamp_seconds)
+              - netops_incident_oldest_open_created_timestamp_seconds
+          ) > 1800
+          and netops_incident_oldest_open_created_timestamp_seconds > 0
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: "An incident has been open for more than 30 minutes"
+          description: "Oldest open incident is {{ $value | humanizeDuration }} old. Review 'netops incidents list --state active' (runbooks/incident-approval-escalation.md)."
+
+  - name: netops-meta
+    interval: 15s
+    rules:
+      - alert: Watchdog
+        # Dead man's switch: always firing while the Prometheus -> rule evaluation
+        # -> Alertmanager path works. Alertmanager routes it to the `null`
+        # receiver. Its ABSENCE (Alertmanager shows no Watchdog) means alerting is
+        # broken; an external checker would page on that.
+        expr: vector(1)
+        labels:
+          severity: none
+        annotations:
+          summary: "Alerting pipeline heartbeat (always firing)"
+          description: "Dead man's switch. If this alert is not active in Alertmanager, Prometheus rule evaluation or delivery to Alertmanager is broken."

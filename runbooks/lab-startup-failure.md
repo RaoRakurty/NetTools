@@ -42,7 +42,8 @@ The readiness gate (`SonicClient.readiness`) needs: all expected `PORT|*` keys i
 |---|---|---|
 | `host too busy` | EVE-NG labs share the 4 cores; bring-up would be unreliable | Wait or free host load; re-run `make doctor`. Do not bypass the check |
 | `generate --check` exits 3 | Generated tree is stale or hand-edited | `netops generate --env <env>`, review the diff, retry |
-| `partially running` | Some nodes died or a previous deploy was interrupted | Recovery A (full redeploy) |
+| `partially running`, exactly one SONiC switch dead | One node died (for example after a `docker restart`) | Recovery C (single-node redeploy) |
+| `partially running`, otherwise | Several nodes or a host died, or a previous deploy was interrupted | Recovery A (full redeploy) |
 | All containers running, bootstrap fails "not ready" | SONiC services still starting, or a service crashed | Check `supervisorctl status`; if services are RUNNING, re-run bootstrap (idempotent). Otherwise [sonic-service-unhealthy](sonic-service-unhealthy.md) |
 | Bootstrap `failed`, first bundle shows redis not ready | Fail-closed gate worked (seen in `milestones/slice-b/20261129T052750Z-9a3299b1fb41`) | Re-run `netops lab bootstrap --env <env>` |
 | Bootstrap GCU error mentioning `switch_type` | Normalization did not run or regressed (ADR-0008) | Stop: capture evidence, do not patch by hand |
@@ -51,7 +52,7 @@ The readiness gate (`SonicClient.readiness`) needs: all expected `PORT|*` keys i
 
 ## Recovery
 
-A. **Full redeploy** (the only supported way to bring back a dead node, because `docker restart` kills sonic-vs):
+A. **Full redeploy** (brings back any number of dead nodes; `docker restart` kills sonic-vs, so nodes are recreated, never restarted):
 
 ```bash
 netops lab down --env full        # containerlab destroy --cleanup, this project's lab only
@@ -64,11 +65,12 @@ B. **Bootstrap only** when every container is running but configuration is incom
 
 After either path, restart the consumers that hold stale views if needed: `telemetry/exporter-ctl.sh restart`, `scripts/netops-ctl.sh restart api`.
 
-Containerlab cannot redeploy a single node through this CLI: `netops lab up` refuses a partially running lab. Expect the whole environment to be rebuilt.
+C. **Single SONiC switch** while the rest of the lab runs: `netops lab redeploy-node --env <env> --node <switch> --i-understand-this-is-disruptive` recreates only that container through a Containerlab 0.83 single-node reconcile (links to running peers are kept), bootstraps only that node and runs the full validation suite. It refuses (exit 4) when another node is not running, the device is locked, the host is busy or artifacts are stale, and refuses hosts (exit 2). Details: [sonic-service-unhealthy](sonic-service-unhealthy.md) recovery 2a. `netops lab up` still refuses a partially running lab, and `containerlab deploy --node-filter` is rejected on a deployed lab, so do not try either for one node.
 
 ## Stop / escalation conditions
 
 - Bootstrap exits 5 or reports a postcondition mismatch twice in a row.
+- `netops lab redeploy-node` exits 5 (the reconcile failed part-way): do a full redeploy (recovery A), do not repeat the single-node path.
 - `containerlab deploy` fails with a host networking or permission error (touching Docker daemon config, firewall or bridges needs the owner; ADR-0002).
 - The SONiC version file does not show build 1290417.
 - Anything that would require `sudo`, an image pull, `docker system prune` or manual veth repair.

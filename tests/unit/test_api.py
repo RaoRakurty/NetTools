@@ -74,6 +74,7 @@ ENDPOINTS: list[tuple[str, str, set[str], dict[str, Any] | None]] = [
     ("GET", f"/api/v1/plans/{PID}", READ, None),
     ("GET", f"/api/v1/jobs/{PID}", READ, None),
     ("GET", f"/api/v1/validation/runs/{PID}", READ, None),
+    ("GET", "/api/v1/locks", READ, None),
     ("POST", "/api/v1/plans", {"operator", "admin"}, {"targets": ["leaf1"]}),
     ("POST", f"/api/v1/plans/{PID}/approve", {"approver", "admin"}, {"plan_digest": "0" * 64}),
     ("POST", f"/api/v1/plans/{PID}/execute", {"executor", "admin"}, {}),
@@ -270,3 +271,39 @@ def test_listen_address_restricted() -> None:
     for bad in ("0.0.0.0:8000", "192.168.2.10:8000", "localhost:8000", "127.0.0.1:80"):
         with pytest.raises(typer.BadParameter):
             parse_listen(bad)
+
+
+def _metric(text: str, name: str) -> float:
+    line = next(ln for ln in text.splitlines() if ln.startswith(name + " "))
+    return float(line.split()[1])
+
+
+def test_worker_down_inputs_expected_and_interval(env: Env) -> None:
+    """NetOpsWorkerDown inputs: an idle store (lab normal: worker stopped, nothing
+    queued) exports expected=0; a queued job makes a worker expected."""
+    from job_fixtures import make_plan
+
+    m = env.client.get("/metrics").text
+    assert _metric(m, "netops_worker_expected") == 0.0
+    assert _metric(m, "netops_worker_heartbeat_timestamp_seconds") == 0.0  # none ever ran
+    assert _metric(m, "netops_worker_heartbeat_interval_seconds") == float(
+        env.settings.worker_heartbeat_s
+    )
+    plan = make_plan()
+    env.store.save_plan(plan)
+    env.store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600, allow_self_approval=False)
+    assert _metric(env.client.get("/metrics").text, "netops_worker_expected") == 0.0
+    env.store.request_execute(plan.plan_id, "carol")
+    assert _metric(env.client.get("/metrics").text, "netops_worker_expected") == 1.0
+    assert "netops_incident_oldest_open_created_timestamp_seconds 0.0" in m
+
+
+def test_register_worker_reaps_crashed_rows(env: Env) -> None:
+    store = env.store
+    store.register_worker("w-dead")
+    store.clock.advance(3600)  # type: ignore[attr-defined]
+    assert store.metrics_snapshot(600)["worker_heartbeat"] > 0  # crashed: still "live"
+    store.register_worker("w-new", reap_after_s=30)
+    store.worker_heartbeat("w-new", stopped=True)
+    assert store.metrics_snapshot(600)["worker_heartbeat"] == 0.0
+    assert any(e["action"] == "worker.reap" for e in store.audit_events())

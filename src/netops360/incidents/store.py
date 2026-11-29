@@ -133,7 +133,9 @@ CREATE TABLE IF NOT EXISTS incidents (
     diag_until TEXT,
     resolved_at TEXT,
     closed_at TEXT,
-    evidence_json TEXT NOT NULL DEFAULT '{}'
+    evidence_json TEXT NOT NULL DEFAULT '{}',
+    acked_at TEXT,
+    acked_by TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS incidents_one_open_per_key
     ON incidents(environment, correlation_key) WHERE state != 'CLOSED';
@@ -278,6 +280,10 @@ class IncidentStore:
         conn = self.jobs._connect()
         try:
             conn.executescript(_SCHEMA)
+            have = {r[1] for r in conn.execute("PRAGMA table_info(incidents)")}
+            for col in ("acked_at", "acked_by"):  # additive migration (older DBs)
+                if col not in have:
+                    conn.execute(f"ALTER TABLE incidents ADD COLUMN {col} TEXT")
         finally:
             conn.close()
         return self
@@ -648,6 +654,63 @@ class IncidentStore:
         with self.jobs.tx() as c:
             return self._move(c, iid, dst, actor, reason, **fields)
 
+    # ------------------------------------------------------------------ operator actions
+
+    def acknowledge(self, iid: str, actor: str, note: str = "") -> dict[str, Any]:
+        """Record that a human owns the incident. Not a state change; audited.
+        Idempotent: a second ack keeps the first acknowledger. Refused once CLOSED."""
+        with self.jobs.tx() as c:
+            row = self._row(c, iid)
+            if row["state"] == IncidentState.CLOSED:
+                raise IncidentConflictError(f"incident {iid} is CLOSED; nothing to acknowledge")
+            if row["acked_at"] is not None:
+                return {
+                    "incident_id": iid,
+                    "acked_at": row["acked_at"],
+                    "acked_by": row["acked_by"],
+                    "already": True,
+                }
+            now = self.now()
+            c.execute(
+                "UPDATE incidents SET acked_at = ?, acked_by = ?, updated_at = ? "
+                "WHERE incident_id = ? AND acked_at IS NULL",
+                (now, actor, now, iid),
+            )
+            self._event(c, iid, actor, "acknowledged", {"note": note})
+            self.jobs.audit(
+                actor, "incident.ack", iid, "ok", {"state": row["state"], "note": note}, conn=c
+            )
+            return {"incident_id": iid, "acked_at": now, "acked_by": actor, "already": False}
+
+    MANUAL_CLOSE_FROM = frozenset({IncidentState.RESOLVED, IncidentState.ESCALATED})
+
+    def close_manually(self, iid: str, actor: str, reason: str) -> IncidentState:
+        """Operator close, only from RESOLVED or ESCALATED (never while a remediation
+        may be in flight or a plan awaits approval). Audited and flagged."""
+        if not reason.strip():
+            raise ValueError("a close reason is required")
+        with self.jobs.tx() as c:
+            row = self._row(c, iid)
+            st = IncidentState(row["state"])
+            if st not in self.MANUAL_CLOSE_FROM:
+                raise IncidentConflictError(
+                    f"incident {iid} is {st}; manual close is only allowed from RESOLVED or "
+                    "ESCALATED"
+                )
+            firing = [s for s in self._member_alert_states(c, iid) if s != "resolved"]
+            self._move(c, iid, IncidentState.CLOSED, actor, f"manual close: {reason}")
+            detail = {"from": str(st), "reason": reason, "alerts_still_firing": len(firing)}
+            self._event(c, iid, actor, "manual-close", detail)
+            self.jobs.audit(
+                actor,
+                "incident.close",
+                iid,
+                "ok",
+                {**detail, "audit_flag": "MANUAL_INCIDENT_CLOSE"},
+                conn=c,
+            )
+            return st
+
     def claim_diagnosis(self, iid: str, actor: str, lease_s: float) -> IncidentState:
         """OPEN/ESCALATED -> DIAGNOSING (or re-claim an expired DIAGNOSING lease)."""
         until = iso(self.jobs.clock.now() + timedelta(seconds=lease_s))
@@ -851,17 +914,23 @@ class IncidentStore:
         with self.jobs.read() as c:
             return [dict(r) for r in self._open_incidents(c)]
 
-    def member_alert_states(self, iid: str) -> list[str]:
+    def member_alert_states(self, iid: str, conn: sqlite3.Connection | None = None) -> list[str]:
+        if conn is not None:
+            return self._member_alert_states(conn, iid)
         with self.jobs.read() as c:
-            return [
-                r[0]
-                for r in c.execute(
-                    "SELECT a.status FROM incident_alerts m JOIN alerts a ON "
-                    "a.fingerprint = m.fingerprint AND a.starts_at = m.starts_at "
-                    "WHERE m.incident_id = ?",
-                    (iid,),
-                )
-            ]
+            return self._member_alert_states(c, iid)
+
+    @staticmethod
+    def _member_alert_states(c: sqlite3.Connection, iid: str) -> list[str]:
+        return [
+            r[0]
+            for r in c.execute(
+                "SELECT a.status FROM incident_alerts m JOIN alerts a ON "
+                "a.fingerprint = m.fingerprint AND a.starts_at = m.starts_at "
+                "WHERE m.incident_id = ?",
+                (iid,),
+            )
+        ]
 
     def firing_alerts(self, iid: str) -> list[dict[str, Any]]:
         with self.jobs.read() as c:
@@ -947,6 +1016,9 @@ class IncidentStore:
                 )
             }
             counters = {r["name"]: int(r["value"]) for r in c.execute("SELECT * FROM counters")}
+            oldest = c.execute(
+                "SELECT MIN(created_at) FROM incidents WHERE state != 'CLOSED'"
+            ).fetchone()[0]
             attempts: dict[tuple[str, str], int] = {}
             for r in c.execute(
                 "SELECT j.state, p.body_json FROM jobs j JOIN plans p ON p.plan_id = j.plan_id "
@@ -956,7 +1028,12 @@ class IncidentStore:
                 action = str((body.get("remediation") or {}).get("action", "unknown"))
                 key = (action, str(r["state"]).lower())
                 attempts[key] = attempts.get(key, 0) + 1
-        return {"incidents_by_state": by_state, "counters": counters, "attempts": attempts}
+        return {
+            "incidents_by_state": by_state,
+            "counters": counters,
+            "attempts": attempts,
+            "oldest_open_created": parse_iso(oldest).timestamp() if oldest else 0.0,
+        }
 
 
 def incident_timings(d: dict[str, Any]) -> dict[str, Any]:

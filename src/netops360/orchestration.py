@@ -308,9 +308,25 @@ class HostOps:
             return out
         if not note.strip():
             return out | {"failed": True, "msg": "resolve requires a note"}
-        released = self.store.resolve_recovery(job_id, actor, note)
+        from netops360.deployment import recovery as rcv  # noqa: PLC0415
+
+        def run_checks(devices: list[str]) -> tuple[list[Any], str | None]:
+            gen = self.gen()
+            rec = new_recorder(gen, self.settings.evidence, "ansible-recovery-validate")
+            rec.set("targets", devices)
+            switches, _ = make_clients(gen, rec)
+            results = rcv.device_recovery_checks(gen, switches, devices)
+            for r in results:
+                rec.result(r.name, r.passed, r.device, **r.detail)
+            return results, self._finish(rec, bool(results) and all(r.passed for r in results))
+
+        try:  # validated resolution only; forcing is a human CLI decision
+            res = rcv.resolve(self.store, job_id, actor, note, run_checks=run_checks)
+        except rcv.RecoveryRefusedError as exc:
+            return out | {"failed": True, "msg": str(exc)}
         return out | {
             "changed": True,
-            "released": released,
-            "msg": f"released {released}; re-plan to converge",
+            "released": res.released,
+            "resolution": res.record,
+            "msg": f"released {res.released} (validated); re-plan to converge",
         }

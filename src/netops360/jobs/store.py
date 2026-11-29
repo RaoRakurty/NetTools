@@ -129,7 +129,9 @@ CREATE TABLE IF NOT EXISTS jobs (
     options_json TEXT NOT NULL DEFAULT '{}',
     result_json TEXT,
     evidence_path TEXT,
-    recovery_resolved_at TEXT
+    recovery_resolved_at TEXT,
+    recovery_resolved_by TEXT,
+    recovery_resolution_json TEXT
 );
 CREATE TABLE IF NOT EXISTS job_transitions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -244,6 +246,8 @@ class Job:
     result: dict[str, Any] | None
     evidence_path: str | None
     recovery_resolved_at: str | None = None
+    recovery_resolved_by: str | None = None
+    recovery_resolution: dict[str, Any] | None = None
 
     @property
     def terminal(self) -> bool:
@@ -279,6 +283,10 @@ def _job(row: sqlite3.Row) -> Job:
         result=json.loads(row["result_json"]) if row["result_json"] else None,
         evidence_path=row["evidence_path"],
         recovery_resolved_at=row["recovery_resolved_at"],
+        recovery_resolved_by=row["recovery_resolved_by"],
+        recovery_resolution=(
+            json.loads(row["recovery_resolution_json"]) if row["recovery_resolution_json"] else None
+        ),
     )
 
 
@@ -295,6 +303,21 @@ def _approval(row: sqlite3.Row) -> Approval:
         consumed_at=row["consumed_at"],
         consumed_by_job=row["consumed_by_job"],
     )
+
+
+# Additive, idempotent column migrations for DBs created by an older schema
+# (CREATE TABLE IF NOT EXISTS never alters an existing table).
+_ADDED_COLUMNS = (
+    ("jobs", "recovery_resolved_by", "TEXT"),
+    ("jobs", "recovery_resolution_json", "TEXT"),
+)
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    for table, column, decl in _ADDED_COLUMNS:
+        have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        if column not in have:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
 
 
 def new_id() -> str:
@@ -343,6 +366,7 @@ class JobStore:
         try:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(_SCHEMA)
+            _migrate(conn)
             conn.execute(
                 "INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?)",
                 (str(SCHEMA_VERSION),),
@@ -794,9 +818,13 @@ class JobStore:
 
     # ------------------------------------------------------------------ jobs
 
-    def get_job(self, job_id: str) -> Job:
-        with self.read() as c:
-            row = c.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+    def get_job(self, job_id: str, conn: sqlite3.Connection | None = None) -> Job:
+        """``conn``: read inside the caller's (``BEGIN IMMEDIATE``) transaction."""
+        if conn is not None:
+            row = conn.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+        else:
+            with self.read() as c:
+                row = c.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
         if row is None:
             raise NotFoundError(f"job {job_id} not found")
         return _job(row)
@@ -985,9 +1013,21 @@ class JobStore:
 
     # ------------------------------------------------------------------ worker lease
 
-    def register_worker(self, worker_id: str) -> None:
+    def register_worker(self, worker_id: str, reap_after_s: float | None = None) -> None:
+        """``reap_after_s``: mark workers whose heartbeat is older than that as stopped
+        (crashed without a clean stop; there is one worker per DB). Their orphaned
+        jobs are classified by the normal take-over path."""
         now = self.now()
         with self.tx() as c:
+            if reap_after_s is not None:
+                cutoff = iso(self.clock.now() - timedelta(seconds=reap_after_s))
+                reaped = c.execute(
+                    "UPDATE workers SET stopped_at = ? WHERE stopped_at IS NULL "
+                    "AND heartbeat_at < ?",
+                    (now, cutoff),
+                ).rowcount
+                if reaped:
+                    self.audit(worker_id, "worker.reap", "", "ok", {"reaped": reaped}, conn=c)
             c.execute(
                 "INSERT OR REPLACE INTO workers (worker_id, pid, host, started_at, heartbeat_at) "
                 "VALUES (?,?,?,?,?)",
@@ -1160,27 +1200,83 @@ class JobStore:
                 )
             self.audit("worker", "locks.recovery-hold", job_id, detail={"devices": devices}, conn=c)
 
-    def resolve_recovery(self, job_id: str, actor: str, note: str) -> list[str]:
+    def resolve_recovery(
+        self,
+        job_id: str,
+        actor: str,
+        note: str,
+        *,
+        resolution: dict[str, Any] | None = None,
+    ) -> list[str]:
+        """Operator resolution of a RECOVERY_REQUIRED job: release its recovery holds and
+        annotate it (resolved_at/by + resolution record). The job stays terminal
+        RECOVERY_REQUIRED (ADR-0011); only unresolved ones count towards
+        ``netops_jobs_recovery_required``. Refused for any other state, or twice."""
+        res = dict(resolution or {})
+        res.setdefault("mode", "unverified")
+        res["note"] = note
         with self.tx() as c:
+            row = c.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+            if row is None:
+                raise NotFoundError(f"job {job_id} not found")
+            if row["state"] != str(JobState.RECOVERY_REQUIRED):
+                raise StoreError(f"job {job_id} is {row['state']}, not RECOVERY_REQUIRED")
+            if row["recovery_resolved_at"] is not None:
+                raise StoreError(
+                    f"job {job_id} already resolved at {row['recovery_resolved_at']} "
+                    f"by {row['recovery_resolved_by']}"
+                )
             rows = c.execute(
                 "SELECT device FROM device_locks WHERE holder_job_id = ? AND recovery_hold = 1",
                 (job_id,),
             ).fetchall()
             devices = [r["device"] for r in rows]
+            res["released"] = devices
             c.execute(
                 "DELETE FROM device_locks WHERE holder_job_id = ? AND recovery_hold = 1", (job_id,)
             )
             c.execute(
-                "UPDATE jobs SET recovery_resolved_at = ? WHERE job_id = ?", (self.now(), job_id)
+                "UPDATE jobs SET recovery_resolved_at = ?, recovery_resolved_by = ?, "
+                "recovery_resolution_json = ? WHERE job_id = ?",
+                (self.now(), actor, json.dumps(res, sort_keys=True, default=str), job_id),
             )
-            self.audit(
-                actor, "recovery.resolve", job_id, "ok", {"devices": devices, "note": note}, conn=c
-            )
+            detail = {"devices": devices, "note": note, "mode": res["mode"]}
+            if res["mode"] == "forced":
+                detail["audit_flag"] = "FORCED_RECOVERY_RESOLUTION"
+                detail["reason"] = res.get("reason")
+                detail["failed_checks"] = res.get("failed_checks")
+            self.audit(actor, "recovery.resolve", job_id, "ok", detail, conn=c)
         return devices
 
     def locks(self) -> list[dict[str, Any]]:
         with self.read() as c:
             return [dict(r) for r in c.execute("SELECT * FROM device_locks ORDER BY device")]
+
+    def lock_view(self) -> list[dict[str, Any]]:
+        """Read-only lock listing for operators: device, holder job (and its state),
+        fencing token, acquired/expiry, and whether it is a recovery hold, live or an
+        expired leftover row (which blocks nobody: acquire_locks ignores it)."""
+        now = self.now()
+        with self.read() as c:
+            rows = c.execute(
+                "SELECT l.device, l.holder_job_id, l.fencing_token, l.acquired_at, "
+                "l.expires_at, l.recovery_hold, j.state AS holder_state "
+                "FROM device_locks l LEFT JOIN jobs j ON j.job_id = l.holder_job_id "
+                "ORDER BY l.device"
+            ).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["recovery_hold"] = bool(d["recovery_hold"])
+            if d["recovery_hold"]:
+                d["status"] = "recovery-hold"  # never expires; netops recovery resolve
+                d["expires_at"] = None
+            elif d["expires_at"] >= now:
+                d["status"] = "held"
+            else:
+                d["status"] = "expired"
+            out.append(d)
+        return out
 
     def recovery_holds(self) -> dict[str, str]:
         with self.read() as c:
@@ -1288,6 +1384,16 @@ class JobStore:
             hb = c.execute(
                 "SELECT MAX(heartbeat_at) FROM workers WHERE stopped_at IS NULL"
             ).fetchone()[0]
+            terminal = tuple(str(s) for s in TERMINAL)
+            tmarks = ",".join("?" * len(terminal))
+            pending = c.execute(
+                f"SELECT COUNT(*) FROM jobs WHERE execute_requested_at IS NOT NULL "  # noqa: S608
+                f"AND state NOT IN ({tmarks})",
+                terminal,
+            ).fetchone()[0]
+            pending += c.execute(
+                "SELECT COUNT(*) FROM validation_runs WHERE state IN ('queued', 'running')"
+            ).fetchone()[0]
         return {
             "jobs_by_state": by_state,
             "jobs_stuck": int(stuck),
@@ -1295,4 +1401,8 @@ class JobStore:
             "active_locks": int(active_locks),
             "lock_failures_total": int(lf[0]) if lf else 0,
             "worker_heartbeat": parse_iso(hb).timestamp() if hb else 0.0,
+            # A worker is needed now: queued/executing jobs or validation runs. An idle,
+            # intentionally stopped worker (the lab's normal state) is not "down".
+            "worker_expected": int(pending > 0),
+            "worker_work_pending": int(pending),
         }

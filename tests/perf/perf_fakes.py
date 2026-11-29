@@ -117,6 +117,8 @@ class FakeSwitch:
             port_status = "admin_status\nup\noper_status\nup\nmtu\n9100"
             for p in t.ports:
                 out[("redis-cli", "-n", "0", "HGETALL", f"PORT_TABLE:{p}")] = (0, port_status)
+            # batched APPL_DB read: one exec, two lines (admin, oper) per port
+            out[("redis-cli", "-n", "0")] = (0, "up\nup\n" * len(t.ports))
             links = [
                 {
                     "ifname": p,
@@ -186,7 +188,7 @@ class LatencyTransport:
 
     @property
     def capabilities(self) -> TransportCapabilities:
-        return TransportCapabilities(stdin=False, platform="mock")
+        return TransportCapabilities(stdin=True, platform="mock")
 
     def run(
         self, argv: Sequence[str], *, stdin: str | None = None, timeout: float = DEFAULT_TIMEOUT_S
@@ -210,5 +212,8 @@ class LatencyTransport:
 
 
 def commands_per_device(target: DeviceTarget) -> int:
-    """Read commands one exporter cycle issues for a device (no drift stage)."""
-    return 1 + len(target.ports) + 3
+    """Read commands one exporter cycle issues for a device (no drift stage).
+
+    Constant: services, batched PORT_TABLE read, ip link, BGP summary, routes.
+    """
+    return 5

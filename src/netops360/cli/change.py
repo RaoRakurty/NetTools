@@ -51,6 +51,7 @@ jobs_app = typer.Typer(no_args_is_help=True, help="Durable jobs.")
 worker_app = typer.Typer(no_args_is_help=True, help="The change worker.")
 snapshot_app = typer.Typer(no_args_is_help=True, help="Fabric state snapshots (read-only).")
 recovery_app = typer.Typer(no_args_is_help=True, help="RECOVERY_REQUIRED handling.")
+locks_app = typer.Typer(no_args_is_help=True, help="Per-device change locks (read-only view).")
 
 ProfileOpt = Annotated[str | None, typer.Option("--profile", help="config/profiles/<name>.yml")]
 ActorOpt = Annotated[
@@ -254,7 +255,11 @@ def plan_verify(plan_id: str, profile: ProfileOpt = None) -> None:
 
 
 @change_app.command("list")
-def plan_list(profile: ProfileOpt = None, limit: int = 20) -> None:
+def plan_list(
+    profile: ProfileOpt = None,
+    limit: Annotated[int, typer.Option("--limit", help="Newest N plans")] = 20,
+) -> None:
+    """List the newest plans: id, created, creator, job state, job id (read-only)."""
     store = store_for(settings_for(profile))
     for r in store.list_plans(limit):
         typer.echo(
@@ -373,7 +378,18 @@ def _print_job(store: JobStore, job_id: str, verbose: bool = False) -> None:
         res = {k: v for k, v in job.result.items() if k not in ("revalidation",)}
         typer.echo(f"  result: {json.dumps(res, sort_keys=True, default=str)[:1500]}")
     if job.evidence_path:
-        typer.echo(f"  evidence: {job.evidence_path}")
+        typer.echo(f"  evidence bundle: {job.evidence_path}")
+    if job.recovery_resolved_at:
+        r = job.recovery_resolution or {}
+        typer.echo(
+            f"  recovery resolved {job.recovery_resolved_at} by {job.recovery_resolved_by} "
+            f"({r.get('mode', '?')}): {r.get('note', '')}"
+        )
+        if r.get("mode") == "forced":
+            typer.echo(
+                f"    [AUDIT FLAG: FORCED_RECOVERY_RESOLUTION] reason: {r.get('reason')}; "
+                f"failed checks: {r.get('failed_checks')}"
+            )
 
 
 @jobs_app.command("show")
@@ -391,10 +407,15 @@ def jobs_show(
 
 
 @jobs_app.command("list")
-def jobs_list(profile: ProfileOpt = None, limit: int = 20) -> None:
+def jobs_list(
+    profile: ProfileOpt = None,
+    limit: Annotated[int, typer.Option("--limit", help="Newest N jobs")] = 20,
+) -> None:
+    """List the newest jobs: id, created, state, plan (read-only)."""
     store = store_for(settings_for(profile))
     for j in store.list_jobs(limit):
-        typer.echo(f"{j.job_id}  {j.created_at}  {j.state:<18} plan {j.plan_id}")
+        mark = "  (recovery resolved)" if j.recovery_resolved_at else ""
+        typer.echo(f"{j.job_id}  {j.created_at}  {j.state:<18} plan {j.plan_id}{mark}")
 
 
 @jobs_app.command("wait")
@@ -416,15 +437,90 @@ def jobs_cancel(job_id: str, actor: ActorOpt = None, profile: ProfileOpt = None)
     typer.echo(f"cancel requested for job {job.job_id} (state now {job.state})")
 
 
+@locks_app.command("list")
+def locks_list(
+    as_json: Annotated[bool, typer.Option("--json", help="Machine-readable output")] = False,
+    profile: ProfileOpt = None,
+) -> None:
+    """List device lock rows: device, holder job (state), fencing token, expiry, status
+    (held | expired | recovery-hold). Read-only; there is no force-unlock."""
+    rows = store_for(settings_for(profile)).lock_view()
+    if as_json:
+        typer.echo(json.dumps(rows, indent=1, sort_keys=True))
+        return
+    if not rows:
+        typer.echo("no device locks")
+        return
+    typer.echo(
+        f"{'DEVICE':<8} {'STATUS':<14} {'TOKEN':>6}  {'HOLDER JOB':<32} {'HOLDER STATE':<18} "
+        "EXPIRES"
+    )
+    for r in rows:
+        typer.echo(
+            f"{r['device']:<8} {r['status']:<14} {r['fencing_token']:>6}  {r['holder_job_id']:<32} "
+            f"{r['holder_state'] or '?':<18} {r['expires_at'] or 'never (netops recovery resolve)'}"
+        )
+
+
+def _recovery_checks(
+    settings: Settings, environment: str, devices: list[str]
+) -> tuple[list[Any], str | None]:
+    """Read-only device validation for ``recovery resolve`` (own evidence bundle)."""
+    from netops360.deployment.recovery import device_recovery_checks  # noqa: PLC0415
+
+    try:
+        gen = _load(Path("intent"), Path("artifacts/generated"), environment)
+        _require_running(Lab(Path.cwd(), environment, clab_runner), gen)
+    except typer.Exit:
+        raise NetOps360Error(
+            f"environment {environment}: generated artifacts unavailable or lab not running"
+        ) from None
+    rec = new_recorder(gen, settings.evidence, "recovery-validate")
+    rec.set("targets", devices)
+    switches, _ = make_clients(gen, rec)
+    results = device_recovery_checks(gen, switches, devices)
+    for r in results:
+        rec.result(r.name, r.passed, r.device, **r.detail)
+        typer.echo(f"[{'PASS' if r.passed else 'FAIL'}] {r.name:<22} {r.device}")
+    ok = bool(results) and all(r.passed for r in results)
+    path = str(rec.finalize("passed" if ok else "failed"))
+    typer.echo(f"evidence bundle: {path}")
+    return results, path
+
+
 @recovery_app.command("resolve")
-def recovery_resolve(
+def recovery_resolve(  # noqa: PLR0917 (typer options)
     job_id: str,
     note: Annotated[str, typer.Option("--note", help="What was done to recover")],
+    force: Annotated[
+        bool,
+        typer.Option(
+            "--force",
+            help="Resolve although device validation failed or could not run "
+            "(requires --reason; audit-flagged FORCED_RECOVERY_RESOLUTION)",
+        ),
+    ] = False,
+    reason: Annotated[
+        str | None, typer.Option("--reason", help="Why forcing is justified (with --force)")
+    ] = None,
     actor: ActorOpt = None,
     profile: ProfileOpt = None,
 ) -> None:
-    """Release the device locks held by a RECOVERY_REQUIRED job (audited)."""
-    store = store_for(settings_for(profile))
+    """Resolve a RECOVERY_REQUIRED job: run the read-only validation of its devices
+    (running == intended managed CONFIG_DB + owned FRR, BGP, services); release its
+    device locks only if every check passes, or with --force --reason. The job stays
+    RECOVERY_REQUIRED (terminal) with a resolution record. Exit 4 when refused."""
+    from netops360.deployment.recovery import RecoveryRefusedError, resolve  # noqa: PLC0415
+
+    settings = settings_for(profile)
+    store = store_for(settings)
+    who = actor_of(actor)
+    if force and not (reason or "").strip():
+        _err('--force requires --reason "..."')
+        raise typer.Exit(EXIT_USAGE)
+    if not note.strip():
+        _err("--note must not be empty")
+        raise typer.Exit(EXIT_USAGE)
     try:
         job = store.get_job(check_id(job_id, "job id"))
     except StoreError as exc:
@@ -432,8 +528,32 @@ def recovery_resolve(
     if job.state is not JobState.RECOVERY_REQUIRED:
         _err(f"job {job_id} is {job.state}, not RECOVERY_REQUIRED")
         raise typer.Exit(EXIT_USAGE)
-    devices = store.resolve_recovery(job_id, actor_of(actor), note)
-    typer.echo(f"recovery resolved for job {job_id}; released {devices}; re-plan to converge")
+    if job.recovery_resolved_at is not None:
+        _err(f"job {job_id} already resolved at {job.recovery_resolved_at}")
+        raise typer.Exit(EXIT_USAGE)
+
+    def run_checks(devices: list[str]) -> tuple[list[Any], str | None]:
+        typer.echo(f"validating {devices} (read-only) before releasing the hold")
+        return _recovery_checks(settings, job.environment, devices)
+
+    try:
+        res = resolve(store, job_id, who, note, run_checks=run_checks, force=force, reason=reason)
+    except RecoveryRefusedError as exc:
+        _err(f"REFUSED: {exc}")
+        raise typer.Exit(EXIT_LAB) from None
+    except typer.Exit:
+        raise
+    except StoreError as exc:
+        raise _store_error(exc) from None
+    if res.mode == "forced":
+        typer.echo(
+            f"[AUDIT FLAG: FORCED_RECOVERY_RESOLUTION] failed checks "
+            f"{res.record['failed_checks'] or res.record['validation_error']}; reason: {reason}"
+        )
+    typer.echo(
+        f"recovery resolved ({res.mode}) for job {job_id}; released {res.released}; "
+        "job stays RECOVERY_REQUIRED (annotated); re-plan to converge"
+    )
 
 
 # ---------------------------------------------------------------------------- worker

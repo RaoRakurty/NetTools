@@ -358,7 +358,7 @@ class Worker:
         return self.incident_pass()
 
     def run_forever(self, stop: threading.Event) -> None:
-        self.store.register_worker(self.worker_id)
+        self.store.register_worker(self.worker_id, reap_after_s=self.settings.worker_lease_s)
         self.echo(f"worker {self.worker_id} started (db {self.store.path})")
         try:
             while not stop.is_set():

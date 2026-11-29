@@ -12,6 +12,13 @@ Sources (all OBSERVED on docker-sonic-vs 202511 build 1290417, full lab):
   traffic (no ASIC counter claims).
 * routes: ``vtysh -c 'show ip route json'`` (prefix -> list of entries; the
   ``selected`` entry with ``protocol`` and active ``nexthops``).
+* port admin/oper status: APPL_DB ``PORT_TABLE:<port>``, read for **all**
+  ports of a device in ONE ``docker exec``: ``redis-cli -n 0`` reading one
+  ``HMGET PORT_TABLE:<port> admin_status oper_status`` line per port from
+  stdin. OBSERVED on redis-cli 7.0.15 (same image): non-tty output is exactly
+  one line per requested field, a missing field or key is an empty line, and
+  an error reply is a line ``ERR ...`` (followed by an empty line), rc 0.
+  HMGET is a read; nothing here can write.
 
 Everything else (services, APPL_DB PORT_TABLE status, BGP summary) reuses
 :class:`netops360.sonic.client.SonicClient`.
@@ -19,6 +26,7 @@ Everything else (services, APPL_DB PORT_TABLE status, BGP summary) reuses
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 
@@ -106,6 +114,54 @@ def route_counts(routes: dict[str, SelectedRoute]) -> dict[str, int]:
     for r in routes.values():
         counts[r.protocol if r.protocol in ROUTE_PROTOCOLS else "other"] += 1
     return counts
+
+
+PORT_STATUS_FIELDS = ("admin_status", "oper_status")
+# Intent port names (EthernetX); anything else would need quoting in the
+# redis-cli stdin protocol, so it is refused instead.
+_PORT_NAME = re.compile(r"^[A-Za-z0-9_.:-]+$")
+# Redis error replies start with an upper-case code (ERR, WRONGTYPE, LOADING...);
+# the status values read here are lower-case ("up"/"down") or empty.
+_REDIS_ERROR = re.compile(r"^[A-Z][A-Z_-]+ ")
+
+
+def port_status_script(ports: Sequence[str]) -> str:
+    """redis-cli stdin: one read-only HMGET per port, in the given order."""
+    for p in ports:
+        if not _PORT_NAME.match(p):
+            raise CommandError(f"refusing unsafe port name for redis-cli pipeline: {p!r}")
+    fields = " ".join(PORT_STATUS_FIELDS)
+    return "".join(f"HMGET PORT_TABLE:{p} {fields}\n" for p in ports)
+
+
+def parse_port_status_pipeline(text: str, ports: Sequence[str]) -> dict[str, dict[str, str]]:
+    """Output of :func:`port_status_script` -> {port: {admin_status, oper_status}}.
+
+    A missing field/key is ``""`` (same as ``HGETALL`` + ``.get(field, "")``).
+    Any error reply or a line-count mismatch fails the whole read.
+    """
+    lines = text.split("\n")
+    if text.endswith("\n"):
+        lines.pop()
+    want = len(ports) * len(PORT_STATUS_FIELDS)
+    if len(lines) != want:
+        raise CommandError(f"redis-cli PORT_TABLE pipeline: {len(lines)} lines, expected {want}")
+    for line in lines:
+        if _REDIS_ERROR.match(line):
+            raise CommandError(f"redis-cli PORT_TABLE pipeline error: {line[:200]}")
+    n = len(PORT_STATUS_FIELDS)
+    return {
+        p: dict(zip(PORT_STATUS_FIELDS, lines[i * n : (i + 1) * n], strict=True))
+        for i, p in enumerate(ports)
+    }
+
+
+def read_port_status(transport: Transport, ports: Sequence[str]) -> dict[str, dict[str, str]]:
+    """APPL_DB admin/oper status of every port with ONE exec (needs stdin support)."""
+    if not ports:
+        return {}
+    res = transport.run(["redis-cli", "-n", "0"], stdin=port_status_script(ports)).check()
+    return parse_port_status_pipeline(res.stdout, ports)
 
 
 def read_link_stats(transport: Transport, ports: Collection[str]) -> dict[str, IfCounters]:

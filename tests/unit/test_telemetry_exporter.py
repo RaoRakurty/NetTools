@@ -11,17 +11,18 @@ import io
 import json
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import pytest
 from prometheus_client.parser import text_string_to_metric_families
 
-from netops360.errors import TransportError
+from netops360.errors import CommandError, TransportError
 from netops360.lab.generated import GeneratedEnv, load_generated
 from netops360.telemetry.collector import (
     DeviceTarget,
     ExporterState,
+    InterfaceTarget,
     Poller,
     collect_device,
     targets_from_generated,
@@ -32,7 +33,9 @@ from netops360.telemetry.metrics import SPEC_BY_NAME, SPECS
 from netops360.telemetry.reads import (
     DeadlineTransport,
     parse_ip_link_stats,
+    parse_port_status_pipeline,
     parse_route_table,
+    port_status_script,
     route_counts,
 )
 from netops360.telemetry.status import check_exporter, check_prometheus
@@ -109,6 +112,11 @@ class FakeDevice:
         for p in t.ports:
             fields = ["admin_status", "up", "oper_status", self.oper.get(p, "up"), "mtu", "9100"]
             m.add(["redis-cli", "-n", "0", "HGETALL", f"PORT_TABLE:{p}"], (0, "\n".join(fields)))
+        # batched read (one exec, HMGET per port on stdin; output shape observed live)
+        m.add(
+            ["redis-cli", "-n", "0"],
+            (0, "".join(f"up\n{self.oper.get(p, 'up')}\n" for p in t.ports)),
+        )
         links = [
             {
                 "ifname": p,
@@ -623,3 +631,120 @@ def test_status_checks_with_fake_http() -> None:
         raise OSError("connection refused")
 
     assert not check_exporter("http://127.0.0.1:9180/metrics", down).ok
+
+
+# --------------------------------------------------------------------------- batching
+
+
+class NoStdinTransport:
+    """Wraps a fake transport but reports stdin=False: forces the per-port reads."""
+
+    def __init__(self, inner: MockTransport | FailingTransport) -> None:
+        self._inner = inner
+
+    @property
+    def identity(self) -> TransportIdentity:
+        return self._inner.identity
+
+    @property
+    def capabilities(self) -> TransportCapabilities:
+        return TransportCapabilities(stdin=False, platform="mock")
+
+    def run(
+        self, argv: Sequence[str], *, stdin: str | None = None, timeout: float = DEFAULT_TIMEOUT_S
+    ) -> CommandResult:
+        return self._inner.run(argv, stdin=stdin, timeout=timeout)
+
+
+def _wide_target(n_ports: int) -> DeviceTarget:
+    base = BY_NAME["leaf1"]
+    ifaces = tuple(InterfaceTarget(f"Ethernet{4 * i}", "fabric", "spine1") for i in range(n_ports))
+    return replace(base, interfaces=ifaces)
+
+
+def test_device_poll_exec_count_is_constant_in_port_count() -> None:
+    """One redis-cli exec for all PORT_TABLE reads: 7 execs per device incl. drift."""
+    counts, legacy = [], []
+    for n in (1, 3, 48):
+        target = _wide_target(n)
+        m = FakeDevice(target).transport()
+        assert isinstance(m, MockTransport)
+        snap = collect_device(target, m, InSyncGen(), timeout_s=10)
+        assert snap.complete, snap.errors
+        counts.append(len(m.calls))
+        redis = [c for c in m.calls if c[0][0] == "redis-cli"]
+        assert redis == [(("redis-cli", "-n", "0"), port_status_script(target.ports))]
+        m2 = FakeDevice(target).transport()
+        assert isinstance(m2, MockTransport)
+        collect_device(target, NoStdinTransport(m2), InSyncGen(), timeout_s=10)  # type: ignore[arg-type]
+        legacy.append(len(m2.calls))
+    assert counts == [7, 7, 7]
+    assert legacy == [7, 9, 54]  # the old per-port path: 6 + ports
+
+
+def test_batched_and_per_port_reads_render_identical_metrics() -> None:
+    """Old (per-port HGETALL) vs new (one HMGET pipeline) on the same device data."""
+
+    def build(batched: bool) -> str:
+        devs = fleet()
+        devs["leaf1"].oper = {"Ethernet0": "down"}
+        devs["leaf2"].extra_peers = {"10.9.9.9": "Active"}
+        devs["spine1"].missing_links = {BY_NAME["spine1"].ports[0]}
+        devs["leaf3"].fail = {"vtysh"}
+        exp = make_exporter(devs, drift=True)
+
+        def factory(t: DeviceTarget) -> Any:
+            tr = devs[t.name].transport()
+            return tr if batched else NoStdinTransport(tr)
+
+        exp.poller._factory = factory
+        exp.poller.cycle()
+        return "\n".join(
+            line
+            for line in exp.metrics_text().splitlines()
+            if "netops_exporter_process" not in line
+        )
+
+    new, old = build(True), build(False)
+    assert new == old
+    assert (
+        'netops_interface_oper_up{device="leaf1",interface="Ethernet0",'
+        'link_kind="fabric",peer_device="spine1"} 0.0'
+    ) in new
+
+
+def test_port_status_pipeline_parses_observed_shape() -> None:
+    ports = ["Ethernet0", "Ethernet4", "EthernetNOPE"]
+    assert port_status_script(ports) == (
+        "HMGET PORT_TABLE:Ethernet0 admin_status oper_status\n"
+        "HMGET PORT_TABLE:Ethernet4 admin_status oper_status\n"
+        "HMGET PORT_TABLE:EthernetNOPE admin_status oper_status\n"
+    )
+    # live redis-cli 7.0.15 output: missing key -> two empty lines
+    got = parse_port_status_pipeline("up\nup\nup\ndown\n\n\n", ports)
+    assert got == {
+        "Ethernet0": {"admin_status": "up", "oper_status": "up"},
+        "Ethernet4": {"admin_status": "up", "oper_status": "down"},
+        "EthernetNOPE": {"admin_status": "", "oper_status": ""},
+    }
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "up\nup\n",  # too few lines
+        "up\nup\nup\nup\nup\n",  # too many
+        # observed error shape: "ERR ..." + empty line keeps the count right
+        "ERR wrong number of arguments for 'hmget' command\n\nup\nup\n",
+        "WRONGTYPE Operation against a key holding the wrong kind of value\n\nup\nup\n",
+    ],
+)
+def test_port_status_pipeline_fails_closed(text: str) -> None:
+    with pytest.raises(CommandError):
+        parse_port_status_pipeline(text, ["Ethernet0", "Ethernet4"])
+
+
+@pytest.mark.parametrize("bad", ["Ethernet0 x", "Ethernet0\nFLUSHALL", 'Eth"0', ""])
+def test_port_status_script_refuses_unsafe_names(bad: str) -> None:
+    with pytest.raises(CommandError):
+        port_status_script(["Ethernet4", bad])

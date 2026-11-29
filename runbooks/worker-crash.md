@@ -11,6 +11,8 @@ The change worker (`netops worker run`, the only process that writes to devices)
 - `NetOpsRecoveryRequired` (critical) after the worker restarts and classifies a job that died mid-write.
 - Queued jobs stay `APPROVED`; `netops execute --wait` hangs until its timeout. Incidents stop being auto-diagnosed (the worker runs the incident pass).
 
+Alerts added in the hardening pass: `NetOpsWorkerDown` (warning: heartbeat older than 3× interval while work is queued or the last worker died uncleanly; an intentionally stopped idle worker does not fire), `NetOpsJobsStuck`.
+
 ## Safe diagnostics
 
 ```bash

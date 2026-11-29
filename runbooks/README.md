@@ -16,7 +16,7 @@ Every runbook has the same six sections: **Symptoms**, **Safe diagnostics**, **D
 | Change | [stale-plan](stale-plan.md) | none (job `STALE`, exit 4) |
 | Change | [mid-batch-deploy-failure](mid-batch-deploy-failure.md) | `NetOpsRecoveryRequired` (only if rollback fails) |
 | Change | [rollback-failure](rollback-failure.md) | `NetOpsRecoveryRequired` |
-| Change | [worker-crash](worker-crash.md) | `NetOpsJobStuck`, `NetOpsRecoveryRequired` |
+| Change | [worker-crash](worker-crash.md) | `NetOpsWorkerDown`, `NetOpsJobStuck`, `NetOpsRecoveryRequired` |
 | Change | [stuck-lock](stuck-lock.md) | `NetOpsRecoveryRequired`, `NetOpsJobStuck` |
 | Telemetry | [gnmi-unavailable](gnmi-unavailable.md) | none (no gNMI rules exist) |
 | Telemetry | [stream-disconnect](stream-disconnect.md) | none |
@@ -24,8 +24,8 @@ Every runbook has the same six sections: **Symptoms**, **Safe diagnostics**, **D
 | Telemetry | [prometheus-down](prometheus-down.md) | `NetOpsMonitoringTargetDown` (cannot fire for Prometheus itself) |
 | Incidents | [alert-storm](alert-storm.md) | many; `NetOpsDeviceUnreachable` inhibits per device |
 | Incidents | [maintenance-window](maintenance-window.md) | any, during planned work |
-| Incidents | [incident-approval-escalation](incident-approval-escalation.md) | any alert that opened an incident |
-| Platform | [db-unavailable](db-unavailable.md) | `NetOpsMonitoringTargetDown{job="netops-api"}` |
+| Incidents | [incident-approval-escalation](incident-approval-escalation.md) | any alert that opened an incident; `NetOpsIncidentOpenTooLong` |
+| Platform | [db-unavailable](db-unavailable.md) | `NetOpsJobStoreDown`, `NetOpsMonitoringTargetDown{job="netops-api"}` |
 | Platform | [credential-cert-rotation](credential-cert-rotation.md) | none |
 | Platform | [backup-restore](backup-restore.md) | none |
 | Platform | [evidence-verification](evidence-verification.md) | none |
@@ -43,8 +43,8 @@ dx() { docker exec "clab-netops360-${LAB:-full}-$1" "${@:2}"; }   # dx leaf1 sup
 ```
 
 - `dx` is only a documentation shorthand for `docker exec clab-netops360-<env>-<device> ...` (ADR-0009). Containers are named `clab-netops360-<env>-<device>`.
-- Without `--profile` or `NETOPS360_PROFILE` the CLI uses the `default` profile, which refuses self-approval. Make targets pass `PROFILE=lab` only where the Makefile says so.
-- `make lab-status` and `make lab-health` default to `LAB_ENV=minimal`. Use `LAB_ENV=full` for the full fabric.
+- Without `--profile` or `NETOPS360_PROFILE` the CLI uses the `default` profile, which refuses self-approval. Make targets pass `--profile $(PROFILE)` (default `lab`) to every plan/snapshot/validate/worker/API/incident command.
+- Every live make target defaults to `LAB_ENV=full` (the normally running lab). `make lab-down` and `make validate` refuse the implicit default: pass `LAB_ENV=minimal|full` explicitly.
 - Processes on the host: API and worker (`scripts/netops-ctl.sh start|stop|restart|status api|worker`, logs `tmp/run/api.log`, `tmp/run/worker.log`), exporter (`telemetry/exporter-ctl.sh start|stop|restart|status`, log `tmp/telemetry/exporter.log`). Prometheus, Alertmanager and Grafana run in compose project `netops360-telemetry`, bound to 127.0.0.1 (9090, 9093, 3000).
 
 ### CLI exit codes
@@ -71,10 +71,10 @@ Redis database numbers: **APPL_DB 0, ASIC_DB 1, COUNTERS_DB 2, CONFIG_DB 4, STAT
 ## Hard rules (apply to every runbook)
 
 1. **Never write through Redis.** No `SET`/`HSET`/`DEL` on any DB. Redis is for reading only.
-2. **Never `docker restart` (or stop/start) a sonic-vs node.** supervisord is not relaunched and the veth links are gone; the node is dead (ADR-0008). Recover by redeploying the lab and re-running the idempotent bootstrap.
+2. **Never `docker restart` (or stop/start) a sonic-vs node.** supervisord is not relaunched and the veth links are gone; the node is dead (ADR-0008). Recover one switch with `netops lab redeploy-node --env <env> --node <switch> --i-understand-this-is-disruptive` (`make lab-redeploy-node NODE=<switch>`): it recreates only that container with its links, bootstraps it and validates. For several nodes or a host, redeploy the lab and re-run the idempotent bootstrap.
 3. **Never call `config reload` a rollback.** It needs systemd, is unusable on sonic-vs, and is disruptive elsewhere. Rollback is the job's own GCU `config rollback <checkpoint>` plus the compensating FRR delta, followed by validation.
 4. **All writes go plan → approve → execute through the worker.** The worker is the only process that writes to devices. The other supported write paths are `netops lab bootstrap` (idempotent intent apply), `netops telemetry gnmi-tls` (sonic-vm gNMI TLS setup, explicit flag required) and authorized fault scenarios.
-5. **No blind retries.** A job in `RECOVERY_REQUIRED` holds its device locks until an operator runs `netops recovery resolve <job_id> --note "<what was done>"`. That command only releases the locks and writes an audit event; it does not touch or verify devices. The job stays `RECOVERY_REQUIRED` (terminal) and you re-plan to converge.
+5. **No blind retries.** A job in `RECOVERY_REQUIRED` holds its device locks until an operator runs `netops recovery resolve <job_id> --note "<what was done>"`. That command validates the job's devices read-only (services, running == intended, BGP) and releases the locks only if every check passes; otherwise it refuses (exit 4) unless you add `--force --reason "..."`, which is audit-flagged. It never writes to devices. The job stays `RECOVERY_REQUIRED` (terminal) with a resolution record, and you re-plan to converge. `netops locks list` shows every lock row.
 6. **Faults are opt-in.** Scenarios and `--inject-fault` need `NETOPS360_ALLOW_FAULTS=1` (for injected faults, on the worker process itself). Ask before running anything disruptive.
 7. **One BGP writer per device** (ADR-0007): NetOps360 via native FRR. CONFIG_DB `BGP_*` tables stay empty.
 8. **No secrets in commands, logs or evidence.**

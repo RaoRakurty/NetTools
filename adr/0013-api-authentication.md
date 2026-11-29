@@ -34,5 +34,8 @@ Rotating a token means editing the token file (there's a runbook). A token compr
 ## Verification evidence (to collect)
 Unit tests: missing, invalid or valid-but-wrong-role token → 401/403; the webhook token can't call plan endpoints; tokens never appear in logs.
 
+## Addendum (hardening pass): token lifecycle
+`netops api token list` shows ids, identities and roles, never hashes. `netops api token revoke <id>` is audited and takes effect immediately: the verifier detects the rewritten file even within the same second (live: 200 before, 401 right after).
+
 ## Revisit triggers
 More than one human user; remote access needs; the OIDC stretch.

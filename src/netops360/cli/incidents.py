@@ -32,7 +32,7 @@ from netops360.config import Settings
 from netops360.errors import NetOps360Error
 from netops360.evidence.bundle import EvidenceRecorder
 from netops360.incidents.service import IncidentService
-from netops360.incidents.store import IncidentStore
+from netops360.incidents.store import IncidentConflictError, IncidentStore
 from netops360.jobs.states import EXIT_FOR_STATE
 from netops360.jobs.store import JobStore, StoreError
 from netops360.lab.generated import GeneratedEnv, load_generated
@@ -105,6 +105,8 @@ def incidents_show(
     )
     typer.echo(f"  devices {d['devices']}  cause {d['cause']}  action {d['remediation_action']}")
     typer.echo(f"  plan {d['plan_id']}  job {d['job_id']}")
+    if d.get("acked_at"):
+        typer.echo(f"  acknowledged by {d['acked_by']} at {d['acked_at']}")
     typer.echo(f"  timings {d['timings']}")
     typer.echo("  alerts:")
     for a in d["alerts"]:
@@ -125,9 +127,59 @@ def incidents_show(
             f"    {g['at']}  {g['cause']:<17} action={g['action']} target={g['target_device']}: "
             f"{g['summary'][:140]}"
         )
-        typer.echo(f"      evidence {g['evidence_path']}")
+        typer.echo(f"      evidence bundle: {g['evidence_path']}")
     if d["evidence"]:
         typer.echo(f"  closure evidence: {json.dumps(d['evidence'], sort_keys=True)}")
+
+
+@incidents_app.command("ack")
+def incidents_ack(
+    incident_id: str,
+    note: Annotated[str, typer.Option("--note", help="Optional context")] = "",
+    actor: ActorOpt = None,
+    profile: ProfileOpt = None,
+) -> None:
+    """Acknowledge an incident (a human owns it). Not a state change; audited."""
+    inc = IncidentStore(store_for(settings_for(profile)))
+    try:
+        r = inc.acknowledge(check_id(incident_id, "incident id"), actor_of(actor), note)
+    except IncidentConflictError as exc:
+        _err(f"REFUSED: {exc}")
+        raise typer.Exit(EXIT_LAB) from None
+    except StoreError as exc:
+        raise _store_error(exc) from None
+    pre = "already " if r["already"] else ""
+    typer.echo(f"incident {incident_id} {pre}acknowledged by {r['acked_by']} at {r['acked_at']}")
+
+
+@incidents_app.command("close")
+def incidents_close(
+    incident_id: str,
+    reason: Annotated[str, typer.Option("--reason", help="Why it is closed by hand")],
+    actor: ActorOpt = None,
+    profile: ProfileOpt = None,
+) -> None:
+    """Close an incident by hand: only from RESOLVED or ESCALATED (exit 4 otherwise).
+    Audited (MANUAL_INCIDENT_CLOSE). It does not silence alerts in Alertmanager."""
+    inc = IncidentStore(store_for(settings_for(profile)))
+    iid = check_id(incident_id, "incident id")
+    if not reason.strip():
+        _err("--reason must not be empty")
+        raise typer.Exit(EXIT_USAGE)
+    try:
+        src = inc.close_manually(iid, actor_of(actor), reason)
+    except IncidentConflictError as exc:
+        _err(f"REFUSED: {exc}")
+        raise typer.Exit(EXIT_LAB) from None
+    except StoreError as exc:
+        raise _store_error(exc) from None
+    firing = sum(a["status"] == "firing" for a in inc.get(iid)["alerts"])
+    typer.echo(f"incident {iid} {src} -> CLOSED (manual close, audited)")
+    if firing:
+        typer.echo(
+            f"WARNING: {firing} member alert(s) still firing; a new alert episode will open a "
+            "new incident"
+        )
 
 
 @incidents_app.command("diagnose")
@@ -276,6 +328,7 @@ def maintenance_add(
 
 @maintenance_app.command("list")
 def maintenance_list(profile: ProfileOpt = None) -> None:
+    """List maintenance windows (newest first): devices, start -> end, active, ended."""
     for w in IncidentStore(store_for(settings_for(profile))).maintenance():
         typer.echo(
             f"{w['window_id']}  {w['devices']}  {w['starts_at']} -> {w['ends_at']}  "
@@ -285,6 +338,7 @@ def maintenance_list(profile: ProfileOpt = None) -> None:
 
 @maintenance_app.command("end")
 def maintenance_end(window_id: str, actor: ActorOpt = None, profile: ProfileOpt = None) -> None:
+    """End an open maintenance window now (audited; a window can be ended once)."""
     inc = IncidentStore(store_for(settings_for(profile)))
     try:
         inc.end_maintenance(check_id(window_id, "window id"), actor_of(actor))

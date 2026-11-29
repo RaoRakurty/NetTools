@@ -196,7 +196,7 @@ def test_webhook_dedup_replay_out_of_order_live(api: httpx.Client) -> None:
     path = rec.finalize("passed")
     assert verify_bundle(path) == []
     print(json.dumps(results, indent=1)[:4000])
-    print(f"evidence: {path}")
+    print(f"evidence bundle: {path}")
 
 
 @pytest.mark.skipif(os.environ.get(ALLOW_ENV) != "1", reason=f"needs {ALLOW_ENV}=1 (disruptive)")

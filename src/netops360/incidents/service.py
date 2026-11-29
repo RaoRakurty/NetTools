@@ -10,6 +10,7 @@ job: :func:`reconcile` maps job states onto incident states.
 
 from __future__ import annotations
 
+import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -413,15 +414,42 @@ def reconcile_all(
 def reconcile_incident(
     jobs: JobStore, inc: IncidentStore, iid: str, actor: str = SYSTEM
 ) -> list[tuple[str, str, str]]:
-    """Follow the remediation job; close when every member alert has resolved."""
+    """Follow the remediation job; close when every member alert has resolved.
+
+    Concurrency: webhook deliveries, the worker and CLI/API calls reconcile the same
+    incident concurrently. Every read that drives a decision (incident row, job
+    state, member alert states) and every resulting transition happen inside ONE
+    ``BEGIN IMMEDIATE`` transaction, so a reconciler always decides on the current
+    state; a reconciler that lost the race finds the incident already in the target
+    (or a later terminal) state and does nothing. Pending-job cancellation runs after
+    commit (it opens its own transaction).
+    """
+    to_cancel: list[str] = []
+    with jobs.tx() as c:
+        changes = _reconcile_locked(jobs, inc, c, iid, actor, to_cancel)
+    for job_id in to_cancel:
+        _cancel_pending(jobs, job_id, actor)
+    return changes
+
+
+def _reconcile_locked(  # noqa: PLR0917
+    jobs: JobStore,
+    inc: IncidentStore,
+    c: sqlite3.Connection,
+    iid: str,
+    actor: str,
+    to_cancel: list[str],
+) -> list[tuple[str, str, str]]:
     changes: list[tuple[str, str, str]] = []
-    row = inc.get(iid)
+    row = dict(inc._row(c, iid))
     st = S(row["state"])
-    if row["job_id"] and st not in (S.CLOSED, S.ESCALATED, S.RESOLVED):
-        job = jobs.get_job(row["job_id"])
-        changes += _follow_job(inc, iid, st, job, actor)
-        st = S(inc.get(iid)["state"])
-    states = inc.member_alert_states(iid)
+    if st is S.CLOSED:
+        return changes  # already terminal: idempotent no-op
+    if row["job_id"] and st not in (S.ESCALATED, S.RESOLVED):
+        job = jobs.get_job(row["job_id"], conn=c)
+        changes += _follow_job(inc, c, iid, st, job, actor)
+        st = S(inc._row(c, iid)["state"])
+    states = inc.member_alert_states(iid, conn=c)
     if not states or any(s != "resolved" for s in states):
         return changes
     if st is S.DIAGNOSING:
@@ -430,12 +458,12 @@ def reconcile_incident(
             return changes  # a diagnosis is running; it decides
     if st in (S.OPEN, S.DIAGNOSING, S.REMEDIATION_PROPOSED, S.AWAITING_APPROVAL):
         if row["job_id"]:
-            _cancel_pending(jobs, row["job_id"], actor)
-        inc.transition(iid, S.RESOLVED, actor, "every member alert resolved without remediation")
+            to_cancel.append(str(row["job_id"]))
+        inc._move(c, iid, S.RESOLVED, actor, "every member alert resolved without remediation")
         changes.append((iid, str(st), "RESOLVED"))
         st = S.RESOLVED
     if st in (S.RESOLVED, S.ESCALATED):
-        inc.transition(iid, S.CLOSED, actor, "every member alert resolved")
+        inc._move(c, iid, S.CLOSED, actor, "every member alert resolved")
         changes.append((iid, str(st), "CLOSED"))
     return changes
 
@@ -449,8 +477,13 @@ def _cancel_pending(jobs: JobStore, job_id: str, actor: str) -> None:
         return
 
 
-def _follow_job(
-    inc: IncidentStore, iid: str, st: IncidentState, job: Job, actor: str
+def _follow_job(  # noqa: PLR0917
+    inc: IncidentStore,
+    c: sqlite3.Connection,
+    iid: str,
+    st: IncidentState,
+    job: Job,
+    actor: str,
 ) -> list[tuple[str, str, str]]:
     js = job.state
     if js in _JOB_FAILED:
@@ -460,7 +493,8 @@ def _follow_job(
                 why = job.result.get("error") or job.result.get("stale_reasons") or ""
                 why = why or job.result.get("recovery_reason") or ""
                 reason += f": {str(why)[:300]}" if why else ""
-            inc.transition(
+            inc._move(
+                c,
                 iid,
                 S.ESCALATED,
                 actor,
@@ -480,7 +514,7 @@ def _follow_job(
     else:
         return []
     if st not in _PATH or _PATH.index(st) >= _PATH.index(target):
-        return []
+        return []  # already there (or further): idempotent
     out = []
     cur = st
     for nxt in _PATH[_PATH.index(st) + 1 : _PATH.index(target) + 1]:
@@ -502,7 +536,7 @@ def _follow_job(
                 f"remediation job {job.job_id} SUCCEEDED: postconditions and full validation "
                 f"passed (evidence {job.evidence_path})"
             )
-        inc.transition(iid, nxt, actor, reason, **fields)
+        inc._move(c, iid, nxt, actor, reason, **fields)
         out.append((iid, str(cur), str(nxt)))
         cur = nxt
     return out

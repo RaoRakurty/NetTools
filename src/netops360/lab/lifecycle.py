@@ -3,6 +3,19 @@
 Containerlab writes its lab directory next to the topology file, so the
 generated topology (which must stay byte-identical to intent) is copied to
 ``tmp/lab/<env>/topology.clab.yml`` (git-ignored) and deployed from there.
+
+Single-node redeploy (Containerlab 0.83, verified with ``deploy --help`` and
+``--dry-run`` on the running lab): ``deploy --node-filter`` is *rejected* on an
+already deployed lab ("Node filter is not supported when reconciling deployed
+lab"), and a filtered fresh deploy only creates links whose endpoints are all
+selected. What 0.83 does support is reconciliation: a tracked change to a node's
+definition (``env`` among others) "conservatively recreates only the affected
+node", parking its dataplane interfaces and restoring them on the new container,
+so its veth links to running peers survive. ``redeploy_node`` uses exactly that:
+the runtime copy gets a per-node ``NETOPS360_REDEPLOY_GENERATION`` env value, the
+reconcile plan is previewed with ``--dry-run -f json`` and applied only if it
+recreates that one node and nothing else. A fresh ``deploy`` resets the runtime
+copy to the byte-identical generated file.
 """
 
 from __future__ import annotations
@@ -23,6 +36,18 @@ from netops360.transports.docker_exec import ProcessRunner, container_name, lab_
 MAX_LOAD_AVG = 3.5
 MIN_MEM_AVAILABLE_GIB = 4.0
 DEPLOY_TIMEOUT_S = 600.0
+REDEPLOY_ENV = "NETOPS360_REDEPLOY_GENERATION"
+# Every plan category Containerlab 0.83 reports for a reconcile (``deploy --dry-run
+# -f json``). Anything other than "recreate exactly the target node" is refused.
+PLAN_LIST_KEYS = (
+    "added-nodes",
+    "deleted-nodes",
+    "recreated-nodes",
+    "started-nodes",
+    "added-links",
+    "deleted-endpoints",
+    "restarted-nodes",
+)
 
 
 @dataclass(frozen=True)
@@ -67,6 +92,51 @@ def _clab_env() -> dict[str, str]:
 def _topology_name(path: Path) -> str:
     data: Any = yaml.safe_load(path.read_text())
     return str(data.get("name", "")) if isinstance(data, dict) else ""
+
+
+def redeploy_generations(topology: dict[str, Any]) -> dict[str, str]:
+    """Per-node redeploy generation recorded in a runtime topology (env overlay)."""
+    out: dict[str, str] = {}
+    nodes = topology.get("topology", {}).get("nodes", {}) or {}
+    for name, node in nodes.items():
+        env = (node or {}).get("env") or {}
+        if REDEPLOY_ENV in env:
+            out[str(name)] = str(env[REDEPLOY_ENV])
+    return out
+
+
+def render_runtime_topology(generated: dict[str, Any], generations: dict[str, str]) -> str:
+    """Generated topology plus the redeploy-generation env overlay (YAML text)."""
+    data: Any = yaml.safe_load(yaml.safe_dump(generated))  # deep copy
+    nodes = data["topology"]["nodes"]
+    for name, generation in sorted(generations.items()):
+        if name not in nodes:
+            raise LabError(f"redeploy overlay names unknown node {name!r}")
+        node = nodes[name]
+        env = dict(node.get("env") or {})
+        env[REDEPLOY_ENV] = generation
+        node["env"] = env
+    header = (
+        "# RUNTIME COPY written by netops360 lab redeploy-node: the generated topology plus\n"
+        f"# a per-node {REDEPLOY_ENV} env overlay (forces a single-node reconcile).\n"
+    )
+    return header + yaml.safe_dump(data, sort_keys=True)
+
+
+def check_single_node_plan(plan: dict[str, Any], node: str) -> None:
+    """Refuse any reconcile plan other than 'recreate exactly ``node``'."""
+    if plan.get("recreated-nodes") != [node]:
+        raise LabError(
+            f"containerlab reconcile plan does not recreate exactly [{node}]: "
+            f"recreated-nodes={plan.get('recreated-nodes')}"
+        )
+    extra = {k: plan.get(k) for k in PLAN_LIST_KEYS if k != "recreated-nodes" and plan.get(k)}
+    unknown = sorted(k for k, v in plan.items() if isinstance(v, list) and k not in PLAN_LIST_KEYS)
+    if extra or unknown:
+        raise LabError(
+            f"containerlab reconcile plan touches more than {node}: {extra or ''}"
+            f"{' unknown plan keys ' + str(unknown) if unknown else ''}"
+        )
 
 
 class Lab:
@@ -128,11 +198,64 @@ class Lab:
             raise LabError(f"containerlab deploy failed (rc={rc}): {(err or out).strip()[-800:]}")
         return out + err
 
-    def destroy(self) -> str:
+    def _check_runtime_topology(self) -> None:
         if not self.topology.is_file():
             raise LabError(f"no runtime topology at {self.topology}; nothing deployed by netops360")
         if _topology_name(self.topology) != self.name:
             raise LabError(f"{self.topology} does not describe lab {self.name}; refusing")
+
+    def plan_redeploy_node(self, gen: GeneratedEnv, node: str, generation: str) -> dict[str, Any]:
+        """Write the runtime topology with a new generation for ``node`` and preview the
+        reconcile (``--dry-run``, no change). Restores the previous runtime topology and
+        raises LabError unless the plan recreates exactly ``node``."""
+        self._check_runtime_topology()
+        source = gen.topology_path()
+        if _topology_name(source) != self.name:
+            raise LabError(f"topology name in {source} is not {self.name}")
+        current: Any = yaml.safe_load(self.topology.read_text())
+        generated: Any = yaml.safe_load(source.read_text())
+        if node not in generated.get("topology", {}).get("nodes", {}):
+            raise LabError(f"node {node!r} is not in the {self.env} topology")
+        generations = redeploy_generations(current)
+        generations[node] = generation
+        previous = self.topology.read_bytes()
+        self.topology.write_text(render_runtime_topology(generated, generations))
+        try:
+            rc, out, err = self.runner(
+                ["containerlab", "deploy", "-t", str(self.topology), "--dry-run", "-f", "json"],
+                None,
+                120.0,
+            )
+            if rc != 0:
+                raise LabError(
+                    f"containerlab deploy --dry-run failed (rc={rc}): {(err or out).strip()[-800:]}"
+                )
+            try:
+                plan: Any = json.loads(out)
+            except json.JSONDecodeError as exc:
+                raise LabError(f"unparseable containerlab dry-run plan: {out[-400:]!r}") from exc
+            if not isinstance(plan, dict) or plan.get("dry-run") is not True:
+                raise LabError(f"unexpected containerlab dry-run output: {out[-400:]!r}")
+            check_single_node_plan(plan, node)
+        except BaseException:
+            self.topology.write_bytes(previous)
+            raise
+        return plan
+
+    def apply_reconcile(self) -> str:
+        """Apply the previewed reconcile (``containerlab deploy`` on the deployed lab)."""
+        self._check_runtime_topology()
+        rc, out, err = self.runner(
+            ["containerlab", "deploy", "-t", str(self.topology)], None, DEPLOY_TIMEOUT_S
+        )
+        if rc != 0:
+            raise LabError(
+                f"containerlab reconcile deploy failed (rc={rc}): {(err or out).strip()[-800:]}"
+            )
+        return out + err
+
+    def destroy(self) -> str:
+        self._check_runtime_topology()
         rc, out, err = self.runner(
             ["containerlab", "destroy", "-t", str(self.topology), "--cleanup"],
             None,

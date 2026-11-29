@@ -175,7 +175,7 @@ def probe_cmd(  # noqa: PLR0917 (typer options)
         bundle = rec.finalize("passed" if passed else "failed")
     for k in GATE:
         typer.echo(f"{status.get(k, 'NOT_RUN'):<9} {k}")
-    typer.echo(f"evidence: {bundle}")
+    typer.echo(f"evidence bundle: {bundle}")
     if not passed:
         raise typer.Exit(EXIT_FAILED)
 
@@ -254,7 +254,7 @@ def gnmi_tls_cmd(  # noqa: PLR0917 (typer options)
         _err(f"FAIL: {exc}")
     finally:
         bundle = rec.finalize("passed" if ok else "failed")
-    typer.echo(f"{'OK' if ok else 'FAIL'}: gNMI TLS on {device}; evidence: {bundle}")
+    typer.echo(f"{'OK' if ok else 'FAIL'}: gNMI TLS on {device}; evidence bundle: {bundle}")
     if not ok:
         raise typer.Exit(EXIT_FAILED)
 

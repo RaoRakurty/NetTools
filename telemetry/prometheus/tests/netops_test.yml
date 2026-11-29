@@ -147,3 +147,140 @@ tests:
             exp_annotations:
               summary: "1 NetOps360 job(s) stuck"
               description: "Jobs exceeded their lease/heartbeat without progressing."
+
+  # Hardening pass: NetOpsWorkerDown. Heartbeat interval 5 s -> age threshold 15 s.
+  #   a: crash (heartbeat freezes at t=60s, never stopped cleanly) -> fires
+  #   b: healthy worker with work queued                         -> never
+  #   c: intentionally stopped worker, nothing queued (lab idle) -> never
+  #   d: never ran / stopped, then a job is queued at t=30s      -> fires
+  - interval: 15s
+    input_series:
+      - series: 'netops_worker_heartbeat_interval_seconds{job="netops-api",instance="a"}'
+        values: "5x14"
+      - series: 'netops_worker_expected{job="netops-api",instance="a"}'
+        values: "0x14"
+      - series: 'netops_worker_heartbeat_timestamp_seconds{job="netops-api",instance="a"}'
+        values: "1 15+15x3 60x9"
+      - series: 'netops_worker_heartbeat_interval_seconds{job="netops-api",instance="b"}'
+        values: "5x14"
+      - series: 'netops_worker_expected{job="netops-api",instance="b"}'
+        values: "1x14"
+      - series: 'netops_worker_heartbeat_timestamp_seconds{job="netops-api",instance="b"}'
+        values: "1 15+15x13"
+      - series: 'netops_worker_heartbeat_interval_seconds{job="netops-api",instance="c"}'
+        values: "5x14"
+      - series: 'netops_worker_expected{job="netops-api",instance="c"}'
+        values: "0x14"
+      - series: 'netops_worker_heartbeat_timestamp_seconds{job="netops-api",instance="c"}'
+        values: "0x14"
+      - series: 'netops_worker_heartbeat_interval_seconds{job="netops-api",instance="d"}'
+        values: "5x14"
+      - series: 'netops_worker_expected{job="netops-api",instance="d"}'
+        values: "0 0 1x12"
+      - series: 'netops_worker_heartbeat_timestamp_seconds{job="netops-api",instance="d"}'
+        values: "0x14"
+    alert_rule_test:
+      - eval_time: 60s
+        alertname: NetOpsWorkerDown
+        exp_alerts: []
+      - eval_time: 90s
+        alertname: NetOpsWorkerDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: netops-api
+              instance: d
+            exp_annotations: &worker_down
+              summary: "NetOps360 worker is down"
+              description: "No worker heartbeat for more than 3x the heartbeat interval while work is queued or after an unclean stop. Start it with 'make worker-up' (runbooks/worker-crash.md)."
+      - eval_time: 150s
+        alertname: NetOpsWorkerDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: netops-api
+              instance: a
+            exp_annotations: *worker_down
+          - exp_labels:
+              severity: warning
+              job: netops-api
+              instance: d
+            exp_annotations: *worker_down
+
+  # NetOpsJobStoreDown: store unreadable from t=30s, firing after for=1m.
+  - interval: 15s
+    input_series:
+      - series: 'netops_job_store_up{job="netops-api",instance="172.31.250.1:8000"}'
+        values: "1 1 0x8"
+    alert_rule_test:
+      - eval_time: 75s
+        alertname: NetOpsJobStoreDown
+        exp_alerts: []
+      - eval_time: 90s
+        alertname: NetOpsJobStoreDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: netops-api
+              instance: 172.31.250.1:8000
+            exp_annotations:
+              summary: "NetOps360 job store unreadable"
+              description: "The API cannot read the SQLite job store; plans, approvals, jobs and incidents are unavailable (runbooks/db-unavailable.md)."
+
+  # NetOpsWebhookRejectionsHigh: 10 unauthenticated rejections per 15 s from
+  # t=30s fire after for=2m; a handful of rate_limited ones do not.
+  - interval: 15s
+    input_series:
+      - series: 'netops_webhook_rejected_total{job="netops-api",instance="x",reason="unauthenticated"}'
+        values: "0 0 10+10x20"
+      - series: 'netops_webhook_rejected_total{job="netops-api",instance="x",reason="rate_limited"}'
+        values: "0 1 2 3x20"
+    alert_rule_test:
+      - eval_time: 60s
+        alertname: NetOpsWebhookRejectionsHigh
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: NetOpsWebhookRejectionsHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              reason: unauthenticated
+            exp_annotations:
+              summary: "Alertmanager webhook rejections (unauthenticated)"
+              description: "More than 5 webhook requests rejected in 5m (reason unauthenticated); alerts may not be reaching the incident pipeline."
+
+  # NetOpsIncidentOpenTooLong: an incident created at t=120s is still open at
+  # 33m (age 31m > 30m); it closes at 36m (gauge back to 0).
+  - interval: 1m
+    input_series:
+      - series: 'netops_incident_oldest_open_created_timestamp_seconds{job="netops-api",instance="x"}'
+        values: "0 0 120x33 0x5"
+    alert_rule_test:
+      - eval_time: 31m
+        alertname: NetOpsIncidentOpenTooLong
+        exp_alerts: []
+      - eval_time: 33m
+        alertname: NetOpsIncidentOpenTooLong
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: netops-api
+              instance: x
+            exp_annotations:
+              summary: "An incident has been open for more than 30 minutes"
+              description: "Oldest open incident is 31m 0s old. Review 'netops incidents list --state active' (runbooks/incident-approval-escalation.md)."
+      - eval_time: 37m
+        alertname: NetOpsIncidentOpenTooLong
+        exp_alerts: []
+
+  # Watchdog: always firing (dead man's switch).
+  - interval: 15s
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: Watchdog
+        exp_alerts:
+          - exp_labels:
+              severity: none
+            exp_annotations:
+              summary: "Alerting pipeline heartbeat (always firing)"
+              description: "Dead man's switch. If this alert is not active in Alertmanager, Prometheus rule evaluation or delivery to Alertmanager is broken."

@@ -16,6 +16,7 @@ from netops360.jobs.store import (
     LockLostError,
     LockUnavailableError,
     ReplayError,
+    StoreError,
     TamperError,
 )
 from netops360.planning.models import canonical_json, sha256_of
@@ -309,6 +310,12 @@ def test_recovery_hold_blocks_new_locks_until_resolved(store: JobStore) -> None:
     j2 = queued(store, "b" * 32, ["leaf1"])
     with pytest.raises(LockUnavailableError, match="RECOVERY"):
         store.acquire_locks(j2, ["leaf1"], 60)
+    with pytest.raises(StoreError, match="not RECOVERY_REQUIRED"):  # only that state
+        store.resolve_recovery(j1, "admin", "redeployed leaf1")
+    assert store.claim_job("w1", 30) is not None
+    for st in (JobState.ACQUIRING_LOCKS, JobState.PRECHECKING, JobState.RUNNING):
+        store.transition(j1, st, "w1", lease_owner="w1")
+    store.transition(j1, JobState.RECOVERY_REQUIRED, "w1", "uncertain write")
     assert store.resolve_recovery(j1, "admin", "redeployed leaf1") == ["leaf1"]
     store.acquire_locks(j2, ["leaf1"], 60)
     assert any(e["action"] == "recovery.resolve" for e in store.audit_events(j1))
