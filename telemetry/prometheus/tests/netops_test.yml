@@ -89,6 +89,79 @@ tests:
               summary: "NetOps360 polling exporter is not being scraped"
               description: "Prometheus cannot scrape 172.31.250.1:9180; all network telemetry is stale."
 
+  # gNMI recording rules: port moved from the metric name into `interface`,
+  # gnmic's `source` copied to `device` (series shapes as exported live by gnmic
+  # v0.50.0 from leaf3 in full-gnmi, 2026-11-29).
+  - interval: 15s
+    input_series:
+      - series: 'netops_gnmi_port_status_PORT_TABLE_Ethernet0_oper_status{job="netops-gnmi",source="leaf3",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"}'
+        values: "1 1 0"
+      - series: 'netops_gnmi_port_status_PORT_TABLE_Ethernet4_oper_status{job="netops-gnmi",source="leaf3",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"}'
+        values: "1 1 1"
+      - series: 'netops_gnmi_port_counters_COUNTERS_Ethernet8_SAI_PORT_STAT_IF_IN_OCTETS{job="netops-gnmi",source="leaf3",subscription_name="port-counters",subscription_target="COUNTERS_DB",target="COUNTERS_DB"}'
+        values: "1000 2000 3000"
+    promql_expr_test:
+      - expr: netops:gnmi_interface_oper_up
+        eval_time: 30s
+        exp_samples:
+          - labels: 'netops:gnmi_interface_oper_up{device="leaf3",interface="Ethernet0",job="netops-gnmi",source="leaf3",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"}'
+            value: 0
+          - labels: 'netops:gnmi_interface_oper_up{device="leaf3",interface="Ethernet4",job="netops-gnmi",source="leaf3",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"}'
+            value: 1
+      - expr: netops:gnmi_interface_in_octets
+        eval_time: 30s
+        exp_samples:
+          - labels: 'netops:gnmi_interface_in_octets{device="leaf3",interface="Ethernet8",job="netops-gnmi",source="leaf3",subscription_name="port-counters",subscription_target="COUNTERS_DB",target="COUNTERS_DB"}'
+            value: 3000
+
+  # gNMI collector (gnmic) scrape failure: NetOpsGnmiCollectorDown after 30 s;
+  # NetOpsMonitoringTargetDown must NOT also fire for this job.
+  - interval: 15s
+    input_series:
+      - series: 'up{job="netops-gnmi",instance="172.31.250.1:9273"}'
+        values: "1 0 0 0 0 0 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: NetOpsGnmiCollectorDown
+        exp_alerts: []
+      - eval_time: 60s
+        alertname: NetOpsGnmiCollectorDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: netops-gnmi
+              instance: 172.31.250.1:9273
+            exp_annotations:
+              summary: "gNMI collector (gnmic) is not being scraped"
+              description: "Prometheus cannot scrape 172.31.250.1:9273; gNMI streaming telemetry is unavailable (runbooks/gnmi-unavailable.md). Polling telemetry still covers every switch."
+      - eval_time: 150s
+        alertname: NetOpsMonitoringTargetDown
+        exp_alerts: []
+      - eval_time: 150s
+        alertname: NetOpsGnmiStreamSilent
+        exp_alerts: []
+
+  # gnmic up but its gNMI series vanish (expired, staleness marker) at t=45s: silent-stream alert
+  # after for: 2m; healthy before.
+  - interval: 15s
+    input_series:
+      - series: 'up{job="netops-gnmi",instance="172.31.250.1:9273"}'
+        values: "1+0x20"
+      - series: 'netops_gnmi_port_status_oper_status{job="netops-gnmi",source="leaf3",interface="Ethernet0"}'
+        values: "1 1 1 stale"
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: NetOpsGnmiStreamSilent
+        exp_alerts: []
+      - eval_time: 300s
+        alertname: NetOpsGnmiStreamSilent
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "gNMI collector is up but receives no data"
+              description: "gnmic exports no netops_gnmi_* series; check gnmic.log, the target's gNMI service and mutual TLS (runbooks/stream-disconnect.md)."
+
   # Counter reset (node redeploy) between t=30s and t=45s: rate() stays
   # non-negative and reset-adjusted; the reset is counted once.
   - interval: 15s

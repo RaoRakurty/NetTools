@@ -25,5 +25,14 @@ The transport needs Docker access, which is root-equivalent (ADR-0002, threat mo
 ## Verification evidence
 `tests/unit/test_transports*.py`; live bundles under `artifacts/evidence/milestones/slice-b/` list every operation.
 
+## Addendum (2026-11-29): SSH transport is live
+`SonicVmTransport` (`transports/sonic_vm.py`) reaches sonic-vm over key-only SSH:
+- askpass is used only for the first bootstrap;
+- `config` needs sudo;
+- `supervisorctl` runs per container;
+- vtysh delta files are copied into the bgp container rather than piped on stdin, which lost data.
+
+The exporter polls leaf3 in 1 SSH exec (1.66 s), against 7 docker execs for a sonic-vs node. Evidence: `artifacts/evidence/milestones/slice-f-fabric/`.
+
 ## Revisit triggers
 Moving to sonic-vm, hardware, or remote labs.

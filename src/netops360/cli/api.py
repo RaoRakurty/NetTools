@@ -13,8 +13,8 @@ from netops360.cli.change import ActorOpt, ProfileOpt, actor_of, settings_for, s
 from netops360.cli.lab import _err
 from netops360.lab.generated import GeneratedEnv, load_generated
 from netops360.lab.host_client import HostClient
+from netops360.lab.session import host_transport, switch_transport
 from netops360.sonic.client import SonicClient
-from netops360.transports.docker_exec import DockerExecTransport
 
 EXIT_USAGE = 2
 # Loopback, or the telemetry bridge gateway so Prometheus/Alertmanager containers
@@ -42,11 +42,8 @@ def parse_listen(listen: str) -> tuple[str, int]:
 
 
 def docker_clients(gen: GeneratedEnv) -> tuple[dict[str, SonicClient], dict[str, HostClient]]:
-    switches = {d.name: SonicClient(DockerExecTransport(gen.env, d.name)) for d in gen.switches()}
-    hosts = {
-        d.name: HostClient(DockerExecTransport(gen.env, d.name, platform="linux"))
-        for d in gen.hosts()
-    }
+    switches = {d.name: SonicClient(switch_transport(gen.env, d)) for d in gen.switches()}
+    hosts = {d.name: HostClient(host_transport(gen.env, d)) for d in gen.hosts()}
     return switches, hosts
 
 

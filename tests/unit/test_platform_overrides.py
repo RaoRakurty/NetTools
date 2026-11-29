@@ -137,7 +137,11 @@ def test_rendering_sonic_vm_node_and_unchanged_links(fixture_raw_intent: Raw) ->
     assert "platform_kind" not in json.loads(files["model/leaf1.json"])
     assert b"split-unified" in files["sonic/README.txt"]
     gnmic = yaml.safe_load(files["telemetry/gnmic.yml"])
-    assert gnmic["targets"]["leaf2"]["address"] == "172.30.100.22:8080"
+    # one connection per subscription (sonic-gnmi serves one stream per connection)
+    assert set(gnmic["targets"]) == {f"leaf2--{s}" for s in gnmic["subscriptions"]}
+    for t in gnmic["targets"].values():
+        assert t["address"] == "172.30.100.22:8080" and len(t["subscriptions"]) == 1
+    assert gnmic["outputs"]["prometheus"]["event-processors"][0] == "source-device"
     assert gnmic["subscriptions"]["port-status"]["paths"] == [
         "PORT_TABLE/Ethernet0",
         "PORT_TABLE/Ethernet4",

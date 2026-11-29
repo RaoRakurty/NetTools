@@ -85,6 +85,12 @@ lab-redeploy-node: ## DISRUPTIVE: recreate one SONiC switch NODE in LAB_ENV, boo
 	@test -n "$(NODE)" || { echo "usage: make lab-redeploy-node NODE=leaf3 [LAB_ENV=full]" >&2; exit 2; }
 	$(RUN) netops lab redeploy-node --env $(LAB_ENV) --node $(NODE) --profile $(PROFILE) --i-understand-this-is-disruptive
 
+lab-up-gnmi: ## Deploy full-gnmi (leaf3 = sonic-vm): lab up, SSH key bootstrap (new host key), bootstrap
+	$(RUN) netops lab up --env full-gnmi
+	$(RUN) netops ssh forget --env full-gnmi --device $(GNMI_DEVICE)
+	$(RUN) netops ssh bootstrap --env full-gnmi --device $(GNMI_DEVICE) --wait-s 300
+	$(RUN) netops lab bootstrap --env full-gnmi
+
 lab-up: ## Deploy the FULL lab (2 spines, 3 leaves, 3 hosts) and bootstrap it to intent
 	$(RUN) netops lab up --env full
 	$(RUN) netops lab bootstrap --env full
@@ -196,15 +202,25 @@ ci-local: lint typecheck ## Offline equivalent of PR CI
 	$(MAKE) audit workflow-lint sbom
 
 # --- gNMI (Slice F) ---
-.PHONY: pki-init gnmi-capabilities gnmi-probe
+.PHONY: pki-init gnmi-capabilities gnmi-probe gnmi-tls gnmic-up gnmic-down gnmic-status
 pki-init: ## Lab CA + gNMI client cert (secrets/pki, keys 0600)
 	$(RUN) netops pki init && $(RUN) netops pki client --cn netops360-collector
 gnmi-capabilities: ## gNMI Capabilities over mTLS (GNMI_ENV, GNMI_DEVICE)
 	$(RUN) netops telemetry capabilities --env $(GNMI_ENV) --device $(GNMI_DEVICE)
 gnmi-probe: ## Slice F gate on a sonic-vm target (DISRUPTIVE on target: port flap + gNMI restart)
 	$(RUN) netops telemetry probe --env $(GNMI_ENV) --device $(GNMI_DEVICE) --allow-disruptive
+gnmi-tls: ## Lab bootstrap: server cert + mutual-TLS/client-cert gNMI on GNMI_DEVICE (writes, restarts gNMI)
+	$(RUN) netops pki server --name $(GNMI_DEVICE) --ip $(GNMI_IP)
+	$(RUN) netops telemetry gnmi-tls --env $(GNMI_ENV) --device $(GNMI_DEVICE) --i-understand-this-writes
+gnmic-up: ## gNMI collector (gnmic host process) -> Prometheus scrape on 172.31.250.1:9273 (GNMI_ENV)
+	ENV=$(GNMI_ENV) telemetry/gnmic-ctl.sh start
+gnmic-down: ## Stop the gnmic collector
+	telemetry/gnmic-ctl.sh stop
+gnmic-status: ## gnmic collector process + metrics endpoint
+	telemetry/gnmic-ctl.sh status
 GNMI_ENV ?= full-gnmi
 GNMI_DEVICE ?= leaf3
+GNMI_IP ?= 172.30.100.23
 
 # --- Incidents / remediation (Slice G) ---
 .PHONY: incidents remediation-plan drill-config-drift test-incidents-live alertmanager-token

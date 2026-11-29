@@ -20,7 +20,7 @@ from netops360.errors import CommandError, NetOps360Error, RecoveryRequiredError
 from netops360.evidence.bundle import EvidenceRecorder
 from netops360.lab.generated import GeneratedEnv
 from netops360.lab.host_client import HostClient
-from netops360.sonic.client import PINNED_IDENTITY, SonicClient
+from netops360.sonic.client import OWNED_ROUTING_MODE, PINNED_IDENTITY, SonicClient
 from netops360.sonic.configdb import compute_patch
 from netops360.sonic.frr_config import compute_delta, parse_frr_config
 from netops360.sonic.parsers import AsicRoute, RouteView
@@ -84,14 +84,20 @@ def check_interface_mapping(client: SonicClient, dev: DeviceModel) -> CheckResul
 
 
 def check_services(client: SonicClient) -> CheckResult:
+    """Required programs RUNNING; on sonic-vm also the single-BGP-writer invariants
+    (no bgpcfgd/frrcfgd process, routing mode split-unified), because the full image
+    restarts bgpcfgd together with the bgp container."""
     svc = client.services()
     bad = {s: svc.get(s, "ABSENT") for s in REQUIRED_SERVICES if svc.get(s) != "RUNNING"}
-    return CheckResult(
-        "services-running",
-        client.device,
-        not bad,
-        {"required": list(REQUIRED_SERVICES), "bad": bad},
-    )
+    detail: dict[str, Any] = {"required": list(REQUIRED_SERVICES), "bad": bad}
+    ok = not bad
+    if client.is_vm:
+        daemons = list(client.bgp_config_daemons())
+        mode = str(client.device_metadata().get("docker_routing_config_mode", "unset"))
+        detail["bgp_config_daemons_running"] = daemons
+        detail["docker_routing_config_mode"] = mode
+        ok = ok and not daemons and mode == OWNED_ROUTING_MODE
+    return CheckResult("services-running", client.device, ok, detail)
 
 
 def check_interfaces(client: SonicClient, dev: DeviceModel) -> CheckResult:

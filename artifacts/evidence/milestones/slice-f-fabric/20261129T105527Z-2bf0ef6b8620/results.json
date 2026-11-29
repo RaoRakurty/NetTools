@@ -1,0 +1,24 @@
+{
+  "checks": [
+    {
+      "check": "gnmi-tls-enabled",
+      "detail": {
+        "client_auth": "cert",
+        "listeners": [
+          "*:8080"
+        ]
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "gnmi-tls-persisted",
+      "detail": {
+        "command": "config save -y"
+      },
+      "device": "leaf3",
+      "passed": true
+    }
+  ],
+  "steps": []
+}

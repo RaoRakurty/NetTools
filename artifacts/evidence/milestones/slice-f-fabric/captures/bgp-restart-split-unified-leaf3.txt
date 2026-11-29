@@ -1,0 +1,56 @@
+# probe bgp-restart-split-unified-leaf3 host=172.30.100.23 utc=2026-11-29T10:18:45Z
+$ date -u +%T; time sudo -n systemctl restart bgp; echo rc=$?; date -u +%T; systemctl is-active bgp
+10:18:44
+rc=0
+10:18:49
+active
+
+real	0m5.126s
+user	0m0.005s
+sys	0m0.010s
+[rc=0]
+
+$ sleep 15; docker exec bgp supervisorctl status
+bgpcfgd                          RUNNING   pid 61, uptime 0:00:13
+bgpd                             RUNNING   pid 54, uptime 0:00:13
+bgpmon                           RUNNING   pid 62, uptime 0:00:13
+dependent-startup                EXITED    Nov 29 10:18 AM
+fpmsyncd                         RUNNING   pid 63, uptime 0:00:12
+mgmtd                            RUNNING   pid 37, uptime 0:00:14
+rsyslogd                         RUNNING   pid 33, uptime 0:00:14
+staticd                          RUNNING   pid 53, uptime 0:00:13
+staticroutebfd                   RUNNING   pid 64, uptime 0:00:12
+supervisor-proc-exit-listener    RUNNING   pid 30, uptime 0:00:15
+vtysh_b                          EXITED    Nov 29 10:18 AM
+zebra                            RUNNING   pid 38, uptime 0:00:14
+zsocket                          EXITED    Nov 29 10:18 AM
+
+[rc=3]
+
+$ docker exec bgp ls -l /etc/frr/; docker exec bgp cat /etc/frr/vtysh.conf
+total 8
+-rw-r--r-- 1 frr frr 49 Nov 29 10:18 frr.conf
+-rw-r----- 1 frr frr 32 Nov 29 10:18 vtysh.conf
+service integrated-vtysh-config
+
+[rc=0]
+
+$ vtysh -c "show running-config" | grep -nE "^(router bgp|service|no service|hostname|frr)"; vtysh -c "show running-config" | wc -l
+5:frr version 10.4.1
+6:frr defaults traditional
+7:hostname leaf3
+10:service integrated-vtysh-config
+68:router bgp 65100
+219
+
+[rc=0]
+
+$ docker exec bgp sh -c "ps -eo args | grep -E \"cfgd|bgpd|zebra|frr\" | grep -v grep"
+/usr/lib/frr/mgmtd -A 127.0.0.1 -P 0
+/usr/lib/frr/zebra -A 127.0.0.1 -s 90000000 -M dplane_fpm_sonic -M snmp --asic-offload=notify_on_offload
+/usr/lib/frr/staticd -A 127.0.0.1 -P 0
+/usr/lib/frr/bgpd -A 127.0.0.1 -P 0 -M snmp
+/usr/bin/python3 /usr/local/bin/bgpcfgd
+
+[rc=0]
+

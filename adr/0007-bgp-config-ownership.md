@@ -39,5 +39,15 @@ Option 3.
 ## Verification evidence
 `artifacts/evidence/probe-2026-11-29/{bgp-sa.txt,facts-sa.txt,bgp-test-2.txt}`. Slice B live evidence bundles.
 
+## Addendum (2026-11-29): sonic-vm leaf in the fabric
+The sonic-vm image (same build 1290417) ships **bgpcfgd** and a factory BGP config (`router bgp 65100`, 32 `BGP_NEIGHBOR` entries). To keep exactly one writer, bootstrap does three things:
+1. A GCU patch sets `docker_routing_config_mode=split-unified`, sets `bgp_asn` to the intent ASN and removes the factory `BGP_NEIGHBOR` entries.
+2. It restarts the `bgp` service (about 16 s).
+3. It **stops bgpcfgd**. On this image bgpcfgd has no split-mode guard, so it keeps writing FRR (for example `ip protocol bgp route-map RM_SET_SRC`) even in split-unified mode.
+
+The FRR differ now also owns the `router bgp <factory ASN>` replacement and the `ip protocol … route-map` lines. A leftover `RM_SET_SRC` reference to a removed route-map made every BGP route inactive.
+
+**Known limitation:** bgpcfgd starts again with the bgp container and re-adds a 2-line drift. The services check and the drift metric detect this, and re-running bootstrap repairs it. Evidence: `artifacts/evidence/milestones/slice-f-fabric/``captures/bgpcfgd-*.txt`.
+
 ## Revisit triggers
 The image gains bgpcfgd/frrcfgd; we move to sonic-vm; we need features that are only practical through frrcfgd.

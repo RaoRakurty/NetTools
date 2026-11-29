@@ -1,0 +1,3 @@
+
+leaf1: transport=docker-exec platform=sonic-vs remote_execs=7 duration_s=0.60 complete=True validation={'services': True, 'interfaces': True, 'bgp': True, 'routes': True} drift={'config_db': False, 'frr': False}
+leaf3: transport=ssh platform=sonic-vm remote_execs=1 duration_s=1.66 complete=True validation={'services': True, 'interfaces': True, 'bgp': True, 'routes': True} drift={'config_db': False, 'frr': False}

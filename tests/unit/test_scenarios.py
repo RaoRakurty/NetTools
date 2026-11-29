@@ -136,7 +136,9 @@ def test_repo_scenarios_load_and_match_implementations() -> None:
         "link-carrier-loss",
     }
     for s in specs.values():
-        assert s.disruptive and s.environments == ["full"]
+        # uplink-failure is also measured on the mixed fabric (leaf3 = sonic-vm, same links)
+        want = ["full", "full-gnmi"] if s.name == "uplink-failure" else ["full"]
+        assert s.disruptive and s.environments == want
         impl = implementation(s.implementation)
         assert {p.id for p in s.prechecks} <= impl.precheck_ids
         assert s.restore and s.abort_conditions and s.expected

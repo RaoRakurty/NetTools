@@ -257,6 +257,8 @@ class ChangeExecutor:
         self, gen: GeneratedEnv
     ) -> tuple[dict[str, SonicClient], dict[str, HostClient]]:
         switches: dict[str, SonicClient] = {}
+        # Tag evidence with the environment's switch platforms (e.g. "sonic-vm+sonic-vs").
+        self.rec.meta["platform"] = "+".join(sorted({d.platform_kind for d in gen.switches()}))
         for d in gen.switches():
             inner = RecordingTransport(self.tf(gen, d.name), self.rec.record_command)
             ft = FencedTransport(inner, self.fence(d.name))

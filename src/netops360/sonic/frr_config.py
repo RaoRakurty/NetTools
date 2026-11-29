@@ -3,6 +3,10 @@
 Owned constructs (single writer, ADR on BGP ownership):
   * every ``ip prefix-list`` entry
   * every ``route-map`` entry
+  * every zebra ``ip protocol <proto> route-map <name>`` line: it references an owned
+    route-map, and zebra treats a reference to a missing route-map as deny (OBSERVED
+    on sonic-vm: bgpcfgd's ``ip protocol bgp route-map RM_SET_SRC`` left every BGP
+    route "inactive" once the factory RM_SET_SRC route-map was removed)
   * the default-VRF ``router bgp`` instance (global lines and address-family blocks)
 
 Everything else in ``show running-config`` (frr version, hostname, zebra/fpm
@@ -27,6 +31,7 @@ _RM_RE = re.compile(r"^route-map (\S+) (permit|deny) (\d+)$")
 _BGP_RE = re.compile(r"^router bgp (\d+)$")
 _NEIGHBOR_RE = re.compile(r"^neighbor (\S+) ")
 _REMOTE_AS_RE = re.compile(r"^neighbor (\S+) remote-as (\S+)$")
+_IP_PROTOCOL_RE = re.compile(r"^ip protocol (\S+) route-map (\S+)$")
 
 
 @dataclass(frozen=True)
@@ -73,6 +78,7 @@ class FrrOwnedConfig:
     route_maps: dict[tuple[str, int], RouteMapEntry] = field(default_factory=dict)
     bgp: BgpInstance | None = None
     unsupported: tuple[str, ...] = ()
+    ip_protocols: dict[str, str] = field(default_factory=dict)  # protocol -> full line
 
     def summary(self) -> dict[str, int]:
         return {
@@ -90,6 +96,7 @@ def parse_frr_config(text: str) -> FrrOwnedConfig:
     """Extract owned constructs from FRR configuration text (running or candidate)."""
     prefix_lists: dict[tuple[str, int], str] = {}
     route_maps: dict[tuple[str, int], RouteMapEntry] = {}
+    ip_protocols: dict[str, str] = {}
     bgp: BgpInstance | None = None
     unsupported: list[str] = []
 
@@ -143,6 +150,8 @@ def parse_frr_config(text: str) -> FrrOwnedConfig:
                 prefix_lists[(m.group(1), int(m.group(2)))] = stripped
             elif stripped.startswith("ip prefix-list "):
                 unsupported.append(stripped)
+            elif m := _IP_PROTOCOL_RE.match(stripped):
+                ip_protocols[m.group(1)] = stripped
             elif m := _RM_RE.match(stripped):
                 state = "route-map"
                 rm_head = (m.group(1), m.group(2), int(m.group(3)))
@@ -177,7 +186,7 @@ def parse_frr_config(text: str) -> FrrOwnedConfig:
                 bgp_afs[current_af].append(stripped)
         # state "other"/None: not owned, ignore
     close_block()
-    return FrrOwnedConfig(prefix_lists, route_maps, bgp, tuple(unsupported))
+    return FrrOwnedConfig(prefix_lists, route_maps, bgp, tuple(unsupported), ip_protocols)
 
 
 # --------------------------------------------------------------------------- delta
@@ -243,8 +252,9 @@ def compute_delta(running: FrrOwnedConfig, candidate: FrrOwnedConfig) -> list[st
     """vtysh configuration lines that turn ``running`` into ``candidate``.
 
     Empty list means the owned constructs already match (no-op). Order:
-    additions/changes of prefix-lists and route-maps, then BGP, then removal
-    of prefix-lists/route-maps no longer wanted (so references never dangle).
+    additions/changes of prefix-lists and route-maps, then zebra ``ip protocol``
+    references, then BGP, then removal of ``ip protocol`` references, route-maps
+    and prefix-lists no longer wanted (so references never dangle).
     """
     for cfg, label in ((running, "running"), (candidate, "candidate")):
         if cfg.unsupported:
@@ -266,6 +276,10 @@ def compute_delta(running: FrrOwnedConfig, candidate: FrrOwnedConfig) -> list[st
                 out.append(f"no {have_rm.header}")
             out += _route_map_block(entry)
 
+    for proto, line in sorted(candidate.ip_protocols.items()):
+        if running.ip_protocols.get(proto) != line:
+            out.append(line)
+
     rb, cb = running.bgp, candidate.bgp
     if cb is not None and (rb is None or rb.asn != cb.asn):
         if rb is not None:
@@ -276,6 +290,9 @@ def compute_delta(running: FrrOwnedConfig, candidate: FrrOwnedConfig) -> list[st
     elif cb is None and rb is not None:
         out.append(f"no router bgp {rb.asn}")
 
+    for proto, line in sorted(running.ip_protocols.items()):
+        if proto not in candidate.ip_protocols:
+            out.append(f"no {line}")
     for key, rm in sorted(running.route_maps.items()):
         if key not in candidate.route_maps:
             out.append(f"no {rm.header}")

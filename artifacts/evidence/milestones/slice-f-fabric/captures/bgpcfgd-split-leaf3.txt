@@ -1,0 +1,98 @@
+# probe bgpcfgd-split-leaf3 host=172.30.100.23 utc=2026-11-29T10:19:14Z
+$ docker exec bgp cat /etc/frr/frr.conf
+no fpm use-next-hop-groups
+fpm address 127.0.0.1
+
+[rc=0]
+
+$ docker exec bgp sh -c "grep -rn \"split\" /usr/local/lib/python3*/dist-packages/bgpcfgd/ | head -30"
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_intf.py:29:            interface_name, network_str = key.split('|', 1)
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_intf.py:47:            interface, network = key.split('|', 1)
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/directory.py:35:        for p in path.split("/"):
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_as_path.py:40:            for asn in asns.split(","):
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_prefix_list.py:104:            prefix_type, prefix_str = key.split('|', 1)
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_prefix_list.py:122:            prefix_type, prefix_str = key.split('|', 1)
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_device_global.py:178:                cmds = cfg.replace("#012", "\n").split("\n")
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_bfd.py:54:    def split_key(self, key):
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_bfd.py:57:         :param key: key to split
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_bfd.py:60:         return tuple(key.split('|', 2))
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_bfd.py:288:        vrf, interface, peer = self.split_key(key)
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_bfd.py:302:        vrf, interface, peer = self.split_key(key)
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_allow_list.py:62:            keys = key.split('|NEIGHBOR_TYPE|', 1)
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_allow_list.py:64:            neighbor_type, community_value = keys[1].split('|', 1) if '|' in keys[1] else (keys[1], BGPAllowListMgr.EMPTY_COMMUNITY)
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_allow_list.py:67:            deployment_id, community_value = key.split('|', 1) if '|' in key else (key, BGPAllowListMgr.EMPTY_COMMUNITY)
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_allow_list.py:73:            prefixes_v4 = str(data['prefixes_v4']).split(",")
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_allow_list.py:75:            prefixes_v6 = str(data['prefixes_v6']).split(",")
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_allow_list.py:96:            prefixes_v4 = str(data["prefixes_v4"]).split(",")
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_allow_list.py:97:            if not all(TemplateFabric.is_ipv4(re.split('ge|le', prefix)[0]) for prefix in prefixes_v4):
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_allow_list.py:102:            prefixes_v6 = str(data["prefixes_v6"]).split(",")
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_allow_list.py:103:            if not all(TemplateFabric.is_ipv6(re.split('ge|le', prefix)[0]) for prefix in prefixes_v6):
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_allow_list.py:127:            keys = key.split('|NEIGHBOR_TYPE|', 1)
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_allow_list.py:129:            neighbor_type, community_value = keys[1].split('|', 1) if '|' in keys[1] else (keys[1], BGPAllowListMgr.EMPTY_COMMUNITY)
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_allow_list.py:132:            deployment_id, community_value = key.split('|', 1) if '|' in key else (key, BGPAllowListMgr.EMPTY_COMMUNITY)
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_allow_list.py:316:            tmp_list = allow_item.split(' ')
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_allow_list.py:345:                found = line[len(match_string):].strip().split(' ')
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_allow_list.py:749:                prefix_mask = int(prefix.split("/")[1])
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/config.py:23:        for line in out.split('\n'):
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/config.py:76:        lines_with_comments = raw_config.split("\n")
+/usr/local/lib/python3.11/dist-packages/bgpcfgd/managers_bgp.py:165:        vrf, nbr = self.split_key(key)
+
+[rc=0]
+
+$ docker exec bgp sh -c "grep -n \"split\|CONFIG_TYPE\|routing_config_mode\" /usr/bin/docker_init.sh /usr/share/sonic/templates/*.j2 /etc/supervisor/conf.d/supervisord.conf 2>/dev/null | head -40"
+/usr/bin/docker_init.sh:17:CONFIG_TYPE=$(echo $FRR_VARS | jq -r '.docker_routing_config_mode')
+/usr/bin/docker_init.sh:59:if [ -z "$CONFIG_TYPE" ] || [ "$CONFIG_TYPE" == "separated" ]; then
+/usr/bin/docker_init.sh:79:elif [ "$CONFIG_TYPE" == "split" ]; then
+/usr/bin/docker_init.sh:83:elif [ "$CONFIG_TYPE" == "split-unified" ]; then
+/usr/bin/docker_init.sh:87:elif [ "$CONFIG_TYPE" == "unified" ]; then
+/usr/share/sonic/templates/frr_vars.j2:8:    "docker_routing_config_mode":
+/usr/share/sonic/templates/frr_vars.j2:9:        {% if "docker_routing_config_mode" in DEVICE_METADATA["localhost"].keys() %}
+/usr/share/sonic/templates/frr_vars.j2:10:            "{{ DEVICE_METADATA["localhost"]["docker_routing_config_mode"] }}"
+
+[rc=0]
+
+$ vtysh -c "show running-config" | sed -n 60,100p
+route-map TO_BGP_PEER_V4 permit 100
+ call CHECK_IDF_ISOLATION
+exit
+!
+route-map TO_BGP_PEER_V6 permit 100
+ call CHECK_IDF_ISOLATION
+exit
+!
+router bgp 65100
+ bgp suppress-fib-pending
+ neighbor PEER_V4 peer-group
+ neighbor PEER_V6 peer-group
+ neighbor 10.0.0.1 remote-as 65200
+ neighbor 10.0.0.1 peer-group PEER_V4
+ neighbor 10.0.0.1 description ARISTA01T2
+ neighbor 10.0.0.1 timers connect 10
+ neighbor 10.0.0.3 remote-as 65200
+ neighbor 10.0.0.3 peer-group PEER_V4
+ neighbor 10.0.0.3 description ARISTA02T2
+ neighbor 10.0.0.3 timers connect 10
+ neighbor 10.0.0.5 remote-as 65200
+ neighbor 10.0.0.5 peer-group PEER_V4
+ neighbor 10.0.0.5 description ARISTA03T2
+ neighbor 10.0.0.5 timers connect 10
+ neighbor 10.0.0.7 remote-as 65200
+ neighbor 10.0.0.7 peer-group PEER_V4
+ neighbor 10.0.0.7 description ARISTA04T2
+ neighbor 10.0.0.7 timers connect 10
+ neighbor 10.0.0.9 remote-as 65200
+ neighbor 10.0.0.9 peer-group PEER_V4
+ neighbor 10.0.0.9 description ARISTA05T2
+ neighbor 10.0.0.9 timers connect 10
+ neighbor 10.0.0.11 remote-as 65200
+ neighbor 10.0.0.11 peer-group PEER_V4
+ neighbor 10.0.0.11 description ARISTA06T2
+ neighbor 10.0.0.11 timers connect 10
+ neighbor 10.0.0.13 remote-as 65200
+ neighbor 10.0.0.13 peer-group PEER_V4
+ neighbor 10.0.0.13 description ARISTA07T2
+ neighbor 10.0.0.13 timers connect 10
+ neighbor 10.0.0.17 remote-as 65200
+
+[rc=0]
+

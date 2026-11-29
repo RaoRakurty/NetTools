@@ -32,10 +32,14 @@ from netops360.jobs.states import JobState
 from netops360.jobs.store import Job, JobStore, LeaseLostError
 from netops360.lab.generated import GeneratedEnv, load_generated
 from netops360.lab.host_client import HostClient
-from netops360.lab.session import STANDARD_LIMITATIONS
+from netops360.lab.session import (
+    STANDARD_LIMITATIONS,
+    evidence_platform,
+    host_transport,
+    switch_transport,
+)
 from netops360.sonic.client import SonicClient
 from netops360.transports.base import RecordingTransport, Transport
-from netops360.transports.docker_exec import DockerExecTransport
 from netops360.validation.change import compare
 from netops360.validation.live import LiveContext
 
@@ -43,8 +47,12 @@ Echo = Callable[[str], None]
 
 
 def docker_transport(gen: GeneratedEnv, device: str) -> Transport:
-    platform = "sonic-vs" if gen.devices[device].role.is_switch else "linux"
-    return DockerExecTransport(gen.env, device, platform=platform)
+    """Platform-selected transport (name kept for callers): docker exec for sonic-vs
+    switches and Linux hosts, SSH + sonic-vm command variants for sonic-vm switches."""
+    dev = gen.devices[device]
+    if dev.role.is_switch:
+        return switch_transport(gen.env, dev)
+    return host_transport(gen.env, dev)
 
 
 def default_gen_loader(repo: Path) -> GenLoader:
@@ -307,6 +315,7 @@ class Worker:
                 self.settings.evidence,
                 environment=gen.env,
                 operation=f"validation-{run['suite']}",
+                platform=evidence_platform(gen),
                 repo=self.settings.repo,
                 clock=self.store.clock.now,
                 run_id=run_id,

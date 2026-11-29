@@ -33,7 +33,9 @@ from netops360.sonic.frr_config import compute_delta, parse_frr_config
 from netops360.telemetry.reads import (
     DeadlineTransport,
     IfCounters,
+    PrefetchedTransport,
     SelectedRoute,
+    prefetch_reads,
     read_link_stats,
     read_port_status,
     read_route_table,
@@ -199,7 +201,22 @@ def collect_device(
 ) -> DeviceSnapshot:
     """Collect one device (reads only). Never raises for device-side failures."""
     start = clock()
-    client = SonicClient(DeadlineTransport(transport, start + timeout_s, clock))
+    reader: Transport = DeadlineTransport(transport, start + timeout_s, clock)
+    run_batch = getattr(transport, "run_batch", None)
+    if callable(run_batch):
+        # sonic-vm over SSH: every read of this cycle in ONE remote exec. If the batch
+        # itself fails, the stages below run individually and record their errors.
+        try:
+            batch = prefetch_reads(
+                transport,  # type: ignore[arg-type]
+                target.ports,
+                drift=drift_source is not None,
+                timeout=timeout_s,
+            )
+            reader = PrefetchedTransport(reader, batch)
+        except Exception:  # noqa: S110 (fallback is the per-stage path)
+            pass
+    client = SonicClient(reader)
     errors: dict[str, str] = {}
     result: dict[str, Any] = {}
     validation: dict[str, bool] = {}

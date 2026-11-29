@@ -1,0 +1,33 @@
+# gnmic v0.50.0 -> sonic-gnmi on fabric leaf3 (sonic-vm 202511/1290417), mutual TLS, 2026-11-29T11:00-11:07Z.
+# Why the generated gnmic.yml uses one target (gRPC connection) per subscription and COUNTERS_DB ON_CHANGE.
+# Each run: 30-36 s, --format event, counts of value names per port (IF_IN_OCTETS / oper_status).
+# TLS flags: --tls-ca secrets/pki/ca/ca.crt --tls-cert/--tls-key secrets/pki/clients/netops360-collector/client.{crt,key}
+
+## A. generated config as of HEAD (one target "leaf3", two subscriptions = two Subscribe streams on ONE connection;
+##    port-status APPL_DB SAMPLE 10s, port-counters COUNTERS_DB SAMPLE 10s), file output
+events by subscription:      port-counters only (port-status: 0 events)
+COUNTERS IF_IN_OCTETS:       Ethernet0 1, Ethernet4 1, Ethernet8 3   (only the LAST path refreshed; others expire after 60 s)
+Prometheus /metrics:         no netops_gnmi_port_status_* series at all
+
+## B. single subscription per gnmic process (separate connections), all SAMPLE 10s, 36 s
+gnmic subscribe --target COUNTERS_DB --path COUNTERS/Ethernet0 --path COUNTERS/Ethernet4 --path COUNTERS/Ethernet8 --stream-mode sample
+  IF_IN_OCTETS:              Ethernet0 1, Ethernet4 1, Ethernet8 4   (same COUNTERS_DB SAMPLE defect on its own connection)
+gnmic subscribe --target APPL_DB --path PORT_TABLE/Ethernet{0,4,8} --stream-mode sample
+  oper_status:               Ethernet0 4, Ethernet4 4, Ethernet8 4   (APPL_DB SAMPLE fine)
+
+## C. one connection, APPL_DB SAMPLE + COUNTERS_DB ON_CHANGE
+events by subscription:      port-status 12, port-counters 0         (again only ONE stream served per connection)
+
+## D. COUNTERS_DB ON_CHANGE alone, three paths, 36 s
+IF_IN_OCTETS:                Ethernet0 15, Ethernet4 14, Ethernet8 3 (every port updates when its counters move)
+
+## E. COUNTERS_DB wildcard COUNTERS/Ethernet* (SAMPLE): values keyed by alias ("/COUNTERS/Ethernet*/fortyGigE0/0/...")
+##    for all 32 ports, one event in 36 s -> not used.
+
+## Result (now generated): targets leaf3--port-status (APPL_DB SAMPLE 10s) and leaf3--port-counters (COUNTERS_DB ON_CHANGE),
+## processor source-device maps source back to "leaf3". gnmic /metrics after restart (11:07Z):
+netops_gnmi_port_status_PORT_TABLE_Ethernet{0,4,8}_{admin,oper}_status{source="leaf3",...} = 1
+netops_gnmi_port_counters_COUNTERS_Ethernet{0,4,8}_SAI_PORT_STAT_IF_IN_OCTETS{source="leaf3",...} = 65182 / 60635 / 2020
+Prometheus job netops-gnmi UP; recording rules netops:gnmi_interface_{oper,admin}_up / {in,out}_octets add device+interface labels.
+# Note: a gnmic event-extract-tags + rename attempt (port -> label) was rejected: sonic-gnmi packs several ports into
+# one notification, so per-event tagging collapsed ports onto one series. Normalisation is done in Prometheus instead.

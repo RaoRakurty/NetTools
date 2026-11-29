@@ -23,6 +23,15 @@ scrape_configs:
       - targets: ["172.31.250.1:9180"]
         labels:
           environment: full
+  - job_name: netops-gnmi
+    # gNMI collector (Slice F): gnmic on the host (telemetry/gnmic-ctl.sh, make
+    # gnmic-up) streams from sonic-vm targets over mutual TLS and serves its
+    # Prometheus output on the bridge gateway. Samples carry gnmic's own
+    # timestamps (export-timestamps); series of a silent target expire after 60 s.
+    static_configs:
+      - targets: ["172.31.250.1:9273"]
+        labels:
+          environment: full-gnmi
   - job_name: netops-api
     # NetOps360 API (Slice D) on the bridge gateway: job/lock/worker metrics.
     # Start it with LISTEN=172.31.250.1:8000 scripts/netops-ctl.sh start api.

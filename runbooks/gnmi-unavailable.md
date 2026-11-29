@@ -5,15 +5,16 @@ A gNMI client cannot get Capabilities from a target, or the target's gNMI server
 Scope facts (ADR-0010, `artifacts/evidence/probe-gnmi-2026-11-29/`):
 
 - **gNMI exists only on `sonic-vm`.** docker-sonic-vs ships no gNMI server; the intent validator rejects sonic-vs gNMI targets. "gNMI unavailable on leaf1 (sonic-vs)" is expected, not a fault.
-- The only intent target is `leaf3` in environment `full-gnmi`, which is generated but **not deployed** (DEFERRED). Slice F was verified on a standalone probe node (`vm1`, 172.30.99.11) that is not kept running.
-- The polling exporter (docker exec) is the production telemetry path and does not depend on gNMI.
+- The only intent target is `leaf3` (172.30.100.23) in environment `full-gnmi`, a `sonic-vm` member of the full fabric (`make lab-up-gnmi`, then `make gnmi-tls`). The gate was re-run on it on 2026-11-29 (`artifacts/evidence/full-gnmi-2026-11-29/`); the earlier standalone probe node (`vm1`, 172.30.99.11) is not kept running.
+- The polling exporter (docker exec for sonic-vs, key-only SSH for sonic-vm) is the production telemetry path and does not depend on gNMI.
+- The long-running gNMI consumer is gnmic on the host (`telemetry/gnmic-ctl.sh`, `make gnmic-up|gnmic-status|gnmic-down`), one gRPC connection per subscription, Prometheus output on 172.31.250.1:9273 (job `netops-gnmi`).
 
 ## Symptoms
 
 - `netops telemetry capabilities --device <dev>` or `make gnmi-capabilities` fails: `connection refused`, `context deadline exceeded`, or `error reading server preface: remote error: tls: bad certificate`.
 - `netops telemetry probe` ends with a gate step `FAILED`.
 - `... is not a gNMI target of environment <env> (telemetry.yml gnmi.targets)` (exit 4): wrong device/env, not an outage.
-- **No Prometheus alert exists for gNMI.** Nothing in `telemetry/prometheus/rules/netops.yml` watches it.
+- Alerts: `NetOpsGnmiCollectorDown` (Prometheus cannot scrape gnmic, 30 s) and `NetOpsGnmiStreamSilent` (gnmic up but no `netops_gnmi_*` series for 2 m). Both are warnings: polling telemetry still covers every switch.
 
 ## Safe diagnostics
 
@@ -25,6 +26,8 @@ netops telemetry capabilities --env full-gnmi --device leaf3
 netops telemetry capabilities --env probe --device vm1 --address 172.30.99.11   # exploratory node, not from intent
 netops telemetry capabilities --env full-gnmi --device leaf3 --plaintext        # security check: MUST fail once TLS is on
 docker ps --filter name=clab-netops360- --format '{{.Names}} {{.Status}}'       # is the sonic-vm node running at all?
+make gnmic-status                                    # collector process + number of netops_gnmi_* samples
+tail -20 tmp/telemetry/gnmic.log                     # TLS / Unavailable errors per target (leaf3--port-status, leaf3--port-counters)
 ```
 
 On the sonic-vm node (full SONiC, over SSH with the project key; these are the commands captured in the probe evidence):
@@ -50,7 +53,8 @@ The exact `ssh` flag set mirrors `src/netops360/transports/ssh.py`; typing it by
 | Observation | Meaning | Next step |
 |---|---|---|
 | Target is a sonic-vs node | No gNMI by design | Use the polling exporter; nothing to fix |
-| No sonic-vm container running | Target not deployed | Deploying `full-gnmi` is DEFERRED work, not a recovery action; escalate if it is expected to exist |
+| No sonic-vm container running | Target not deployed | `make lab-up-gnmi` (lab owner decision; `full` and `full-gnmi` cannot run together), then Recovery A |
+| `NetOpsGnmiCollectorDown`, gnmic not running | Collector process died | `make gnmic-up` (refuses a listen address outside 127/8 or 172.31/16); check `tmp/telemetry/gnmic.log` |
 | `connection refused`, no listener, `FEATURE|gnmi` delayed after boot | Server not started yet (gNMI starts late on boot) | Wait and re-check; `wait_for_server` allows 180 s |
 | `systemctl status gnmi` failed / start-limit hit | `gnmi.service` allows **3 starts per 1200 s** | Recovery A (resets the counter first) |
 | Process runs with `--noTLS --allow_no_client_auth` | Default image state: **plaintext, unauthenticated on `*:8080`** (threat T22) | Recovery A now; treat as a security finding |
@@ -61,7 +65,7 @@ The exact `ssh` flag set mirrors `src/netops360/transports/ssh.py`; typing it by
 
 ## Recovery
 
-A. **Re-apply the lab TLS bootstrap** (writes to the node: installs CA/cert/key, GCU-patches `GNMI` and `GNMI_CLIENT_CERT` with a dry run first, runs `systemctl reset-failed gnmi` then `systemctl restart gnmi`, waits for the listener, writes an evidence bundle). Ask first; it is a device write outside the change worker:
+A. **Re-apply the lab TLS bootstrap** (writes to the node: installs CA/cert/key, GCU-patches `GNMI` and `GNMI_CLIENT_CERT` with a dry run first, runs `systemctl reset-failed gnmi` then `systemctl restart gnmi`, waits for the listener, then `config save -y` so TLS survives a reload, writes an evidence bundle). Ask first; it is a device write outside the change worker:
 
 ```bash
 netops pki status
@@ -73,7 +77,9 @@ Re-running is supported (`bundles/20261129T075940Z-...` is a passing re-run).
 
 B. **Missing certificates on the host**: `make pki-init` (creates the CA and the `netops360-collector` client cert if absent), `netops pki server --name <dev> --ip <node-ip>`, then A.
 
-C. **Node unreachable over SSH after a redeploy**: `netops ssh forget --address <node-ip>` then `netops ssh bootstrap --device <dev> --address <node-ip>` (uses the 0600 credentials file through askpass), then A.
+C. **Node unreachable over SSH after a redeploy** (new host key): `netops ssh forget --env full-gnmi --device leaf3` then `netops ssh bootstrap --env full-gnmi --device leaf3 --wait-s 300` (uses the 0600 credentials file through askpass), then `netops lab bootstrap --env full-gnmi` and A. A redeployed sonic-vm boots with the factory CONFIG_DB: gNMI is plaintext again until A runs.
+
+D. **Collector restart** after A or a lab redeploy: `make gnmic-down gnmic-up`; `make gnmic-status` should report about 140 samples for leaf3.
 
 Do not restart gNMI repeatedly by hand: the fourth start inside 20 minutes is refused by systemd unless `reset-failed` is run first, which `gnmi-tls` and the probe do for you.
 
@@ -81,7 +87,7 @@ Do not restart gNMI repeatedly by hand: the fourth start inside 20 minutes is re
 
 - Plaintext gNMI is reachable after Recovery A (`--plaintext` succeeds).
 - GCU dry run rejects the TLS patch.
-- The node needs a reboot or redeploy, or `docker_routing_config_mode` work (ADR-0007 `split-unified`), to proceed.
+- The node needs a reboot or redeploy to proceed.
 - CA key compromise or loss ([credential-cert-rotation](credential-cert-rotation.md)).
 
 ## Evidence

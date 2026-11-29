@@ -43,5 +43,14 @@ Slice E live runs:
 - **Not verified:** wildcard `PORT_TABLE/Ethernet*` on APPL_DB returned empty. sonic-gnmi ignored `heartbeat_interval`, so Prometheus export of slowly changing state uses SAMPLE, with gnmic `expiration` set.
 - Evidence: `artifacts/evidence/probe-gnmi-2026-11-29/` (gate bundle `bundles/20261129T080013Z-2853a961fb31`).
 
+## Addendum (2026-11-29): gNMI collector live in the fabric
+gnmic runs on the host at 172.31.250.1:9273 (Prometheus job `netops-gnmi`). Recording rules produce `netops:gnmi_interface_*`, and there are alerts `NetOpsGnmiCollectorDown` and `NetOpsGnmiStreamSilent`.
+
+Two server defects were observed and worked around:
+1. sonic-gnmi serves **one stream per connection**, so the generated gnmic config opens one connection per subscription.
+2. SAMPLE on several COUNTERS paths refreshes only the last port, so port counters use `on_change` in `intent/telemetry.yml`.
+
+Evidence: `artifacts/evidence/milestones/slice-f-fabric/`.
+
 ## Revisit triggers
 A sonic-vm node is added (Slice F); FLEX_COUNTER enabled through intent; hardware.

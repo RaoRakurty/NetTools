@@ -1,0 +1,61 @@
+# probe routing-mode-gcu-leaf3 host=172.30.100.23 utc=2026-11-29T10:18:28Z
+$ mkdir -p /tmp/netops360 && echo "[{\"op\": \"add\", \"path\": \"/DEVICE_METADATA/localhost/docker_routing_config_mode\", \"value\": \"split-unified\"}]" > /tmp/netops360/mode.json && cat /tmp/netops360/mode.json
+[{"op": "add", "path": "/DEVICE_METADATA/localhost/docker_routing_config_mode", "value": "split-unified"}]
+
+[rc=0]
+
+$ time sudo -n config apply-patch -d /tmp/netops360/mode.json 2>&1 | tail -5
+Patch Applier:   * [{"op": "add", "path": "/DEVICE_METADATA/localhost/docker_routing_config_mode", "value": "split-unified"}]
+** DryRun: Would apply [{"op": "add", "path": "/DEVICE_METADATA/localhost/docker_routing_config_mode", "value": "split-unified"}]
+Patch Applier: localhost: verifying patch updates are reflected on ConfigDB.
+Patch Applier: localhost patch application completed.
+Patch applied successfully.
+
+real	0m3.789s
+user	0m1.872s
+sys	0m0.626s
+[rc=0]
+
+$ sudo -n config apply-patch /tmp/netops360/mode.json 2>&1 | tail -4; sonic-db-cli CONFIG_DB hget "DEVICE_METADATA|localhost" docker_routing_config_mode
+Patch Applier: The localhost patch was converted into 1 change:
+Patch Applier: localhost: applying 1 change in order:
+Patch Applier:   * [{"op": "add", "path": "/DEVICE_METADATA/localhost/docker_routing_config_mode", "value": "split-unified"}]
+Patch Applier: localhost: verifying patch updates are reflected on ConfigDB.
+split-unified
+
+[rc=0]
+
+$ systemctl cat bgp.service | head -30
+# /usr/lib/systemd/system/bgp.service
+
+[Unit]
+Description=BGP container
+Requires=database.service
+After=database.service
+Requires=config-setup.service
+After=config-setup.service
+BindsTo=sonic.target
+After=sonic.target
+After=swss.service
+After=interfaces-config.service
+StartLimitIntervalSec=1200
+StartLimitBurst=3
+
+[Service]
+User=admin
+ExecStartPre=/usr/local/bin/bgp.sh start
+ExecStart=/usr/local/bin/bgp.sh wait
+ExecStop=/usr/local/bin/bgp.sh stop
+ExecStopPost=/usr/local/bin/write_standby.py --shutdown bgp
+
+RestartSec=30
+
+[Install]
+WantedBy=sonic.target
+
+# /etc/systemd/system/bgp.service.d/auto_restart.conf
+[Service]
+Restart=always
+
+[rc=0]
+

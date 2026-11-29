@@ -1,0 +1,169 @@
+# probe facts-leaf3 host=172.30.100.23 utc=2026-11-29T10:17:25Z
+$ uptime; cat /etc/sonic/sonic_version.yml | head -20
+ 10:17:24 up 0 min,  2 users,  load average: 4.70, 1.32, 0.45
+---
+build_version: '202511.1290417-199608ef8'
+debian_version: '13.7'
+kernel_version: '6.12.41+deb13-sonic-amd64'
+asic_type: vs
+asic_subtype: 'vs'
+commit_id: '199608ef8'
+branch: '202511'
+release: '202511'
+build_date: Sat Nov 28 15:37:07 UTC 2026
+build_number: 1290417
+built_by: azureuser@91b76509c000000
+libswsscommon: 1.0.0
+sonic-ctrmgrd-rs: 1.0.0
+sonic-host-services-rs: 1.0.0
+sonic_utilities: 1.2
+sonic_os_version: 13
+secure_boot_image: 'no'
+
+[rc=0]
+
+$ sonic-db-cli CONFIG_DB hgetall "DEVICE_METADATA|localhost"
+{'bgp_asn': '65100', 'buffer_model': 'traditional', 'default_bgp_status': 'up', 'default_pfcwd_status': 'disable', 'hostname': 'sonic', 'hwsku': 'Force10-S6000', 'mac': '22:03:ef:23:02:94', 'platform': 'x86_64-kvm_x86_64-r0', 'timezone': 'UTC', 'type': 'LeafRouter'}
+
+[rc=0]
+
+$ id; groups; ls -l /usr/bin/vtysh; file /usr/bin/vtysh; head -20 /usr/bin/vtysh
+uid=1000(admin) gid=1000(admin) groups=1000(admin),27(sudo),992(docker),1001(redis)
+admin sudo docker redis
+-rwxr-xr-x 1 root root 1241 Nov 28 15:42 /usr/bin/vtysh
+/usr/bin/vtysh: Bourne-Again shell script, ASCII text executable
+#!/bin/bash
+# read SONiC immutable variables
+[ -f /etc/sonic/sonic-environment ] && . /etc/sonic/sonic-environment
+
+function help()
+{
+    echo -e "Usage: $0 -n [0 to $(($NUM_ASIC-1))] [OPTION]... " 1>&2; exit 1;
+}
+
+DEV=""
+PLATFORM=${PLATFORM:-`sonic-cfggen -H -v DEVICE_METADATA.localhost.platform`}
+
+# Parse the device specific asic conf file, if it exists
+ASIC_CONF=/usr/share/sonic/device/$PLATFORM/asic.conf
+[ -f $ASIC_CONF ] && . $ASIC_CONF
+
+if [[ ($NUM_ASIC -gt 1) ]]; then
+    while getopts ":n:h:" opt; do
+        case "${opt}" in
+            h) help
+
+[rc=0]
+
+$ which redis-cli sonic-db-cli sonic-cfggen config show supervisorctl; ls -l /etc/sonic/config_db.json
+/usr/bin/redis-cli
+/usr/bin/sonic-db-cli
+/usr/local/bin/sonic-cfggen
+/usr/local/bin/config
+/usr/local/bin/show
+-rw-r--r-- 1 root root 17956 Nov 29 10:16 /etc/sonic/config_db.json
+
+[rc=0]
+
+$ docker ps --format "{{.Names}} {{.Status}}" 2>&1 | head; sudo -n docker ps --format "{{.Names}} {{.Status}}"
+radv Up 27 seconds
+eventd Up 28 seconds
+gbsyncd Up 29 seconds
+bgp Up 32 seconds
+syncd Up 33 seconds
+teamd Up 32 seconds
+sysmgr Up 34 seconds
+swss Up 37 seconds
+database Up 47 seconds
+radv Up 27 seconds
+eventd Up 28 seconds
+gbsyncd Up 29 seconds
+bgp Up 32 seconds
+syncd Up 33 seconds
+teamd Up 32 seconds
+sysmgr Up 34 seconds
+swss Up 37 seconds
+database Up 47 seconds
+
+[rc=0]
+
+$ ip -br link | head -12; ip -br addr | head -12
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+eth0             UP             0c:00:4c:91:e2:00 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+eth1             UP             aa:c1:ab:09:7b:b2 <BROADCAST,MULTICAST,PROMISC,UP,LOWER_UP> 
+eth2             UP             aa:c1:ab:88:79:ce <BROADCAST,MULTICAST,PROMISC,UP,LOWER_UP> 
+eth3             UP             aa:c1:ab:f3:f5:a0 <BROADCAST,MULTICAST,PROMISC,UP,LOWER_UP> 
+docker0          DOWN           86:c4:c2:45:2d:a2 <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+sr0              UNKNOWN        4e:a5:22:e5:b1:d2 <BROADCAST,NOARP,UP,LOWER_UP> 
+Ethernet0        UNKNOWN        22:03:ef:23:02:94 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+Ethernet4        UNKNOWN        22:03:ef:23:02:94 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+Ethernet8        UNKNOWN        22:03:ef:23:02:94 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+Ethernet24       UNKNOWN        22:03:ef:23:02:94 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+Ethernet28       UNKNOWN        22:03:ef:23:02:94 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+lo               UNKNOWN        127.0.0.1/16 ::1/128 
+eth0             UP             10.0.0.15/24 fec0::e00:4cff:fe91:e200/64 fe80::e00:4cff:fe91:e200/64 
+eth1             UP             fe80::a8c1:abff:fe09:7bb2/64 
+eth2             UP             fe80::a8c1:abff:fe88:79ce/64 
+eth3             UP             fe80::a8c1:abff:fef3:f5a0/64 
+docker0          DOWN           240.127.1.1/24 fd00::1/80 
+sr0              UNKNOWN        fe80::4ca5:22ff:fee5:b1d2/64 
+Ethernet0        UNKNOWN        10.0.0.0/31 fe80::2003:efff:fe23:294/64 
+Ethernet4        UNKNOWN        10.0.0.2/31 fe80::2003:efff:fe23:294/64 
+Ethernet8        UNKNOWN        10.0.0.4/31 fe80::2003:efff:fe23:294/64 
+Ethernet24       UNKNOWN        10.0.0.12/31 fe80::2003:efff:fe23:294/64 
+Ethernet28       UNKNOWN        10.0.0.14/31 fe80::2003:efff:fe23:294/64
+
+[rc=0]
+
+$ ls /usr/share/sonic/device/x86_64-kvm_x86_64-r0/Force10-S6000/ ; cat /usr/share/sonic/device/x86_64-kvm_x86_64-r0/Force10-S6000/lanemap.ini 2>/dev/null | head -8; ls -l /usr/share/sonic/hwsku 2>&1
+BALANCED
+buffer_ports_t0.j2
+buffer_ports_t1.j2
+buffers_defaults_def.j2
+buffers_defaults_t0.j2
+buffers_defaults_t1.j2
+buffers.json.j2
+fabriclanemap.ini
+lanemap.ini
+pai.profile
+pg_profile_lookup.ini
+port_config.ini
+qos.json.j2
+RDMA-CENTRIC
+sai_mlnx.profile
+sai.profile
+sai_vpp.profile
+TCP-CENTRIC
+td2-s6000-32x40G.config.bcm
+eth1:25,26,27,28
+eth2:29,30,31,32
+eth3:33,34,35,36
+eth4:37,38,39,40
+eth5:45,46,47,48
+eth6:41,42,43,44
+eth7:1,2,3,4
+eth8:5,6,7,8
+ls: cannot access '/usr/share/sonic/hwsku': No such file or directory
+
+[rc=2]
+
+$ redis-cli -n 0 HGETALL PORT_TABLE:Ethernet0 2>&1 | head; ls -l /var/run/redis/ 2>&1 | head
+admin_status
+up
+alias
+fortyGigE0/0
+index
+0
+lanes
+25,26,27,28
+mtu
+9100
+total 8
+-rw-r--r-- 1 uuidd uuidd  3 Nov 29 10:16 redis_bmp.pid
+srwxrw---- 1 uuidd redis  0 Nov 29 10:16 redis_bmp.sock
+-rw-r--r-- 1 uuidd uuidd  3 Nov 29 10:16 redis.pid
+srwxrw---- 1 uuidd redis  0 Nov 29 10:16 redis.sock
+drwxr-xr-x 2 uuidd uuidd 60 Nov 29 10:16 sonic-db
+
+[rc=0]
+

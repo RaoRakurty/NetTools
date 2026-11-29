@@ -1,8 +1,9 @@
 """Bootstrap a freshly deployed environment to intent.
 
-Per switch: identity -> capabilities (fail closed) -> readiness gate -> start
-bgpd -> GCU normalization -> CONFIG_DB patch (GCU) -> FRR apply (vtysh), then
-persist on every switch, then verify (second diff empty, BGP Established,
+Per switch: readiness gate -> identity -> (sonic-vm: single BGP writer) ->
+capabilities (fail closed) -> start bgpd -> GCU normalization (only if the image
+needs it: detected, not assumed) -> CONFIG_DB patch (GCU) -> FRR apply (vtysh),
+then persist on every switch, then verify (second diff empty, BGP Established,
 hosts configured).
 """
 
@@ -18,6 +19,7 @@ from netops360.lab.host_client import HostClient
 from netops360.sonic.apply import (
     apply_config_db,
     apply_frr,
+    ensure_single_bgp_writer,
     normalize_switch_type,
     persist,
     start_bgpd,
@@ -61,9 +63,20 @@ def run_bootstrap(
         echo(f"{name}: ready {ready}")
 
     caps_all = {}
+    pre_done: set[str] = set()
     for name, c in sorted(switches.items()):
         v = c.verify_identity()
         rec.meta["sonic_build"][name] = v.as_dict()
+        if c.is_vm:
+            # The full image ships bgpcfgd: hand BGP to netops360 before the owner check.
+            _snapshot(rec, "pre", gen, c)
+            pre_done.add(name)
+            outcome = ensure_single_bgp_writer(
+                c, gen.candidate_config_db(name), rec.run_id, sleep=sleep
+            )
+            rec.step(outcome.as_dict())
+            warn = f" WARN {outcome.warnings}" if outcome.warnings else ""
+            echo(f"{name}: {outcome.step}: {outcome.status}{warn} {outcome.detail.get('patch')}")
         caps = c.discover()
         caps_all[name] = caps.as_dict()
         if caps.bgp_config_daemons:
@@ -71,14 +84,16 @@ def run_bootstrap(
         if not caps.gcu_available:
             raise CapabilityError(f"{name}: Generic Config Updater not available")
         echo(
-            f"{name}: SONiC {v.branch} build {v.build_number} ({v.commit_id}) asic={v.asic_type}; "
+            f"{name}: SONiC {v.branch} build {v.build_number} ({v.commit_id}) asic={v.asic_type} "
+            f"platform={caps.platform} routing_mode={caps.routing_config_mode}; "
             f"bgp owner={caps.bgp_owner}; gcu={caps.gcu_available}; gnmi={caps.gnmi_present}"
         )
     rec.set("capabilities", caps_all)
 
     for name, c in sorted(switches.items()):
         cand = gen.candidate_config_db(name)
-        _snapshot(rec, "pre", gen, c)
+        if name not in pre_done:
+            _snapshot(rec, "pre", gen, c)
         for outcome in (
             start_bgpd(c, sleep=sleep),
             normalize_switch_type(c, rec.run_id),

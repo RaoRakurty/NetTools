@@ -1,0 +1,11 @@
+# gNMI on fabric leaf3 after 'netops telemetry gnmi-tls' (2026-11-29T10:55:58Z), gnmic v0.50.0
+$ netops telemetry capabilities --env full-gnmi --device leaf3   (mutual TLS)
+{"encodings": ["JSON", "JSON_IETF", "PROTO"], "gnmi_version": "0.7.0", "models": "10 models"}
+[rc=0]
+$ netops telemetry capabilities --env full-gnmi --device leaf3 --plaintext   (must be REFUSED)
+FAIL: Capabilities failed (rc=1): Error: one or more requests failed
+[rc=1]
+$ gnmic -a 172.30.100.23:8080 --skip-verify capabilities (TLS, no client cert: must be REFUSED)
+target "172.30.100.23:8080", capabilities request failed: "172.30.100.23:8080" CapabilitiesRequest failed: rpc error: code = Unavailable desc = connection error: desc = "error reading server preface: remote error: tls: bad certificate"
+Error: one or more requests failed
+[rc=1]

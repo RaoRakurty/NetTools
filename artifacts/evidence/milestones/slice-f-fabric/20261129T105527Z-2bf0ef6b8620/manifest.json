@@ -1,0 +1,442 @@
+{
+  "bundle_version": 1,
+  "capabilities": {},
+  "environment": "full-gnmi",
+  "files": [
+    {
+      "path": "operations.jsonl",
+      "sha256": "513808119da816b4d8654a1a6692ac6273aca0e2b59fe3dd6900e95cfc2e9f44"
+    },
+    {
+      "path": "results.json",
+      "sha256": "5ca9e0e8f7026b591426b44312620b8f2173fa68cda6603b97d1aa39956484d5"
+    },
+    {
+      "path": "snapshots/apply/leaf3/summary.json",
+      "sha256": "db66c41f58d0bfe3acd90556322915f6fb18ad03168308092a44f2fb13601702"
+    },
+    {
+      "path": "snapshots/post/leaf3/gnmi-service.json",
+      "sha256": "b75a47927511163037569e46737bac18d047c60e1756c782f7d0f906a2062fbf"
+    },
+    {
+      "path": "snapshots/pre/leaf3/gnmi-service.json",
+      "sha256": "e15f48811a913c92cc71f505f3a8cad8437e9efb5168b58f7121cd2a61a1ef37"
+    }
+  ],
+  "finished_utc": "2026-11-29T10:55:51Z",
+  "generated_manifest_sha256": null,
+  "git": {
+    "dirty": true,
+    "revision": "02f618a13b4b9e940e616ee48e144dc3722f0fc0"
+  },
+  "intent_sha256": null,
+  "limitations": [],
+  "operation": "gnmi-tls-setup",
+  "operations": [
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "FEATURE|gnmi"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 1
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "GNMI|gnmi"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 2
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "GNMI|certs"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 3
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "ps",
+        "--format",
+        "{{.Names}}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 4
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "exec",
+        "gnmi",
+        "ps",
+        "-eo",
+        "args",
+        "--no-headers"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 5
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "ss",
+        "-ltn"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 6
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "install",
+        "-d",
+        "-m",
+        "0700",
+        "/etc/sonic/gnmi"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 7
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "dd",
+        "of=/etc/sonic/gnmi/server.key",
+        "status=none"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 8
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "chmod",
+        "0600",
+        "/etc/sonic/gnmi/server.key"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 9
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "dd",
+        "of=/etc/sonic/gnmi/server.cer",
+        "status=none"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 10
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "chmod",
+        "0644",
+        "/etc/sonic/gnmi/server.cer"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 11
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "dd",
+        "of=/etc/sonic/gnmi/ca.cer",
+        "status=none"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 12
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "chmod",
+        "0644",
+        "/etc/sonic/gnmi/ca.cer"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 13
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 14
+    },
+    {
+      "argv": [
+        "dd",
+        "of=/tmp/netops360/gnmi-tls.patch.json",
+        "status=none"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 15
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "apply-patch",
+        "--dry-run",
+        "/tmp/netops360/gnmi-tls.patch.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 16
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "apply-patch",
+        "/tmp/netops360/gnmi-tls.patch.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 17
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "systemctl",
+        "reset-failed",
+        "gnmi"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 18
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "systemctl",
+        "restart",
+        "gnmi"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 19
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "FEATURE|gnmi"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 20
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "GNMI|gnmi"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 21
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "GNMI|certs"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 22
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "ps",
+        "--format",
+        "{{.Names}}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 23
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "exec",
+        "gnmi",
+        "ps",
+        "-eo",
+        "args",
+        "--no-headers"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 24
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "ss",
+        "-ltn"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 25
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "FEATURE|gnmi"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 26
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "GNMI|gnmi"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 27
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "GNMI|certs"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 28
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "ps",
+        "--format",
+        "{{.Names}}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 29
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "exec",
+        "gnmi",
+        "ps",
+        "-eo",
+        "args",
+        "--no-headers"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 30
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "ss",
+        "-ltn"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 31
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "save",
+        "-y"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 32
+    }
+  ],
+  "platform": "sonic-vm",
+  "results_summary": {
+    "checks_passed": 2,
+    "checks_total": 2,
+    "steps": []
+  },
+  "run_id": "2bf0ef6b8620",
+  "snapshots": [
+    "snapshots/apply/leaf3/summary.json",
+    "snapshots/post/leaf3/gnmi-service.json",
+    "snapshots/pre/leaf3/gnmi-service.json"
+  ],
+  "sonic_build": {},
+  "started_utc": "2026-11-29T10:55:27Z",
+  "status": "passed",
+  "targets": [
+    "leaf3"
+  ]
+}

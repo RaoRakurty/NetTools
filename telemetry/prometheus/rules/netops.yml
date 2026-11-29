@@ -20,6 +20,34 @@ groups:
         expr: rate(netops_interface_rx_errors_total[5m])
       - record: netops:interface_tx_errors:rate5m
         expr: rate(netops_interface_tx_errors_total[5m])
+      # gNMI (gnmic, sonic-vm targets): gnmic names series after the value path,
+      # so the port is inside the metric name (netops_gnmi_port_status_PORT_TABLE_
+      # Ethernet0_oper_status). Normalise to the exporter's labels (device,
+      # interface) so dashboards can join gNMI and polling views.
+      - record: netops:gnmi_interface_oper_up
+        expr: |
+          label_replace(label_replace(
+            {job="netops-gnmi", __name__=~"netops_gnmi_port_status_PORT_TABLE_Ethernet[0-9]+_oper_status"},
+            "interface", "$1", "__name__", "netops_gnmi_port_status_PORT_TABLE_(Ethernet[0-9]+)_oper_status"),
+            "device", "$1", "source", "(.+)")
+      - record: netops:gnmi_interface_admin_up
+        expr: |
+          label_replace(label_replace(
+            {job="netops-gnmi", __name__=~"netops_gnmi_port_status_PORT_TABLE_Ethernet[0-9]+_admin_status"},
+            "interface", "$1", "__name__", "netops_gnmi_port_status_PORT_TABLE_(Ethernet[0-9]+)_admin_status"),
+            "device", "$1", "source", "(.+)")
+      - record: netops:gnmi_interface_in_octets
+        expr: |
+          label_replace(label_replace(
+            {job="netops-gnmi", __name__=~"netops_gnmi_port_counters_COUNTERS_Ethernet[0-9]+_SAI_PORT_STAT_IF_IN_OCTETS"},
+            "interface", "$1", "__name__", "netops_gnmi_port_counters_COUNTERS_(Ethernet[0-9]+)_SAI_PORT_STAT_IF_IN_OCTETS"),
+            "device", "$1", "source", "(.+)")
+      - record: netops:gnmi_interface_out_octets
+        expr: |
+          label_replace(label_replace(
+            {job="netops-gnmi", __name__=~"netops_gnmi_port_counters_COUNTERS_Ethernet[0-9]+_SAI_PORT_STAT_IF_OUT_OCTETS"},
+            "interface", "$1", "__name__", "netops_gnmi_port_counters_COUNTERS_(Ethernet[0-9]+)_SAI_PORT_STAT_IF_OUT_OCTETS"),
+            "device", "$1", "source", "(.+)")
 
   - name: netops-telemetry
     interval: 15s
@@ -54,8 +82,31 @@ groups:
         annotations:
           summary: "Collection errors on {{ $labels.device }} ({{ $labels.stage }})"
           description: "{{ $value }} failed {{ $labels.stage }} reads in 5m."
+      - alert: NetOpsGnmiCollectorDown
+        # gnmic (host process) is not being scraped: gNMI-sourced series are gone.
+        # Polling telemetry is unaffected, so warning, not critical.
+        expr: up{job="netops-gnmi"} == 0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "gNMI collector (gnmic) is not being scraped"
+          description: "Prometheus cannot scrape {{ $labels.instance }}; gNMI streaming telemetry is unavailable (runbooks/gnmi-unavailable.md). Polling telemetry still covers every switch."
+      - alert: NetOpsGnmiStreamSilent
+        # Collector up but no gNMI sample from any target: TLS/auth failure, gNMI
+        # server down, or the subscription broke (gnmic expires series after 60 s).
+        expr: |
+          (sum(up{job="netops-gnmi"}) == 1)
+          and on()
+          ((count({job="netops-gnmi", __name__=~"netops_gnmi_.+"}) or on() vector(0)) == 0)
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "gNMI collector is up but receives no data"
+          description: "gnmic exports no netops_gnmi_* series; check gnmic.log, the target's gNMI service and mutual TLS (runbooks/stream-disconnect.md)."
       - alert: NetOpsMonitoringTargetDown
-        expr: up{job!="netops-exporter"} == 0
+        expr: up{job!~"netops-exporter|netops-gnmi"} == 0
         for: 2m
         labels:
           severity: warning

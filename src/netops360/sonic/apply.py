@@ -1,4 +1,8 @@
-"""Writes to a sonic-vs node: GCU (CONFIG_DB), vtysh (FRR), persistence.
+"""Writes to a SONiC node: GCU (CONFIG_DB), vtysh (FRR), persistence.
+
+Commands are canonical (sonic-vs form); on sonic-vm the transport rewrites them
+(:mod:`netops360.transports.sonic_vm`). The only platform-specific step is
+:func:`ensure_single_bgp_writer` (sonic-vm: the full image ships bgpcfgd).
 
 Rules (CLAUDE.md, docs/project_spec.md):
   * Every write is followed by a postcondition check that re-reads state.
@@ -16,8 +20,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from netops360.errors import CommandError, ReadinessError, RecoveryRequiredError
-from netops360.sonic.client import SonicClient
+from netops360.errors import CommandError, ReadinessError, RecoveryRequiredError, TransportError
+from netops360.sonic.client import OWNED_ROUTING_MODE, SonicClient
 from netops360.sonic.configdb import compute_patch, managed_view
 from netops360.sonic.frr_config import compute_delta, parse_frr_config
 from netops360.transports.base import STAGING_DIR, put_file
@@ -33,6 +37,32 @@ _RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,63}$")
 # behaviour-neutral. Applied once per container start; skipped when absent.
 NORMALIZE_PATH = "/DEVICE_METADATA/localhost/switch_type"
 NORMALIZE_PATCH = [{"op": "remove", "path": NORMALIZE_PATH}]
+
+# sonic-vm single BGP writer (ADR-0007), OBSERVED on sonic-vm 202511 build 1290417
+# (artifacts/evidence/full-gnmi-2026-11-29/):
+#  * the factory DEVICE_METADATA has no docker_routing_config_mode (= separated:
+#    docker_init.sh renders bgpd.conf from CONFIG_DB on every bgp container start);
+#  * bgpcfgd runs in EVERY mode except frrcfgd's (supervisord.conf.j2) and has no
+#    split-mode guard: in split-unified it still renders `router bgp <bgp_asn>` and
+#    neighbors from CONFIG_DB BGP_NEIGHBOR (32 factory entries), and pushes
+#    RM_SET_SRC from Loopback0 at start;
+#  * GCU accepts docker_routing_config_mode=split-unified (YANG enum) and removing
+#    BGP_NEIGHBOR; `systemctl restart bgp` re-runs docker_init.sh, which then writes
+#    `service integrated-vtysh-config` and a minimal /etc/frr/frr.conf.
+# So netops360 becomes the only writer by: split-unified + bgp_asn = intent ASN +
+# no CONFIG_DB BGP peer tables (bgpcfgd's inputs; ADR-0007 keeps them empty) +
+# restart bgp when the mode changed + stop bgpcfgd (runtime, verified).
+ROUTING_MODE_PATH = "/DEVICE_METADATA/localhost/docker_routing_config_mode"
+BGP_ASN_PATH = "/DEVICE_METADATA/localhost/bgp_asn"
+BGP_PEER_TABLES = (
+    "BGP_NEIGHBOR",
+    "BGP_INTERNAL_NEIGHBOR",
+    "BGP_MONITORS",
+    "BGP_PEER_RANGE",
+    "BGP_VOQ_CHASSIS_NEIGHBOR",
+    "BGP_SENTINELS",
+)
+BGP_RESTART_TIMEOUT_S = 180.0
 
 
 @dataclass
@@ -83,6 +113,8 @@ def start_bgpd(
     out = StepOutcome(client.device, "start-bgpd", NOOP)
     if client.services().get("bgpd") == "RUNNING":
         return out
+    if client.is_vm:  # systemd/supervisord autostart bgpd on the full image
+        raise ReadinessError(f"{client.device}: bgpd not RUNNING on sonic-vm")
     res = client.transport.run(["supervisorctl", "start", "bgpd"])
     for _ in range(attempts):
         if client.services().get("bgpd") == "RUNNING":
@@ -92,6 +124,101 @@ def start_bgpd(
             return out
         sleep(1)
     raise ReadinessError(f"{client.device}: bgpd not RUNNING after supervisorctl start")
+
+
+def single_writer_patch(running: dict[str, Any], candidate: dict[str, Any]) -> list[dict[str, Any]]:
+    """GCU ops that make CONFIG_DB hand BGP to netops360 on sonic-vm ([] = already so)."""
+    meta = running.get("DEVICE_METADATA", {}).get("localhost", {})
+    ops: list[dict[str, Any]] = []
+    mode = meta.get("docker_routing_config_mode")
+    if mode != OWNED_ROUTING_MODE:
+        op = "add" if mode is None else "replace"
+        ops.append({"op": op, "path": ROUTING_MODE_PATH, "value": OWNED_ROUTING_MODE})
+    want_asn = candidate.get("DEVICE_METADATA", {}).get("localhost", {}).get("bgp_asn")
+    if want_asn is not None and meta.get("bgp_asn") != str(want_asn):
+        op = "add" if "bgp_asn" not in meta else "replace"
+        ops.append({"op": op, "path": BGP_ASN_PATH, "value": str(want_asn)})
+    for table in BGP_PEER_TABLES:
+        if running.get(table):
+            ops.append({"op": "remove", "path": f"/{table}"})
+    return ops
+
+
+def _bgp_container_ready(client: SonicClient) -> bool:
+    try:
+        svc = client.services()
+        running = client.frr_running_config()
+    except (CommandError, TransportError):
+        return False
+    return (
+        all(svc.get(p) == "RUNNING" for p in ("zebra", "bgpd", "staticd"))
+        and "service integrated-vtysh-config" in running.splitlines()
+    )
+
+
+def ensure_single_bgp_writer(
+    client: SonicClient,
+    candidate: dict[str, Any],
+    run_id: str,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+    restart_timeout_s: float = BGP_RESTART_TIMEOUT_S,
+) -> StepOutcome:
+    """sonic-vm only: make netops360 the single FRR writer (see BGP_PEER_TABLES note).
+
+    Idempotent: NOOP when the mode, ASN and peer tables are already right and no
+    BGP config daemon runs. Every write is verified by re-reading state.
+    """
+    out = StepOutcome(client.device, "bgp-single-writer", NOOP)
+    if not client.is_vm:
+        out.detail["skipped"] = f"platform {client.platform}: no BGP config daemon in image"
+        return out
+    rid = _check_run_id(run_id)
+    running = client.config_db()
+    meta = running.get("DEVICE_METADATA", {}).get("localhost", {})
+    mode_before = meta.get("docker_routing_config_mode")
+    out.detail["routing_mode_before"] = mode_before or "unset"
+    patch = single_writer_patch(running, candidate)
+    out.detail["patch"] = patch
+    rc = 0
+    if patch:
+        path = f"{STAGING_DIR}/bgp-writer-{rid}.json"
+        put_file(client.transport, path, json.dumps(patch, indent=1))
+        client.transport.run(["config", "apply-patch", "-d", path], timeout=GCU_TIMEOUT_S).check()
+        rc = client.transport.run(["config", "apply-patch", path], timeout=GCU_TIMEOUT_S).returncode
+        remaining = single_writer_patch(client.config_db(), candidate)
+        out.detail["remaining_after_apply"] = remaining
+        if remaining:
+            raise RecoveryRequiredError(
+                f"{client.device}: single-writer CONFIG_DB patch not reflected (rc={rc}): "
+                f"{remaining}"
+            )
+    if mode_before != OWNED_ROUTING_MODE:
+        # docker_init.sh only reads the routing mode when the bgp container starts.
+        client.transport.run(["systemctl", "reset-failed", "bgp"], timeout=60)
+        t0 = clock()
+        client.transport.run(["systemctl", "restart", "bgp"], timeout=GCU_TIMEOUT_S).check()
+        while not _bgp_container_ready(client):
+            if clock() - t0 > restart_timeout_s:
+                raise RecoveryRequiredError(
+                    f"{client.device}: bgp container not back in {OWNED_ROUTING_MODE} mode "
+                    f"{restart_timeout_s:.0f}s after restart"
+                )
+            sleep(2)
+        out.detail["bgp_restart_s"] = round(clock() - t0, 1)
+    daemons = client.bgp_config_daemons()
+    out.detail["bgp_config_daemons_before"] = list(daemons)
+    for daemon in daemons:
+        stop = client.transport.run(["supervisorctl", "stop", daemon], timeout=60)
+        rc = max(rc, stop.returncode)
+    after = client.bgp_config_daemons()
+    out.detail["bgp_config_daemons_after"] = list(after)
+    if after:
+        raise RecoveryRequiredError(f"{client.device}: {after} still running after stop")
+    if not patch and mode_before == OWNED_ROUTING_MODE and not daemons:
+        return out
+    return _settled(rc, True, "single BGP writer", client.device, out)
 
 
 def normalize_switch_type(client: SonicClient, run_id: str) -> StepOutcome:

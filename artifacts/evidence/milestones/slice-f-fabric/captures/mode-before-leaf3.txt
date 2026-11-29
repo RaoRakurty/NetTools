@@ -1,0 +1,111 @@
+# probe mode-before-leaf3 host=172.30.100.23 utc=2026-11-29T10:18:07Z
+$ sed -n 20,60p /usr/bin/vtysh
+            h) help
+               ;;
+            n) DEV=${OPTARG}
+               [ $DEV -lt $NUM_ASIC -a  $DEV -ge 0 ] || help
+               ;;
+        esac
+    done
+
+    if [ -z "${DEV}" ]; then
+        help
+    fi
+
+    # Skip the arguments -n <inst> while passing to docker command
+    shift 2
+fi
+
+# Determine whether stdout is on a terminal
+if [ -t 1 ] ; then
+  # Prepare a function to send HUP signal to vtysh in the container
+  # we mark the new instance of vtysh with the current tty as a tag
+  TTY=$(tty)
+  function cleanup
+  {
+    docker exec -i bgp$DEV pkill -HUP -f "vtysh $TTY"
+  }
+  trap cleanup HUP
+  docker exec -ti bgp$DEV vtysh "$TTY" "$@"
+else
+  docker exec -i bgp$DEV vtysh "$@"
+fi
+
+[rc=0]
+
+$ sonic-cfggen -d --print-data | python3 -c "import json,sys; d=json.load(sys.stdin); print({k: len(v) for k,v in sorted(d.items())})"
+{'AUTO_TECHSUPPORT': 1, 'AUTO_TECHSUPPORT_FEATURE': 19, 'BANNER_MESSAGE': 1, 'BGP_DEVICE_GLOBAL': 1, 'BGP_NEIGHBOR': 32, 'CRM': 1, 'DEVICE_METADATA': 1, 'FEATURE': 19, 'FLEX_COUNTER_TABLE': 11, 'INTERFACE': 64, 'KDUMP': 1, 'LOGGER': 92, 'LOOPBACK_INTERFACE': 2, 'NTP': 1, 'PASSW_HARDENING': 1, 'PORT': 32, 'SYSLOG_CONFIG': 1, 'SYSLOG_CONFIG_FEATURE': 19, 'SYSTEM_DEFAULTS': 1, 'VERSIONS': 1}
+
+[rc=0]
+
+$ sonic-cfggen -d --print-data | python3 -c "import json,sys; d=json.load(sys.stdin); [print(t, json.dumps(d.get(t))[:600]) for t in (\"BGP_NEIGHBOR\",\"BGP_PEER_RANGE\",\"BGP_MONITORS\",\"BGP_DEVICE_GLOBAL\",\"FEATURE\",\"LOOPBACK_INTERFACE\",\"DEVICE_NEIGHBOR\")]"
+BGP_NEIGHBOR {"10.0.0.1": {"asn": "65200", "holdtime": "180", "keepalive": "60", "local_addr": "10.0.0.0", "name": "ARISTA01T2", "nhopself": "0", "rrclient": "0"}, "10.0.0.11": {"asn": "65200", "holdtime": "180", "keepalive": "60", "local_addr": "10.0.0.10", "name": "ARISTA06T2", "nhopself": "0", "rrclient": "0"}, "10.0.0.13": {"asn": "65200", "holdtime": "180", "keepalive": "60", "local_addr": "10.0.0.12", "name": "ARISTA07T2", "nhopself": "0", "rrclient": "0"}, "10.0.0.15": {"asn": "65200", "holdtime": "180", "keepalive": "60", "local_addr": "10.0.0.14", "name": "ARISTA08T2", "nhopself": "0", "rrclient":
+BGP_PEER_RANGE null
+BGP_MONITORS null
+BGP_DEVICE_GLOBAL {"STATE": {"idf_isolation_state": "unisolated", "tsa_enabled": "false", "wcmp_enabled": "false"}}
+FEATURE {"bgp": {"auto_restart": "enabled", "check_up_status": "false", "delayed": "False", "has_global_scope": "False", "has_per_asic_scope": "True", "high_mem_alert": "disabled", "state": "{% if not DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] or ('CHASSIS_METADATA' in DEVICE_RUNTIME_METADATA and DEVICE_RUNTIME_METADATA['CHASSIS_METADATA']['module_type'] in ['supervisor']) %}disabled{% else %}enabled{% endif %}", "support_syslog_rate_limit": "true"}, "database": {"auto_restart": "always_enabled", "delayed": "False", "has_global_scope": "True", "has_per_asic_scope": "True", "high_mem_alert": "di
+LOOPBACK_INTERFACE {"Loopback0": {}, "Loopback0|10.1.0.1/32": {}}
+DEVICE_NEIGHBOR null
+
+[rc=0]
+
+$ docker exec bgp supervisorctl status
+bgpcfgd                          RUNNING   pid 62, uptime 0:01:02
+bgpd                             RUNNING   pid 60, uptime 0:01:03
+bgpmon                           RUNNING   pid 63, uptime 0:01:02
+dependent-startup                EXITED    Nov 29 10:17 AM
+fpmsyncd                         RUNNING   pid 64, uptime 0:01:02
+mgmtd                            RUNNING   pid 43, uptime 0:01:04
+rsyslogd                         RUNNING   pid 39, uptime 0:01:04
+staticd                          RUNNING   pid 59, uptime 0:01:03
+staticroutebfd                   RUNNING   pid 65, uptime 0:01:02
+supervisor-proc-exit-listener    RUNNING   pid 36, uptime 0:01:05
+zebra                            RUNNING   pid 44, uptime 0:01:04
+zsocket                          EXITED    Nov 29 10:17 AM
+
+[rc=3]
+
+$ vtysh -c "show running-config" | grep -nE "^(router bgp|service|no service|hostname| neighbor 10.0.0.1 )"; vtysh -c "show bgp summary" | head -12
+7:hostname sonic
+14:hostname leaf3
+15:no service integrated-vtysh-config
+77:router bgp 65100
+86: neighbor 10.0.0.1 remote-as 65200
+87: neighbor 10.0.0.1 peer-group PEER_V4
+88: neighbor 10.0.0.1 description ARISTA01T2
+89: neighbor 10.0.0.1 timers connect 10
+
+IPv4 Unicast Summary:
+BGP router identifier 10.1.0.1, local AS number 65100 VRF default vrf-id 0
+BGP table version 1
+RIB entries 1, using 128 bytes of memory
+Peers 31, using 729 KiB of memory
+Peer groups 2, using 128 bytes of memory
+
+Neighbor        V         AS   MsgRcvd   MsgSent   TblVer  InQ OutQ  Up/Down State/PfxRcd   PfxSnt Desc
+10.0.0.1        4      65200         0         0        0    0    0    never       Active        0 ARISTA01T2
+10.0.0.3        4      65200         0         0        0    0    0    never       Active        0 ARISTA02T2
+10.0.0.5        4      65200         0         0        0    0    0    never       Active        0 ARISTA03T2
+
+[rc=0]
+
+$ docker exec bgp ls -l /etc/frr/; docker exec bgp cat /etc/frr/vtysh.conf; docker inspect bgp --format "{{range .Mounts}}{{.Source}}->{{.Destination}} {{end}}"
+total 16
+-rw-r--r-- 1 frr frr 1034 Nov 29 10:17 bgpd.conf
+-rw-r--r-- 1 frr frr  380 Nov 29 10:17 staticd.conf
+-rw-r----- 1 frr frr   35 Nov 29 10:17 vtysh.conf
+-rw-r--r-- 1 frr frr 1849 Nov 29 10:17 zebra.conf
+no service integrated-vtysh-config
+/usr/share/sonic/templates/rsyslog-container.conf.j2->/usr/share/sonic/templates/rsyslog-container.conf.j2 /etc/sonic->/etc/sonic /var/run/redis->/var/run/redis /etc/localtime->/etc/localtime /usr/share/sonic/device/x86_64-kvm_x86_64-r0/Force10-S6000->/usr/share/sonic/hwsku /etc/sonic/frr->/etc/frr /usr/share/sonic/device/x86_64-kvm_x86_64-r0->/usr/share/sonic/platform /var/run/redis-chassis->/var/run/redis-chassis /etc/fips/fips_enable->/etc/fips/fips_enable
+
+[rc=0]
+
+$ sudo -n ls -l /etc/sonic/frr/
+total 16
+-rw-r--r-- 1 300 300 1034 Nov 29 10:17 bgpd.conf
+-rw-r--r-- 1 300 300  380 Nov 29 10:17 staticd.conf
+-rw-r----- 1 300 300   35 Nov 29 10:17 vtysh.conf
+-rw-r--r-- 1 300 300 1849 Nov 29 10:17 zebra.conf
+
+[rc=0]
+

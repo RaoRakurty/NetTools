@@ -1,0 +1,53 @@
+Slice F completion: leaf3 as a sonic-vm member of the full fabric (environment full-gnmi), 2026-11-29.
+Lab netops360-full-gnmi: spine1, spine2, leaf1, leaf2 = docker-sonic-vs:202511; leaf3 = containerlab sonic-vm,
+vrnetlab/sonic_sonic-vs:202511-1290417 (QEMU_SMP 2, QEMU_MEMORY 4096, cpu 1.5 = CFS 150000/100000); host1-3 alpine:3.22.
+All device output in the *.txt captures passed through netops360.evidence.redact; no key material or passwords here
+(the vrnetlab launcher log, which carries the node password - finding T23 - was only grepped for timing lines).
+
+Exploratory captures (first leaf3 instance, 10:17-10:28Z, before the code path existed; the lab was then destroyed and
+redeployed so the gate evidence below starts from a factory node):
+  facts-leaf3.txt                 identity, DEVICE_METADATA (no docker_routing_config_mode, bgp_asn 65100), admin groups
+                                  (sudo, docker, redis), host vtysh = wrapper around `docker exec -i bgp vtysh`, lanemap,
+                                  factory INTERFACE 10.0.0.x/31 on 32 ports, redis-cli works on the host
+  mode-before-leaf3.txt           32 BGP_NEIGHBOR, bgpcfgd RUNNING, `router bgp 65100` + 31 neighbors, frr files
+  routing-mode-gcu-leaf3.txt      GCU dry-run + apply of docker_routing_config_mode=split-unified accepted (YANG enum);
+                                  bgp.service unit (StartLimitBurst 3 / 1200 s)
+  bgp-restart-split-unified-leaf3.txt  `sudo systemctl restart bgp` 5.1 s; integrated vtysh.conf, minimal frr.conf,
+                                  bgpcfgd still RUNNING and still rendering router bgp 65100
+  bgpcfgd-split-leaf3.txt, bgpcfgd-source-leaf3.txt  docker_init.sh modes; bgpcfgd has NO split-mode guard
+                                  (managers incl. BGPPeerMgr on BGP_NEIGHBOR, ZebraSetSrc -> RM_SET_SRC); bgpcfgd is a
+                                  critical process; frrcfgd only with frr_mgmt_framework_config=true
+  bgp-neighbor-remove-leaf3.txt   GCU remove /BGP_NEIGHBOR: bgpcfgd removes the neighbors in FRR (it reacts)
+  reads-leaf3.txt                 per-container supervisorctl (database "redis", swss, syncd, bgp), vtysh -f via stdin,
+                                  saved file digests, sudo needed for `config`
+  frr-persistence-restart-leaf3.txt  (gate instance, 10:51Z) frr.conf lives at /etc/sonic/frr/frr.conf on the host =
+                                  /etc/frr/frr.conf in the bgp container (same sha256); after `sudo systemctl restart bgp`
+                                  FRR reloads it (router bgp 65003, timers 3 9, sessions back in <25 s) but bgpcfgd starts
+                                  again and re-adds `route-map RM_SET_SRC` + `ip protocol bgp route-map RM_SET_SRC`
+                                  -> drift of 2 lines until bootstrap re-runs (bundle 20261129T105215Z: removed again)
+
+Gate evidence (bundles under artifacts/evidence/, all `netops evidence verify` OK):
+  20261129T104557Z-93d2817bfee2   clean `make lab-up-gnmi` bootstrap from factory (4m10s incl. deploy): single BGP
+                                  writer (split-unified + bgp_asn 65003 + remove BGP_NEIGHBOR; GCU rc=2 at "verifying" but
+                                  re-read OK -> applied-with-warning; bgp restart 16.0 s; bgpcfgd stopped), GCU managed
+                                  scope (64 factory INTERFACE entries removed), FRR delta (no router bgp 65100 ... ),
+                                  persist; pre-snapshot = genuine factory FRR (now a contract fixture)
+  20261129T104955Z-0a1d5a6c3570   second bootstrap: every step noop on all 5 switches
+  20261129T105332Z-d3aa31e11618   validation 50/50 (12 BGP views, routes/ECMP in FRR/kernel/APPL_DB/ASIC_DB incl. leaf3,
+                                  host pings incl. host3, running=intended, saved=running)
+  bgp-hold-times.txt              12/12 views Established with negotiated hold 9000 ms / keepalive 3000 ms
+  exporter-exec-count.txt         one collection cycle: leaf3 1 remote exec (SSH batch, 1.66 s) vs leaf1 7 docker execs
+  20261129T105527Z-2bf0ef6b8620   gnmi-tls on leaf3 (server cert CN leaf3, SAN 172.30.100.23), mTLS + cert user auth,
+                                  CONFIG_DB saved afterwards
+  gnmi-tls-negative.txt           mTLS Capabilities OK (gNMI 0.7.0, 10 models); plaintext and no-client-cert refused
+  20261129T105608Z-012a5faa710b   `netops telemetry probe --env full-gnmi --device leaf3 --allow-disruptive`: capabilities,
+                                  discovered-path, stream, initial-sync (0.06 s), real-update (0.49 s), reconnect (5.43 s)
+  gnmic-connection-test.txt       why gnmic.yml now uses one connection per subscription and COUNTERS_DB ON_CHANGE
+  grafana-gnmi-panel.txt          SONiC Device Health (uid netops-sonic-health) gNMI panels answer via /api/ds/query
+  20261129T111200Z-f8e7493137bc   `netops plan --env full-gnmi --target all`: 0 operations, prechecks 45/45
+  20261129T111230Z-3facc54b...    live no-op execution via the worker: SUCCEEDED, writes issued 0, leaf3 over ssh
+                                  (manifest platform still "sonic-vs": tagging fixed in the executor afterwards)
+  20261129T111537Z-89dacbb11202   uplink-failure leaf3/spine2 (faults authorized): leaf3 BGP down 2.69 s, spine2 detection
+                                  9.88 s (hold timer: spine2 kept carrier), all views converged 11.52 s, worst loss window
+                                  8.06 s (host1->host3 via spine2), 0 loss in degraded steady state, restore 10.20 s
+  20261129T112135Z-3f425153aa33   final validation 50/50 after the scenario
