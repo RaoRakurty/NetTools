@@ -1,0 +1,461 @@
+{
+  "bundle_version": 1,
+  "capabilities": {
+    "gate.capabilities": "VERIFIED",
+    "gate.discovered-path": "VERIFIED",
+    "gate.initial-sync": "VERIFIED",
+    "gate.real-update": "VERIFIED",
+    "gate.reconnect": "VERIFIED",
+    "gate.stream": "VERIFIED",
+    "gnmi.encoding.JSON": "ADVERTISED",
+    "gnmi.encoding.JSON_IETF": "ADVERTISED",
+    "gnmi.encoding.PROTO": "ADVERTISED",
+    "gnmi.get.appl-port": "VERIFIED",
+    "gnmi.get.appl-port-wildcard": "FAILED",
+    "gnmi.get.config-port": "VERIFIED",
+    "gnmi.get.counters-port": "VERIFIED",
+    "gnmi.get.counters-port-wildcard": "VERIFIED",
+    "gnmi.get.oc-interface-state": "VERIFIED",
+    "gnmi.get.state-port": "VERIFIED",
+    "gnmi.on_change.APPL_DB.PORT_TABLE": "VERIFIED",
+    "gnmi.on_change.STATE_DB.PORT_TABLE": "VERIFIED",
+    "gnmi.plaintext_refused": "VERIFIED",
+    "gnmi.reconnect.resubscribe": "VERIFIED",
+    "gnmi.reconnect.sample_resumed": "VERIFIED",
+    "gnmi.sample.COUNTERS_DB": "VERIFIED",
+    "gnmi.sync.appl-port-on-change": "VERIFIED",
+    "gnmi.sync.counters-port-sample": "VERIFIED",
+    "gnmi.sync.state-port-on-change": "VERIFIED"
+  },
+  "environment": "full-gnmi",
+  "files": [
+    {
+      "path": "operations.jsonl",
+      "sha256": "12c0f7bb0242fadd02478dc00442d73482bcb0735b39e8b7dcb2e620b75050c9"
+    },
+    {
+      "path": "results.json",
+      "sha256": "d620ff6487936960ba04a3c1bd23bd5b45e384f19abafdd33204e11914852a08"
+    },
+    {
+      "path": "snapshots/discovery/leaf3/capabilities.json",
+      "sha256": "80a14602022d600323b2609c156736828c40af74ba0eb3678c7854783a7c6337"
+    },
+    {
+      "path": "snapshots/discovery/leaf3/gnmi-service.json",
+      "sha256": "b75a47927511163037569e46737bac18d047c60e1756c782f7d0f906a2062fbf"
+    },
+    {
+      "path": "snapshots/discovery/leaf3/path-probe.json",
+      "sha256": "ba8c16cab4cb0cc8bca32b06d447f59ab599ec8c20665f72fa84e0f9e99bc691"
+    },
+    {
+      "path": "snapshots/stream/leaf3/appl-port-on-change.json",
+      "sha256": "c5ffb4a7fd3fc37fa9a3e2cec8c0559ac8f8f61c4a0863362b927e6dd41e2a1c"
+    },
+    {
+      "path": "snapshots/stream/leaf3/counters-port-sample.json",
+      "sha256": "6317720f3c1d197e63727ddb5a3c3d11261e4f2088cdc401a77c150af749ff2f"
+    },
+    {
+      "path": "snapshots/stream/leaf3/state-port-on-change.json",
+      "sha256": "5d8f96e32179fed8fc1bbb5a7793e639e6203cf151449b0a93b0cf1101ca4f60"
+    }
+  ],
+  "finished_utc": "2026-11-29T10:56:25Z",
+  "generated_manifest_sha256": null,
+  "git": {
+    "dirty": true,
+    "revision": "02f618a13b4b9e940e616ee48e144dc3722f0fc0"
+  },
+  "intent_sha256": null,
+  "limitations": [],
+  "operation": "gnmi-probe",
+  "operations": [
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "FEATURE|gnmi"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 1
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "GNMI|gnmi"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 2
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "GNMI|certs"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 3
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "ps",
+        "--format",
+        "{{.Names}}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 4
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "exec",
+        "gnmi",
+        "ps",
+        "-eo",
+        "args",
+        "--no-headers"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 5
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "ss",
+        "-ltn"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 6
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "interface",
+        "shutdown",
+        "Ethernet0"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 7
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "interface",
+        "startup",
+        "Ethernet0"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 8
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "exec",
+        "gnmi",
+        "supervisorctl",
+        "restart",
+        "gnmi-native"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 9
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "interface",
+        "shutdown",
+        "Ethernet0"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 10
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "interface",
+        "startup",
+        "Ethernet0"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 11
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.100.23:8080",
+        "--timeout",
+        "10s",
+        "--insecure",
+        "capabilities",
+        "--format",
+        "json"
+      ],
+      "device": "leaf3",
+      "rc": 1,
+      "seq": 12
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.100.23:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "capabilities",
+        "--format",
+        "json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 13
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.100.23:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "get",
+        "--format",
+        "json",
+        "--encoding",
+        "json_ietf",
+        "--path",
+        "PORT_TABLE/Ethernet0",
+        "--target",
+        "APPL_DB"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 14
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.100.23:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "get",
+        "--format",
+        "json",
+        "--encoding",
+        "json_ietf",
+        "--path",
+        "PORT_TABLE/Ethernet*",
+        "--target",
+        "APPL_DB"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 15
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.100.23:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "get",
+        "--format",
+        "json",
+        "--encoding",
+        "json_ietf",
+        "--path",
+        "PORT_TABLE/Ethernet0",
+        "--target",
+        "STATE_DB"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 16
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.100.23:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "get",
+        "--format",
+        "json",
+        "--encoding",
+        "json_ietf",
+        "--path",
+        "COUNTERS/Ethernet0",
+        "--target",
+        "COUNTERS_DB"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 17
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.100.23:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "get",
+        "--format",
+        "json",
+        "--encoding",
+        "json_ietf",
+        "--path",
+        "COUNTERS/Ethernet*",
+        "--target",
+        "COUNTERS_DB"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 18
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.100.23:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "get",
+        "--format",
+        "json",
+        "--encoding",
+        "json_ietf",
+        "--path",
+        "PORT/Ethernet0",
+        "--target",
+        "CONFIG_DB"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 19
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.100.23:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "get",
+        "--format",
+        "json",
+        "--encoding",
+        "json_ietf",
+        "--path",
+        "/openconfig-interfaces:interfaces/interface[name=Ethernet0]/state"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 20
+    }
+  ],
+  "platform": "sonic-vm",
+  "results_summary": {
+    "checks_passed": 9,
+    "checks_total": 9,
+    "steps": []
+  },
+  "run_id": "012a5faa710b",
+  "snapshots": [
+    "snapshots/discovery/leaf3/capabilities.json",
+    "snapshots/discovery/leaf3/gnmi-service.json",
+    "snapshots/discovery/leaf3/path-probe.json",
+    "snapshots/stream/leaf3/appl-port-on-change.json",
+    "snapshots/stream/leaf3/counters-port-sample.json",
+    "snapshots/stream/leaf3/state-port-on-change.json"
+  ],
+  "sonic_build": {},
+  "started_utc": "2026-11-29T10:56:08Z",
+  "status": "passed",
+  "targets": [
+    "leaf3"
+  ]
+}

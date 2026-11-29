@@ -1,7 +1,8 @@
 """The long-running polling exporter (``netops telemetry exporter``).
 
 Runs on the lab host as the operator user, because it reads the switches with
-``docker exec``; no monitoring container gets the Docker socket (threat T8).
+``docker exec`` (sonic-vs) or key-only SSH (sonic-vm, one batched exec per device
+per cycle); no monitoring container gets the Docker socket or the SSH key (T8).
 It binds only to loopback or to an address inside the project's Docker
 address pool (172.31.0.0/16, threat T20), e.g. the telemetry bridge gateway
 172.31.250.1 that the Prometheus container scrapes; never to 0.0.0.0 or the
@@ -23,6 +24,7 @@ from prometheus_client.registry import CollectorRegistry
 
 from netops360.inventory.loader import load_and_validate
 from netops360.lab.generated import load_generated
+from netops360.lab.session import switch_transport
 from netops360.telemetry.collector import (
     DeviceTarget,
     ExporterState,
@@ -32,7 +34,6 @@ from netops360.telemetry.collector import (
 from netops360.telemetry.logs import log
 from netops360.telemetry.metrics import NetOpsCollector
 from netops360.transports.base import Transport
-from netops360.transports.docker_exec import DockerExecTransport
 
 ALLOWED_BIND_NETS = (IPv4Network("127.0.0.0/8"), IPv4Network("172.31.0.0/16"))
 
@@ -93,7 +94,17 @@ def build_exporter(
     gen = load_generated(config.intent_dir, config.generated_dir, config.env)
     targets = targets_from_generated(gen, list(bundle.telemetry.polling.targets))
     state = ExporterState(tuple(targets))
-    factory = transport_factory or (lambda t: DockerExecTransport(config.env, t.name))
+    if transport_factory is not None:
+        factory = transport_factory
+    else:
+        cache: dict[str, Transport] = {}
+
+        def factory(t: DeviceTarget) -> Transport:
+            # Platform-selected: docker exec (sonic-vs) or SSH + sonic-vm variants.
+            if t.name not in cache:
+                cache[t.name] = switch_transport(config.env, gen.devices[t.name])
+            return cache[t.name]
+
     poller = Poller(
         state,
         factory,

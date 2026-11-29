@@ -1,0 +1,3024 @@
+{
+  "bundle_version": 1,
+  "capabilities": {
+    "leaf1": {
+      "bgp_config_daemons": [],
+      "bgp_owner": "netops360 (FRR via vtysh)",
+      "gcu_available": true,
+      "gnmi_present": false,
+      "hwsku": "Force10-S6000",
+      "notes": [
+        "show commands unusable (no sudo in image)",
+        "CONFIG_DB BGP tables inert (no bgpcfgd/frrcfgd)"
+      ],
+      "platform": "sonic-vs",
+      "routing_config_mode": "unset",
+      "version": {
+        "asic_type": "vs",
+        "branch": "202511",
+        "build_date": "Sat Nov 28 14:55:42 UTC 2026",
+        "build_number": 1290417,
+        "commit_id": "199608ef8",
+        "sonic_os_version": "13"
+      }
+    },
+    "leaf2": {
+      "bgp_config_daemons": [],
+      "bgp_owner": "netops360 (FRR via vtysh)",
+      "gcu_available": true,
+      "gnmi_present": false,
+      "hwsku": "Force10-S6000",
+      "notes": [
+        "show commands unusable (no sudo in image)",
+        "CONFIG_DB BGP tables inert (no bgpcfgd/frrcfgd)"
+      ],
+      "platform": "sonic-vs",
+      "routing_config_mode": "unset",
+      "version": {
+        "asic_type": "vs",
+        "branch": "202511",
+        "build_date": "Sat Nov 28 14:55:42 UTC 2026",
+        "build_number": 1290417,
+        "commit_id": "199608ef8",
+        "sonic_os_version": "13"
+      }
+    },
+    "leaf3": {
+      "bgp_config_daemons": [],
+      "bgp_owner": "netops360 (FRR via vtysh)",
+      "gcu_available": true,
+      "gnmi_present": true,
+      "hwsku": "Force10-S6000",
+      "notes": [
+        "full SONiC image: commands via sonic-vm variants (sudo config, per-container supervisorctl, bgp-container vtysh)",
+        "single BGP writer needs docker_routing_config_mode=split-unified, empty CONFIG_DB BGP peer tables and bgpcfgd stopped"
+      ],
+      "platform": "sonic-vm",
+      "routing_config_mode": "split-unified",
+      "version": {
+        "asic_type": "vs",
+        "branch": "202511",
+        "build_date": "Sat Nov 28 15:37:07 UTC 2026",
+        "build_number": 1290417,
+        "commit_id": "199608ef8",
+        "sonic_os_version": "13"
+      }
+    },
+    "spine1": {
+      "bgp_config_daemons": [],
+      "bgp_owner": "netops360 (FRR via vtysh)",
+      "gcu_available": true,
+      "gnmi_present": false,
+      "hwsku": "Force10-S6000",
+      "notes": [
+        "show commands unusable (no sudo in image)",
+        "CONFIG_DB BGP tables inert (no bgpcfgd/frrcfgd)"
+      ],
+      "platform": "sonic-vs",
+      "routing_config_mode": "unset",
+      "version": {
+        "asic_type": "vs",
+        "branch": "202511",
+        "build_date": "Sat Nov 28 14:55:42 UTC 2026",
+        "build_number": 1290417,
+        "commit_id": "199608ef8",
+        "sonic_os_version": "13"
+      }
+    },
+    "spine2": {
+      "bgp_config_daemons": [],
+      "bgp_owner": "netops360 (FRR via vtysh)",
+      "gcu_available": true,
+      "gnmi_present": false,
+      "hwsku": "Force10-S6000",
+      "notes": [
+        "show commands unusable (no sudo in image)",
+        "CONFIG_DB BGP tables inert (no bgpcfgd/frrcfgd)"
+      ],
+      "platform": "sonic-vs",
+      "routing_config_mode": "unset",
+      "version": {
+        "asic_type": "vs",
+        "branch": "202511",
+        "build_date": "Sat Nov 28 14:55:42 UTC 2026",
+        "build_number": 1290417,
+        "commit_id": "199608ef8",
+        "sonic_os_version": "13"
+      }
+    }
+  },
+  "environment": "full-gnmi",
+  "files": [
+    {
+      "path": "operations.jsonl",
+      "sha256": "1048cfb7c592ef22be8bcd37b18ba9814ae005cd38a9e3b7b04c03c0abc5cc31"
+    },
+    {
+      "path": "results.json",
+      "sha256": "094c997ef5267debe95f5c96212a811c98d2b1834bd4d3b72640bc422deab742"
+    },
+    {
+      "path": "snapshots/post/leaf1/config_db.managed.json",
+      "sha256": "d702a6a248dfdcd1fee6ead6470361780dd60cc0e1579989168ea97dd72c82cb"
+    },
+    {
+      "path": "snapshots/post/leaf1/frr.running.conf",
+      "sha256": "c64b5f77c3aaf957a9d98167151aeb5a7c74bc7ccf95e9e2ab495bdd02aed098"
+    },
+    {
+      "path": "snapshots/post/leaf1/services.json",
+      "sha256": "15227fe7ee0ba458791f9726dd87518e663880f810e7f9ffeb8882ae0faea971"
+    },
+    {
+      "path": "snapshots/post/leaf2/config_db.managed.json",
+      "sha256": "3193ba0fc28c6b6120efd915185ac8bdcb367ac972c40371b9741f6d82b19b0c"
+    },
+    {
+      "path": "snapshots/post/leaf2/frr.running.conf",
+      "sha256": "4cd13b25b9514c80feaed2fcc31fc54e1fca7344aaf44b3f90f6d70914328361"
+    },
+    {
+      "path": "snapshots/post/leaf2/services.json",
+      "sha256": "15227fe7ee0ba458791f9726dd87518e663880f810e7f9ffeb8882ae0faea971"
+    },
+    {
+      "path": "snapshots/post/leaf3/config_db.managed.json",
+      "sha256": "09361c22626f11083f150a86c48792cac3446c285286b4742171630435eeb4f0"
+    },
+    {
+      "path": "snapshots/post/leaf3/frr.running.conf",
+      "sha256": "9706719c1f22b5241909549d0d717005b37723fb6c529d06871a8d3bef39f8c2"
+    },
+    {
+      "path": "snapshots/post/leaf3/services.json",
+      "sha256": "0c301a378d718b23b92278304bb12adb6da595f6cba7f3d9f17cc870731ce01e"
+    },
+    {
+      "path": "snapshots/post/spine1/config_db.managed.json",
+      "sha256": "438560a67dd3337c4aa1e0e5a4bbb65488dcfee8707e5b575be940719abf5612"
+    },
+    {
+      "path": "snapshots/post/spine1/frr.running.conf",
+      "sha256": "d9351f37b3b617aafeb028230b7b222aa70c43e893c3f1b84f0bf429cde3306c"
+    },
+    {
+      "path": "snapshots/post/spine1/services.json",
+      "sha256": "15227fe7ee0ba458791f9726dd87518e663880f810e7f9ffeb8882ae0faea971"
+    },
+    {
+      "path": "snapshots/post/spine2/config_db.managed.json",
+      "sha256": "8badbd55de294386a5a117aacfd89e46a0263e8d29ab0482f7fdc0565d88b1f2"
+    },
+    {
+      "path": "snapshots/post/spine2/frr.running.conf",
+      "sha256": "b42ab33fa8a09b33e1d1e7c8549e01651e5024010be7933e4f951fe13ae8a6e8"
+    },
+    {
+      "path": "snapshots/post/spine2/services.json",
+      "sha256": "15227fe7ee0ba458791f9726dd87518e663880f810e7f9ffeb8882ae0faea971"
+    },
+    {
+      "path": "snapshots/pre/leaf1/config_db.managed.json",
+      "sha256": "c4b639069d14a0780e863de63b6286c6936312fe160336d72d510881a52138cd"
+    },
+    {
+      "path": "snapshots/pre/leaf1/frr.running.conf",
+      "sha256": "c2b229ae3403b85379a22b23d464828c575aa3d8f793a22d9a51d85c4711a65e"
+    },
+    {
+      "path": "snapshots/pre/leaf1/services.json",
+      "sha256": "f24dfdad113e3fc69b0652228581b77227c519165a775aca5da41220e7adf785"
+    },
+    {
+      "path": "snapshots/pre/leaf2/config_db.managed.json",
+      "sha256": "c4b639069d14a0780e863de63b6286c6936312fe160336d72d510881a52138cd"
+    },
+    {
+      "path": "snapshots/pre/leaf2/frr.running.conf",
+      "sha256": "4d81495cd54dd84b078df1981cbd34152c6ae540561409ee5e291c6032a08a46"
+    },
+    {
+      "path": "snapshots/pre/leaf2/services.json",
+      "sha256": "f24dfdad113e3fc69b0652228581b77227c519165a775aca5da41220e7adf785"
+    },
+    {
+      "path": "snapshots/pre/leaf3/config_db.managed.json",
+      "sha256": "be4aadcb0f44cfa0a2b7a305cc133384a12ce9d8e17130a67080560c32cc8885"
+    },
+    {
+      "path": "snapshots/pre/leaf3/frr.running.conf",
+      "sha256": "19e3a98732e73a6da6718fe060d39a267aef770cca6502cbac8da72b9267b1d7"
+    },
+    {
+      "path": "snapshots/pre/leaf3/services.json",
+      "sha256": "4618260531db4bfef29997eb57be3b37520845bb0fda018acb37ed12f1bc383b"
+    },
+    {
+      "path": "snapshots/pre/spine1/config_db.managed.json",
+      "sha256": "c4b639069d14a0780e863de63b6286c6936312fe160336d72d510881a52138cd"
+    },
+    {
+      "path": "snapshots/pre/spine1/frr.running.conf",
+      "sha256": "bdd674fa64cf8cce148cbb125dd3422054017cc99494e5b852e62f07028b6ab2"
+    },
+    {
+      "path": "snapshots/pre/spine1/services.json",
+      "sha256": "f24dfdad113e3fc69b0652228581b77227c519165a775aca5da41220e7adf785"
+    },
+    {
+      "path": "snapshots/pre/spine2/config_db.managed.json",
+      "sha256": "c4b639069d14a0780e863de63b6286c6936312fe160336d72d510881a52138cd"
+    },
+    {
+      "path": "snapshots/pre/spine2/frr.running.conf",
+      "sha256": "1d2db9f7fdbccf120e2a8898638dc2a6b7e2e826d4fd8c02e89aea9509d8486e"
+    },
+    {
+      "path": "snapshots/pre/spine2/services.json",
+      "sha256": "f24dfdad113e3fc69b0652228581b77227c519165a775aca5da41220e7adf785"
+    }
+  ],
+  "finished_utc": "2026-11-29T10:49:01Z",
+  "generated_manifest_sha256": "6b6c5c93724e8c7cb4e3477099b84f8cb07b91d3937c814627574f245ef564cd",
+  "git": {
+    "dirty": true,
+    "revision": "02f618a13b4b9e940e616ee48e144dc3722f0fc0"
+  },
+  "intent_sha256": "cf75e58d9be30dc909bee7f4b7bbab85dcf8012f9a36a2b1622b0a9b9d1a4f30",
+  "limitations": [
+    "virtual switch: no ASIC hashing claims",
+    "virtual switch: no line-rate, QoS/PFC/ECN, optics or platform telemetry claims",
+    "SONiC show commands unusable on this image (no sudo); structured sources used instead",
+    "docker restart of a sonic-vs node kills it (supervisord not restarted, links lost); recovery = `netops lab redeploy-node` (single-node recreate + bootstrap + validate)",
+    "gNMI/telemetry service absent on docker-sonic-vs",
+    "sonic-vm (vrnetlab QEMU, same SONiC build): reached over key-only SSH with sonic-vm command variants (sudo config, per-container supervisorctl, bgp-container vtysh)",
+    "sonic-vm: bgpcfgd is stopped at runtime (single BGP writer); it restarts with the bgp container, which the services check and drift detection report until bootstrap re-runs"
+  ],
+  "operation": "lab-bootstrap",
+  "operations": [
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "leaf1",
+      "rc": 3,
+      "seq": 1
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "4",
+        "KEYS",
+        "PORT|*"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 2
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "KEYS",
+        "PORT_TABLE:PortInitDone"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 3
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "leaf2",
+      "rc": 3,
+      "seq": 4
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "4",
+        "KEYS",
+        "PORT|*"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 5
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "KEYS",
+        "PORT_TABLE:PortInitDone"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 6
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "rc=0; for c in \"$@\"; do docker exec \"$c\" supervisorctl status </dev/null; r=$?; if [ \"$r\" -eq 3 ]; then rc=3; elif [ \"$r\" -ne 0 ] && [ \"$r\" -ne 1 ]; then rc=$r; fi; done; exit $rc",
+        "sh",
+        "database",
+        "swss",
+        "syncd",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 3,
+      "seq": 7
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "4",
+        "KEYS",
+        "PORT|*"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 8
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "KEYS",
+        "PORT_TABLE:PortInitDone"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 9
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "spine1",
+      "rc": 3,
+      "seq": 10
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "4",
+        "KEYS",
+        "PORT|*"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 11
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "KEYS",
+        "PORT_TABLE:PortInitDone"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 12
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "spine2",
+      "rc": 3,
+      "seq": 13
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "4",
+        "KEYS",
+        "PORT|*"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 14
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "KEYS",
+        "PORT_TABLE:PortInitDone"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 15
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 16
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 17
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 18
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 19
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "--help"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 20
+    },
+    {
+      "argv": [
+        "which",
+        "gnmi_server",
+        "telemetry"
+      ],
+      "device": "leaf1",
+      "rc": 1,
+      "seq": 21
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 22
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 23
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 24
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 25
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 26
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "--help"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 27
+    },
+    {
+      "argv": [
+        "which",
+        "gnmi_server",
+        "telemetry"
+      ],
+      "device": "leaf2",
+      "rc": 1,
+      "seq": 28
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 29
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 30
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 31
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 32
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "rc=0; for c in \"$@\"; do docker exec \"$c\" supervisorctl status </dev/null; r=$?; if [ \"$r\" -eq 3 ]; then rc=3; elif [ \"$r\" -ne 0 ] && [ \"$r\" -ne 1 ]; then rc=$r; fi; done; exit $rc",
+        "sh",
+        "database",
+        "swss",
+        "syncd",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 3,
+      "seq": 33
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 34
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 35
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/bgp-writer-93d2817bfee2.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 36
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "apply-patch",
+        "-d",
+        "/tmp/netops360/bgp-writer-93d2817bfee2.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 37
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "apply-patch",
+        "/tmp/netops360/bgp-writer-93d2817bfee2.json"
+      ],
+      "device": "leaf3",
+      "rc": 2,
+      "seq": 38
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 39
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "systemctl",
+        "reset-failed",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 40
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "systemctl",
+        "restart",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 41
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "rc=0; for c in \"$@\"; do docker exec \"$c\" supervisorctl status </dev/null; r=$?; if [ \"$r\" -eq 3 ]; then rc=3; elif [ \"$r\" -ne 0 ] && [ \"$r\" -ne 1 ]; then rc=$r; fi; done; exit $rc",
+        "sh",
+        "database",
+        "swss",
+        "syncd",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 3,
+      "seq": 42
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 43
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "rc=0; for c in \"$@\"; do docker exec \"$c\" supervisorctl status </dev/null; r=$?; if [ \"$r\" -eq 3 ]; then rc=3; elif [ \"$r\" -ne 0 ] && [ \"$r\" -ne 1 ]; then rc=$r; fi; done; exit $rc",
+        "sh",
+        "database",
+        "swss",
+        "syncd",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 3,
+      "seq": 44
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 45
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 46
+    },
+    {
+      "argv": [
+        "docker",
+        "exec",
+        "bgp",
+        "supervisorctl",
+        "stop",
+        "bgpcfgd"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 47
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 48
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 49
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 50
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 51
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "apply-patch",
+        "--help"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 52
+    },
+    {
+      "argv": [
+        "which",
+        "gnmi_server",
+        "telemetry"
+      ],
+      "device": "leaf3",
+      "rc": 1,
+      "seq": 53
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 54
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 55
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 56
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 57
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 58
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "--help"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 59
+    },
+    {
+      "argv": [
+        "which",
+        "gnmi_server",
+        "telemetry"
+      ],
+      "device": "spine1",
+      "rc": 1,
+      "seq": 60
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 61
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 62
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 63
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 64
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 65
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "--help"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 66
+    },
+    {
+      "argv": [
+        "which",
+        "gnmi_server",
+        "telemetry"
+      ],
+      "device": "spine2",
+      "rc": 1,
+      "seq": 67
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 68
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 69
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 70
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "leaf1",
+      "rc": 3,
+      "seq": 71
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "leaf1",
+      "rc": 3,
+      "seq": 72
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "start",
+        "bgpd"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 73
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "leaf1",
+      "rc": 3,
+      "seq": 74
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 75
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 76
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/normalize-93d2817bfee2.json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 77
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "-i",
+        "/DEVICE_METADATA/localhost/switch_type",
+        "/tmp/netops360/normalize-93d2817bfee2.json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 78
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 79
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 80
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 81
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/configdb-93d2817bfee2.json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 82
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "-d",
+        "/tmp/netops360/configdb-93d2817bfee2.json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 83
+    },
+    {
+      "argv": [
+        "config",
+        "checkpoint",
+        "netops360-pre-93d2817bfee2"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 84
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "/tmp/netops360/configdb-93d2817bfee2.json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 85
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 86
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 87
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 88
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/frr-delta-93d2817bfee2.conf"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 89
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-f",
+        "/tmp/netops360/frr-delta-93d2817bfee2.conf"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 90
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 91
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 92
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 93
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "leaf2",
+      "rc": 3,
+      "seq": 94
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "leaf2",
+      "rc": 3,
+      "seq": 95
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "start",
+        "bgpd"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 96
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "leaf2",
+      "rc": 3,
+      "seq": 97
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 98
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 99
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/normalize-93d2817bfee2.json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 100
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "-i",
+        "/DEVICE_METADATA/localhost/switch_type",
+        "/tmp/netops360/normalize-93d2817bfee2.json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 101
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 102
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 103
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 104
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/configdb-93d2817bfee2.json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 105
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "-d",
+        "/tmp/netops360/configdb-93d2817bfee2.json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 106
+    },
+    {
+      "argv": [
+        "config",
+        "checkpoint",
+        "netops360-pre-93d2817bfee2"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 107
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "/tmp/netops360/configdb-93d2817bfee2.json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 108
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 109
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 110
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 111
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/frr-delta-93d2817bfee2.conf"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 112
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-f",
+        "/tmp/netops360/frr-delta-93d2817bfee2.conf"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 113
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 114
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "rc=0; for c in \"$@\"; do docker exec \"$c\" supervisorctl status </dev/null; r=$?; if [ \"$r\" -eq 3 ]; then rc=3; elif [ \"$r\" -ne 0 ] && [ \"$r\" -ne 1 ]; then rc=$r; fi; done; exit $rc",
+        "sh",
+        "database",
+        "swss",
+        "syncd",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 3,
+      "seq": 115
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 116
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 117
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 118
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/configdb-93d2817bfee2.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 119
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "apply-patch",
+        "-d",
+        "/tmp/netops360/configdb-93d2817bfee2.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 120
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "checkpoint",
+        "netops360-pre-93d2817bfee2"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 121
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "apply-patch",
+        "/tmp/netops360/configdb-93d2817bfee2.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 122
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 123
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 124
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 125
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/frr-delta-93d2817bfee2.conf"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 126
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "f=\"/tmp/$(basename \"$1\")\"; docker exec -i bgp sh -c 'cat > \"$1\"' sh \"$f\" < \"$1\" || exit 2; vtysh -f \"$f\" </dev/null; rc=$?; docker exec bgp rm -f \"$f\" </dev/null; exit $rc",
+        "sh",
+        "/tmp/netops360/frr-delta-93d2817bfee2.conf"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 127
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 128
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 129
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 130
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "spine1",
+      "rc": 3,
+      "seq": 131
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "spine1",
+      "rc": 3,
+      "seq": 132
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "start",
+        "bgpd"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 133
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "spine1",
+      "rc": 3,
+      "seq": 134
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 135
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 136
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/normalize-93d2817bfee2.json"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 137
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "-i",
+        "/DEVICE_METADATA/localhost/switch_type",
+        "/tmp/netops360/normalize-93d2817bfee2.json"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 138
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 139
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 140
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 141
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/configdb-93d2817bfee2.json"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 142
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "-d",
+        "/tmp/netops360/configdb-93d2817bfee2.json"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 143
+    },
+    {
+      "argv": [
+        "config",
+        "checkpoint",
+        "netops360-pre-93d2817bfee2"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 144
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "/tmp/netops360/configdb-93d2817bfee2.json"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 145
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 146
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 147
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 148
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/frr-delta-93d2817bfee2.conf"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 149
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-f",
+        "/tmp/netops360/frr-delta-93d2817bfee2.conf"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 150
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 151
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 152
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 153
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "spine2",
+      "rc": 3,
+      "seq": 154
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "spine2",
+      "rc": 3,
+      "seq": 155
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "start",
+        "bgpd"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 156
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "spine2",
+      "rc": 3,
+      "seq": 157
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 158
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 159
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/normalize-93d2817bfee2.json"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 160
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "-i",
+        "/DEVICE_METADATA/localhost/switch_type",
+        "/tmp/netops360/normalize-93d2817bfee2.json"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 161
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 162
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 163
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 164
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/configdb-93d2817bfee2.json"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 165
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "-d",
+        "/tmp/netops360/configdb-93d2817bfee2.json"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 166
+    },
+    {
+      "argv": [
+        "config",
+        "checkpoint",
+        "netops360-pre-93d2817bfee2"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 167
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "/tmp/netops360/configdb-93d2817bfee2.json"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 168
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 169
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 170
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 171
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/frr-delta-93d2817bfee2.conf"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 172
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-f",
+        "/tmp/netops360/frr-delta-93d2817bfee2.conf"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 173
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 174
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 175
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 176
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf1",
+      "rc": 1,
+      "seq": 177
+    },
+    {
+      "argv": [
+        "config",
+        "save",
+        "-y"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 178
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "write memory"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 179
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 180
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 181
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 182
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 183
+    },
+    {
+      "argv": [
+        "sha256sum",
+        "/etc/sonic/config_db.json",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 184
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 185
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 186
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf2",
+      "rc": 1,
+      "seq": 187
+    },
+    {
+      "argv": [
+        "config",
+        "save",
+        "-y"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 188
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "write memory"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 189
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 190
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 191
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 192
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 193
+    },
+    {
+      "argv": [
+        "sha256sum",
+        "/etc/sonic/config_db.json",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 194
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 195
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 196
+    },
+    {
+      "argv": [
+        "docker",
+        "exec",
+        "bgp",
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 197
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 198
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "save",
+        "-y"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 199
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "write memory"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 200
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 201
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 202
+    },
+    {
+      "argv": [
+        "docker",
+        "exec",
+        "bgp",
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 203
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 204
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "sha256sum \"$1\" && docker exec bgp sha256sum \"$2\" </dev/null",
+        "sh",
+        "/etc/sonic/config_db.json",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 205
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 206
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 207
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "spine1",
+      "rc": 1,
+      "seq": 208
+    },
+    {
+      "argv": [
+        "config",
+        "save",
+        "-y"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 209
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "write memory"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 210
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 211
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 212
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 213
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 214
+    },
+    {
+      "argv": [
+        "sha256sum",
+        "/etc/sonic/config_db.json",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 215
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 216
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 217
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "spine2",
+      "rc": 1,
+      "seq": 218
+    },
+    {
+      "argv": [
+        "config",
+        "save",
+        "-y"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 219
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "write memory"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 220
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 221
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 222
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 223
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 224
+    },
+    {
+      "argv": [
+        "sha256sum",
+        "/etc/sonic/config_db.json",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 225
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 226
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 227
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 228
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 229
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 230
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 231
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 232
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 233
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 234
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 235
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 236
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 237
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 238
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 239
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 240
+    },
+    {
+      "argv": [
+        "ip",
+        "-o",
+        "-4",
+        "addr"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 241
+    },
+    {
+      "argv": [
+        "ip",
+        "-4",
+        "route"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 242
+    },
+    {
+      "argv": [
+        "ip",
+        "-o",
+        "-4",
+        "addr"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 243
+    },
+    {
+      "argv": [
+        "ip",
+        "-4",
+        "route"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 244
+    },
+    {
+      "argv": [
+        "ip",
+        "-o",
+        "-4",
+        "addr"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 245
+    },
+    {
+      "argv": [
+        "ip",
+        "-4",
+        "route"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 246
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 247
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 248
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "leaf1",
+      "rc": 3,
+      "seq": 249
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 250
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 251
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "leaf2",
+      "rc": 3,
+      "seq": 252
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 253
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 254
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "rc=0; for c in \"$@\"; do docker exec \"$c\" supervisorctl status </dev/null; r=$?; if [ \"$r\" -eq 3 ]; then rc=3; elif [ \"$r\" -ne 0 ] && [ \"$r\" -ne 1 ]; then rc=$r; fi; done; exit $rc",
+        "sh",
+        "database",
+        "swss",
+        "syncd",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 3,
+      "seq": 255
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 256
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 257
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "spine1",
+      "rc": 3,
+      "seq": 258
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 259
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 260
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "spine2",
+      "rc": 3,
+      "seq": 261
+    }
+  ],
+  "platform": "sonic-vm+sonic-vs",
+  "results_summary": {
+    "checks_passed": 18,
+    "checks_total": 18,
+    "steps": [
+      "leaf3:bgp-single-writer=applied-with-warning",
+      "leaf1:start-bgpd=applied",
+      "leaf1:gcu-normalize-switch-type=applied",
+      "leaf1:gcu-apply-config-db=applied",
+      "leaf1:frr-apply=applied",
+      "leaf2:start-bgpd=applied",
+      "leaf2:gcu-normalize-switch-type=applied",
+      "leaf2:gcu-apply-config-db=applied",
+      "leaf2:frr-apply=applied",
+      "leaf3:start-bgpd=noop",
+      "leaf3:gcu-normalize-switch-type=noop",
+      "leaf3:gcu-apply-config-db=applied",
+      "leaf3:frr-apply=applied",
+      "spine1:start-bgpd=applied",
+      "spine1:gcu-normalize-switch-type=applied",
+      "spine1:gcu-apply-config-db=applied",
+      "spine1:frr-apply=applied",
+      "spine2:start-bgpd=applied",
+      "spine2:gcu-normalize-switch-type=applied",
+      "spine2:gcu-apply-config-db=applied",
+      "spine2:frr-apply=applied",
+      "leaf1:persist=applied",
+      "leaf2:persist=applied",
+      "leaf3:persist=applied",
+      "spine1:persist=applied",
+      "spine2:persist=applied"
+    ]
+  },
+  "run_id": "93d2817bfee2",
+  "snapshots": [
+    "snapshots/post/leaf1/config_db.managed.json",
+    "snapshots/post/leaf1/frr.running.conf",
+    "snapshots/post/leaf1/services.json",
+    "snapshots/post/leaf2/config_db.managed.json",
+    "snapshots/post/leaf2/frr.running.conf",
+    "snapshots/post/leaf2/services.json",
+    "snapshots/post/leaf3/config_db.managed.json",
+    "snapshots/post/leaf3/frr.running.conf",
+    "snapshots/post/leaf3/services.json",
+    "snapshots/post/spine1/config_db.managed.json",
+    "snapshots/post/spine1/frr.running.conf",
+    "snapshots/post/spine1/services.json",
+    "snapshots/post/spine2/config_db.managed.json",
+    "snapshots/post/spine2/frr.running.conf",
+    "snapshots/post/spine2/services.json",
+    "snapshots/pre/leaf1/config_db.managed.json",
+    "snapshots/pre/leaf1/frr.running.conf",
+    "snapshots/pre/leaf1/services.json",
+    "snapshots/pre/leaf2/config_db.managed.json",
+    "snapshots/pre/leaf2/frr.running.conf",
+    "snapshots/pre/leaf2/services.json",
+    "snapshots/pre/leaf3/config_db.managed.json",
+    "snapshots/pre/leaf3/frr.running.conf",
+    "snapshots/pre/leaf3/services.json",
+    "snapshots/pre/spine1/config_db.managed.json",
+    "snapshots/pre/spine1/frr.running.conf",
+    "snapshots/pre/spine1/services.json",
+    "snapshots/pre/spine2/config_db.managed.json",
+    "snapshots/pre/spine2/frr.running.conf",
+    "snapshots/pre/spine2/services.json"
+  ],
+  "sonic_build": {
+    "leaf1": {
+      "asic_type": "vs",
+      "branch": "202511",
+      "build_date": "Sat Nov 28 14:55:42 UTC 2026",
+      "build_number": 1290417,
+      "commit_id": "199608ef8",
+      "sonic_os_version": "13"
+    },
+    "leaf2": {
+      "asic_type": "vs",
+      "branch": "202511",
+      "build_date": "Sat Nov 28 14:55:42 UTC 2026",
+      "build_number": 1290417,
+      "commit_id": "199608ef8",
+      "sonic_os_version": "13"
+    },
+    "leaf3": {
+      "asic_type": "vs",
+      "branch": "202511",
+      "build_date": "Sat Nov 28 15:37:07 UTC 2026",
+      "build_number": 1290417,
+      "commit_id": "199608ef8",
+      "sonic_os_version": "13"
+    },
+    "spine1": {
+      "asic_type": "vs",
+      "branch": "202511",
+      "build_date": "Sat Nov 28 14:55:42 UTC 2026",
+      "build_number": 1290417,
+      "commit_id": "199608ef8",
+      "sonic_os_version": "13"
+    },
+    "spine2": {
+      "asic_type": "vs",
+      "branch": "202511",
+      "build_date": "Sat Nov 28 14:55:42 UTC 2026",
+      "build_number": 1290417,
+      "commit_id": "199608ef8",
+      "sonic_os_version": "13"
+    }
+  },
+  "started_utc": "2026-11-29T10:45:57Z",
+  "status": "passed",
+  "targets": [
+    "host1",
+    "host2",
+    "host3",
+    "leaf1",
+    "leaf2",
+    "leaf3",
+    "spine1",
+    "spine2"
+  ]
+}

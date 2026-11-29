@@ -22,6 +22,11 @@ Sources (all OBSERVED on docker-sonic-vs 202511 build 1290417, full lab):
 
 Everything else (services, APPL_DB PORT_TABLE status, BGP summary) reuses
 :class:`netops360.sonic.client.SonicClient`.
+
+Batched reads (sonic-vm over SSH): a transport that offers ``run_batch`` gets all
+of one device's collection commands in ONE remote exec (:func:`prefetch_reads`);
+:class:`PrefetchedTransport` then answers the collector's identical canonical
+commands from that batch, so the collection logic is the same on both platforms.
 """
 
 from __future__ import annotations
@@ -29,6 +34,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 from netops360.errors import CommandError, TransportError
 from netops360.sonic.parsers import parse_json
@@ -160,16 +166,16 @@ def read_port_status(transport: Transport, ports: Sequence[str]) -> dict[str, di
     """APPL_DB admin/oper status of every port with ONE exec (needs stdin support)."""
     if not ports:
         return {}
-    res = transport.run(["redis-cli", "-n", "0"], stdin=port_status_script(ports)).check()
+    res = transport.run(list(PORT_STATUS_ARGV), stdin=port_status_script(ports)).check()
     return parse_port_status_pipeline(res.stdout, ports)
 
 
 def read_link_stats(transport: Transport, ports: Collection[str]) -> dict[str, IfCounters]:
-    return parse_ip_link_stats(_out(transport, ["ip", "-j", "-s", "link"]), ports)
+    return parse_ip_link_stats(_out(transport, list(LINK_STATS_ARGV)), ports)
 
 
 def read_route_table(transport: Transport) -> dict[str, SelectedRoute]:
-    return parse_route_table(_out(transport, ["vtysh", "-c", "show ip route json"]))
+    return parse_route_table(_out(transport, list(ROUTE_TABLE_ARGV)))
 
 
 def _out(transport: Transport, argv: list[str]) -> str:
@@ -206,3 +212,78 @@ class DeadlineTransport:
                 f"{self._inner.identity.device}: per-device collection deadline exceeded"
             )
         return self._inner.run(argv, stdin=stdin, timeout=min(timeout, remaining))
+
+
+# --------------------------------------------------------------------------- batched reads
+
+SERVICES_ARGV = ("supervisorctl", "status")
+PORT_STATUS_ARGV = ("redis-cli", "-n", "0")
+LINK_STATS_ARGV = ("ip", "-j", "-s", "link")
+BGP_SUMMARY_ARGV = ("vtysh", "-c", "show bgp ipv4 unicast summary json")
+ROUTE_TABLE_ARGV = ("vtysh", "-c", "show ip route json")
+CONFIG_DB_ARGV = ("sonic-cfggen", "-d", "--print-data")
+FRR_RUNNING_ARGV = ("vtysh", "-c", "show running-config")
+
+
+class BatchTransport(Protocol):
+    def run_batch(
+        self,
+        commands: Sequence[Sequence[str]],
+        *,
+        stdin_index: int | None = None,
+        stdin: str | None = None,
+        timeout: float = DEFAULT_TIMEOUT_S,
+    ) -> list[CommandResult]: ...
+
+
+def collection_commands(
+    ports: Sequence[str], *, drift: bool
+) -> tuple[list[tuple[str, ...]], str | None]:
+    """The canonical read commands of one collection cycle (same as the collector runs),
+    plus the stdin of the port-status pipeline (index 1)."""
+    cmds = [SERVICES_ARGV, PORT_STATUS_ARGV, LINK_STATS_ARGV, BGP_SUMMARY_ARGV, ROUTE_TABLE_ARGV]
+    if drift:
+        cmds += [CONFIG_DB_ARGV, FRR_RUNNING_ARGV]
+    return cmds, (port_status_script(ports) if ports else None)
+
+
+def prefetch_reads(
+    transport: BatchTransport, ports: Sequence[str], *, drift: bool, timeout: float
+) -> dict[tuple[tuple[str, ...], str | None], CommandResult]:
+    cmds, stdin = collection_commands(ports, drift=drift)
+    results = transport.run_batch(cmds, stdin_index=1, stdin=stdin, timeout=timeout)
+    out: dict[tuple[tuple[str, ...], str | None], CommandResult] = {}
+    for i, (argv, res) in enumerate(zip(cmds, results, strict=True)):
+        key = (argv, stdin if i == 1 else None)
+        out[key] = CommandResult(argv, res.returncode, res.stdout, res.stderr, res.duration_s)
+    return out
+
+
+class PrefetchedTransport:
+    """Answers commands from a prefetched batch (each result used once), else runs them."""
+
+    def __init__(
+        self,
+        inner: Transport,
+        results: dict[tuple[tuple[str, ...], str | None], CommandResult],
+    ) -> None:
+        self._inner = inner
+        self._results = dict(results)
+        self.served = 0
+
+    @property
+    def identity(self) -> TransportIdentity:
+        return self._inner.identity
+
+    @property
+    def capabilities(self) -> TransportCapabilities:
+        return self._inner.capabilities
+
+    def run(
+        self, argv: Sequence[str], *, stdin: str | None = None, timeout: float = DEFAULT_TIMEOUT_S
+    ) -> CommandResult:
+        hit = self._results.pop((tuple(str(a) for a in argv), stdin), None)
+        if hit is not None:
+            self.served += 1
+            return hit
+        return self._inner.run(argv, stdin=stdin, timeout=timeout)

@@ -1,0 +1,14 @@
+# negotiated BGP hold per view, full-gnmi, 2026-11-29T10:54:23Z (show bgp neighbors json)
+leaf1   [sonic-vs] peer 10.0.0.0   state=Established  hold_ms=9000 keepalive_ms=3000
+leaf1   [sonic-vs] peer 10.0.0.6   state=Established  hold_ms=9000 keepalive_ms=3000
+leaf2   [sonic-vs] peer 10.0.0.2   state=Established  hold_ms=9000 keepalive_ms=3000
+leaf2   [sonic-vs] peer 10.0.0.8   state=Established  hold_ms=9000 keepalive_ms=3000
+leaf3   [sonic-vm] peer 10.0.0.10  state=Established  hold_ms=9000 keepalive_ms=3000
+leaf3   [sonic-vm] peer 10.0.0.4   state=Established  hold_ms=9000 keepalive_ms=3000
+spine1  [sonic-vs] peer 10.0.0.1   state=Established  hold_ms=9000 keepalive_ms=3000
+spine1  [sonic-vs] peer 10.0.0.3   state=Established  hold_ms=9000 keepalive_ms=3000
+spine1  [sonic-vs] peer 10.0.0.5   state=Established  hold_ms=9000 keepalive_ms=3000
+spine2  [sonic-vs] peer 10.0.0.11  state=Established  hold_ms=9000 keepalive_ms=3000
+spine2  [sonic-vs] peer 10.0.0.7   state=Established  hold_ms=9000 keepalive_ms=3000
+spine2  [sonic-vs] peer 10.0.0.9   state=Established  hold_ms=9000 keepalive_ms=3000
+views=12 established_with_hold_9000ms=12

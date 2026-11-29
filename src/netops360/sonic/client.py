@@ -1,4 +1,9 @@
-"""SonicClient: capability discovery and structured reads for one sonic-vs node.
+"""SonicClient: capability discovery and structured reads for one SONiC node.
+
+Platform-aware: the platform is the transport's (``sonic-vs`` via docker exec, or
+``sonic-vm`` via SSH wrapped in :class:`netops360.transports.sonic_vm.SonicVmTransport`,
+which rewrites the canonical commands below into their full-image variants). The
+reads themselves are identical on both platforms.
 
 Only data sources OBSERVED on docker-sonic-vs 202511 build 1290417 are used:
 ``/etc/sonic/sonic_version.yml``, ``sonic-cfggen -d --print-data``, read-only
@@ -16,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from netops360.errors import CapabilityError, CommandError, ReadinessError
+from netops360.errors import CapabilityError, CommandError, ReadinessError, TransportError
 from netops360.sonic.parsers import (
     ASIC_ROUTE_PREFIX,
     AsicRoute,
@@ -62,6 +67,10 @@ VERSION_FILE = "/etc/sonic/sonic_version.yml"
 LANEMAP_FILE = "/usr/share/sonic/hwsku/lanemap.ini"
 READY_SERVICES = ("orchagent", "intfmgrd", "portmgrd")
 BGP_CFG_DAEMONS = ("bgpcfgd", "frrcfgd")
+SONIC_VM = "sonic-vm"
+# Native-FRR single-writer mode on the full image (ADR-0007): FRR config is not
+# generated from CONFIG_DB and lives in one integrated /etc/frr/frr.conf.
+OWNED_ROUTING_MODE = "split-unified"
 # supervisorctl exits 3 when some programs are not RUNNING; output is still valid.
 _SUPERVISOR_OK_RC = (0, 3)
 
@@ -108,6 +117,15 @@ class SonicClient:
     def device(self) -> str:
         return self.transport.identity.device
 
+    @property
+    def platform(self) -> str:
+        """``sonic-vm`` when the transport says so; everything else is treated as sonic-vs."""
+        return SONIC_VM if self.transport.capabilities.platform == SONIC_VM else "sonic-vs"
+
+    @property
+    def is_vm(self) -> bool:
+        return self.platform == SONIC_VM
+
     def _out(self, argv: list[str], *, ok_rc: tuple[int, ...] = (0,), timeout: float = 60) -> str:
         res = self.transport.run(argv, timeout=timeout)
         if res.returncode not in ok_rc:
@@ -139,6 +157,10 @@ class SonicClient:
     def gcu_available(self) -> bool:
         return self.transport.run(["config", "apply-patch", "--help"], timeout=90).ok
 
+    def device_metadata(self) -> dict[str, Any]:
+        meta = self.config_db().get("DEVICE_METADATA", {}).get("localhost", {})
+        return dict(meta) if isinstance(meta, dict) else {}
+
     def gnmi_present(self) -> bool:
         # `which` exits 1 when none is found (observed: both absent on this image).
         if self.transport.run(["which", "gnmi_server", "telemetry"]).ok:
@@ -147,12 +169,27 @@ class SonicClient:
 
     def discover(self) -> Capabilities:
         version = self.version()
-        meta = self.config_db().get("DEVICE_METADATA", {}).get("localhost", {})
+        meta = self.device_metadata()
         daemons = self.bgp_config_daemons()
-        platform = "sonic-vs" if version.asic_type == "vs" else f"sonic-{version.asic_type}"
+        if self.is_vm:
+            platform = SONIC_VM
+        else:
+            platform = "sonic-vs" if version.asic_type == "vs" else f"sonic-{version.asic_type}"
         owner = (
             "netops360 (FRR via vtysh)" if not daemons else f"CONFLICT: {','.join(daemons)} present"
         )
+        if self.is_vm:
+            notes: tuple[str, ...] = (
+                "full SONiC image: commands via sonic-vm variants (sudo config, per-container "
+                "supervisorctl, bgp-container vtysh)",
+                f"single BGP writer needs docker_routing_config_mode={OWNED_ROUTING_MODE}, "
+                "empty CONFIG_DB BGP peer tables and bgpcfgd stopped",
+            )
+        else:
+            notes = (
+                "show commands unusable (no sudo in image)",
+                "CONFIG_DB BGP tables inert (no bgpcfgd/frrcfgd)",
+            )
         return Capabilities(
             platform=platform,
             version=version,
@@ -162,10 +199,7 @@ class SonicClient:
             gcu_available=self.gcu_available(),
             gnmi_present=self.gnmi_present(),
             hwsku=str(meta.get("hwsku", "unknown")),
-            notes=(
-                "show commands unusable (no sudo in image)",
-                "CONFIG_DB BGP tables inert (no bgpcfgd/frrcfgd)",
-            ),
+            notes=notes,
         )
 
     # ------------------------------------------------------------------ reads
@@ -290,7 +324,7 @@ class SonicClient:
         while True:
             try:
                 last = self.readiness(expected_ports)
-            except CommandError as exc:  # redis/supervisor not up yet
+            except (CommandError, TransportError) as exc:  # redis/supervisor/sshd not up yet
                 last = {"ready": False, "error": str(exc)}
             if last["ready"]:
                 self._sleep(settle_s)

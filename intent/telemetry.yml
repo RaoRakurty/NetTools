@@ -41,11 +41,16 @@ gnmi:
       paths: ["PORT_TABLE/{port}"]
       mode: sample
       sample_interval_seconds: 10
+    # COUNTERS_DB uses ON_CHANGE: in the full-gnmi fabric (2026-11-29) a SAMPLE
+    # subscription with several COUNTERS/<port> paths refreshed only the LAST path
+    # periodically (the others sent one initial sample, then expired after 60 s),
+    # while ON_CHANGE delivered updates for every port whenever its counters moved
+    # (artifacts/evidence/full-gnmi-2026-11-29/gnmic-connection-test.txt). A port
+    # with no counter change for expiration_seconds drops out (idle port).
     - name: port-counters
       target: COUNTERS_DB
       paths: ["COUNTERS/{port}"]
-      mode: sample
-      sample_interval_seconds: 10
+      mode: on_change
   collector:
     listen: 172.31.250.1
     port: 9273

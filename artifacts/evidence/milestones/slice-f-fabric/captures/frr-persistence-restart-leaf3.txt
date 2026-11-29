@@ -1,0 +1,79 @@
+# probe frr-persistence-restart-leaf3 host=172.30.100.23 utc=2026-11-29T10:51:19Z
+$ sonic-db-cli CONFIG_DB hget "DEVICE_METADATA|localhost" docker_routing_config_mode; sonic-db-cli CONFIG_DB hget "DEVICE_METADATA|localhost" bgp_asn; sonic-db-cli CONFIG_DB keys "BGP_NEIGHBOR*" | wc -l; grep -c docker_routing_config_mode /etc/sonic/config_db.json
+split-unified
+65003
+1
+1
+
+[rc=0]
+
+$ docker exec bgp cat /etc/frr/vtysh.conf; docker exec bgp ls -l /etc/frr/; sudo -n ls -l /etc/sonic/frr/; docker exec bgp sha256sum /etc/frr/frr.conf; sudo -n sha256sum /etc/sonic/frr/frr.conf; docker exec bgp grep -E "^(router bgp| timers|route-map|ip protocol)" /etc/frr/frr.conf
+service integrated-vtysh-config
+total 12
+-rw-r----- 1 frr frr 2041 Nov 29 10:48 frr.conf
+-rw-r--r-- 1 frr frr   49 Nov 29 10:47 frr.conf.sav
+-rw-r----- 1 frr frr   32 Nov 29 10:47 vtysh.conf
+total 12
+-rw-r----- 1 300 300 2041 Nov 29 10:48 frr.conf
+-rw-r--r-- 1 300 300   49 Nov 29 10:47 frr.conf.sav
+-rw-r----- 1 300 300   32 Nov 29 10:47 vtysh.conf
+5661661273a837508c34237a34bad32955a26246db3e5071b438f273610492ce  /etc/frr/frr.conf
+5661661273a837508c34237a34bad32955a26246db3e5071b438f273610492ce  /etc/sonic/frr/frr.conf
+route-map FABRIC-EXPORT deny 10
+route-map FABRIC-EXPORT deny 20
+route-map FABRIC-EXPORT deny 30
+route-map FABRIC-EXPORT permit 40
+route-map FABRIC-EXPORT permit 50
+route-map FABRIC-EXPORT deny 65535
+route-map FABRIC-IMPORT deny 10
+route-map FABRIC-IMPORT deny 20
+route-map FABRIC-IMPORT deny 30
+route-map FABRIC-IMPORT permit 40
+route-map FABRIC-IMPORT permit 50
+route-map FABRIC-IMPORT deny 65535
+router bgp 65003
+ timers bgp 3 9
+
+[rc=0]
+
+$ ps -eo args | grep -c "[b]gpcfgd"; date -u +%T; sudo -n systemctl restart bgp; echo restart-rc=$?; sleep 30; date -u +%T; docker exec bgp supervisorctl status | grep -E "bgpcfgd|bgpd|zebra|vtysh_b"
+1
+10:51:20
+restart-rc=0
+10:51:56
+bgpcfgd                          RUNNING   pid 55, uptime 0:00:28
+bgpd                             RUNNING   pid 53, uptime 0:00:28
+vtysh_b                          EXITED    Nov 29 10:51 AM
+zebra                            RUNNING   pid 39, uptime 0:00:28
+
+[rc=0]
+
+$ vtysh -c "show running-config" | grep -E "^(router bgp| timers bgp|route-map|ip protocol|ip prefix-list)"; vtysh -c "show bgp ipv4 unicast summary" | grep -E "^10\."
+ip prefix-list DEFAULT_ROUTE seq 10 permit 0.0.0.0/0
+ip prefix-list FABRIC_P2P seq 10 permit 10.0.0.0/24 ge 31
+ip prefix-list HOST_SUBNETS seq 10 permit 192.168.10.0/24
+ip prefix-list HOST_SUBNETS seq 20 permit 192.168.20.0/24
+ip prefix-list HOST_SUBNETS seq 30 permit 192.168.30.0/24
+ip prefix-list LOOPBACKS seq 10 permit 10.255.0.0/24 ge 32
+ip prefix-list MGMT seq 10 permit 172.30.100.0/24 le 32
+route-map FABRIC-EXPORT deny 10
+route-map FABRIC-EXPORT deny 20
+route-map FABRIC-EXPORT deny 30
+route-map FABRIC-EXPORT permit 40
+route-map FABRIC-EXPORT permit 50
+route-map FABRIC-EXPORT deny 65535
+route-map FABRIC-IMPORT deny 10
+route-map FABRIC-IMPORT deny 20
+route-map FABRIC-IMPORT deny 30
+route-map FABRIC-IMPORT permit 40
+route-map FABRIC-IMPORT permit 50
+route-map FABRIC-IMPORT deny 65535
+route-map RM_SET_SRC permit 10
+router bgp 65003
+ timers bgp 3 9
+ip protocol bgp route-map RM_SET_SRC
+10.0.0.4        4      65000        20        19       12    0    0 00:00:24            5        8 spine1:Ethernet8
+10.0.0.10       4      65000        20        19       12    0    0 00:00:24            5        8 spine2:Ethernet8
+
+[rc=0]
+

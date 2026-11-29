@@ -1,0 +1,311 @@
+{
+  "approval_requirement": "none",
+  "blast_radius": {
+    "devices": [],
+    "max_concurrent_session_resets": 0,
+    "redundancy": {},
+    "session_resets": [],
+    "traffic": "none: no operations",
+    "unchanged_targets": [
+      "leaf1",
+      "leaf2",
+      "leaf3",
+      "spine1",
+      "spine2"
+    ]
+  },
+  "created_at": "2026-11-29T11:12:00.778Z",
+  "creator": "rao",
+  "current_state_snapshot_digest": "1f6898d0b585e868da998a59d0734f893687fc64f0c508daafbcc8618868c617",
+  "device_snapshot_digests": {
+    "leaf1": "4ffff040f318f864ed2554a8bf8a12502d2e4238b5253cada81e6db59878f134",
+    "leaf2": "53f68a8b8814915273aecb42de0a5bfcd0e8aaf7f997c325b2d6ce87e9d1cb7f",
+    "leaf3": "6df7f0c7aa33d2b797d5bb0a8df530fdf903c86491f935c63d0da8710c9bc287",
+    "spine1": "1dbb5f2b6b232174b5e7bb75049a298641973c69c5b154507a9cdf1d59100473",
+    "spine2": "e43252d5d4ad3254302f25239338721d61d72fedece90c123c465116c62f3887"
+  },
+  "diff": {
+    "leaf1": {
+      "config_db_patch": [],
+      "frr_delta": [],
+      "unsaved": []
+    },
+    "leaf2": {
+      "config_db_patch": [],
+      "frr_delta": [],
+      "unsaved": []
+    },
+    "leaf3": {
+      "config_db_patch": [],
+      "frr_delta": [],
+      "unsaved": []
+    },
+    "spine1": {
+      "config_db_patch": [],
+      "frr_delta": [],
+      "unsaved": []
+    },
+    "spine2": {
+      "config_db_patch": [],
+      "frr_delta": [],
+      "unsaved": []
+    }
+  },
+  "diff_digest": "a33220a11e7cd082591b448bdf1a90e2108bd334e53c842ce8f89906a516b383",
+  "digest": "c2f20b3e6ae0b9a703ec9f2dae73c3947d1a838bae1e10569bf4c106eeb8ada9",
+  "environment": "full-gnmi",
+  "expires_at": "2026-11-29T11:42:00.778Z",
+  "generated_manifest_sha256": "7e4e497bdd234cd3d0c4acaa1edf803703db82e02e79bf48b5c86f93b3d8fdb7",
+  "git_dirty": true,
+  "git_sha": "02f618a13b4b9e940e616ee48e144dc3722f0fc0",
+  "intent_sha256": "4cfaa6bbdc4738242b1cf7131a18597e0929222ab5af160201a4b7e7426189cf",
+  "operations": [],
+  "plan_id": "b18c0f8f9e3d4c0da75d8b24caf20199",
+  "precheck_result_digest": "0b464e731b9f6b9194f2988fa6ce12fcabd6f82b4c70ef5b6bc9a631dfc610d9",
+  "prechecks": [
+    {
+      "check": "sonic-identity",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "single-bgp-owner",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "gcu-available",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "ready-for-writes",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "services-running",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "bgp-established",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "interfaces-and-ips",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "frr-owned-constructs-parseable",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "not-held-for-recovery",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "sonic-identity",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "single-bgp-owner",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "gcu-available",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "ready-for-writes",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "services-running",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "bgp-established",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "interfaces-and-ips",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "frr-owned-constructs-parseable",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "not-held-for-recovery",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "sonic-identity",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "single-bgp-owner",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "gcu-available",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "ready-for-writes",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "services-running",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "bgp-established",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "interfaces-and-ips",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "frr-owned-constructs-parseable",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "not-held-for-recovery",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "sonic-identity",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "single-bgp-owner",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "gcu-available",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "ready-for-writes",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "services-running",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "bgp-established",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "interfaces-and-ips",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "frr-owned-constructs-parseable",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "not-held-for-recovery",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "sonic-identity",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "single-bgp-owner",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "gcu-available",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "ready-for-writes",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "services-running",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "bgp-established",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "interfaces-and-ips",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "frr-owned-constructs-parseable",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "not-held-for-recovery",
+      "device": "spine2",
+      "passed": true
+    }
+  ],
+  "recovery_strategy": {
+    "backup": "backups/<plan_id>/<device>/ before the first write (CONFIG_DB, startup config, FRR running/saved config, version, BGP state, digests)",
+    "config_db": "GCU 'config rollback netops360-b18c0f8f9e3d' (checkpoint per plan)",
+    "frr": "compensating vtysh delta from current owned constructs back to the backup",
+    "never": "config reload is not a rollback; no Redis writes",
+    "on_failure": "RECOVERY_REQUIRED: device locks held; no automatic retry; operator recovers (redeploy node + re-apply intent) and resolves",
+    "sessions": "sessions reset during apply are reset again, one at a time",
+    "validation": "rollback succeeds only after config, services, BGP, routes/ECMP and host reachability validate"
+  },
+  "remediation": null,
+  "risk": "none",
+  "stages": [],
+  "targets": [
+    "leaf1",
+    "leaf2",
+    "leaf3",
+    "spine1",
+    "spine2"
+  ]
+}

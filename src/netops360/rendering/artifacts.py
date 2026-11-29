@@ -245,6 +245,9 @@ def expand_port_paths(paths: list[str], ports: list[str]) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+GNMIC_TARGET_SEP = "--"
+
+
 def render_gnmic(model: EnvironmentModel, telemetry: TelemetryIntent, digest: str) -> bytes | None:
     """gnmic collector config for the environment's gNMI targets (None if it has none).
 
@@ -254,15 +257,21 @@ def render_gnmic(model: EnvironmentModel, telemetry: TelemetryIntent, digest: st
     gnmi = telemetry.gnmi
     if gnmi is None or not gnmi.targets.get(model.name):
         return None
+    # One gnmic target (= one gRPC connection) per device AND subscription.
+    # OBSERVED on sonic-vm 202511/1290417 (artifacts/evidence/full-gnmi-2026-11-29/
+    # gnmic-connection-test.txt): with two Subscribe streams on one connection only
+    # one stream is served (the other stays silent); on separate connections both
+    # are. The `source` label is mapped back to the device by `source-device`.
     targets = {
-        name: {
+        f"{name}{GNMIC_TARGET_SEP}{sub.name}": {
             "address": f"{model.devices[name].mgmt_ipv4}:{gnmi.port}",
             "tls-ca": "secrets/pki/ca/ca.crt",
             "tls-cert": f"secrets/pki/clients/{gnmi.client_cert_cn}/client.crt",
             "tls-key": f"secrets/pki/clients/{gnmi.client_cert_cn}/client.key",
-            "subscriptions": [s.name for s in gnmi.subscriptions],
+            "subscriptions": [sub.name],
         }
         for name in sorted(gnmi.targets[model.name])
+        for sub in gnmi.subscriptions
     }
     ports = sorted(
         {i.port for name in gnmi.targets[model.name] for i in model.devices[name].interfaces},
@@ -299,10 +308,25 @@ def render_gnmic(model: EnvironmentModel, telemetry: TelemetryIntent, digest: st
                 # Observed: true turns every APPL_DB value (all strings) into labels
                 # and drops the series; false parses numeric strings.
                 "strings-as-labels": False,
-                "event-processors": ["status-to-number"],
+                "event-processors": ["source-device", "status-to-number"],
             }
         },
         "processors": {
+            # "<device>--<subscription>" (one connection each) -> "<device>".
+            "source-device": {
+                "event-strings": {
+                    "tag-names": ["^source$"],
+                    "transforms": [
+                        {
+                            "replace": {
+                                "apply-on": "value",
+                                "old": f"{GNMIC_TARGET_SEP}[a-z0-9-]+$",
+                                "new": "",
+                            }
+                        }
+                    ],
+                }
+            },
             # APPL_DB status fields are strings; map them to 1/0 for Prometheus.
             "status-to-number": {
                 "event-strings": {
@@ -312,7 +336,7 @@ def render_gnmic(model: EnvironmentModel, telemetry: TelemetryIntent, digest: st
                         {"replace": {"apply-on": "value", "old": "^down$", "new": "0"}},
                     ],
                 }
-            }
+            },
         },
     }
     header = (

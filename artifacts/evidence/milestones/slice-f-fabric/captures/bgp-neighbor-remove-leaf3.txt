@@ -1,0 +1,43 @@
+# probe bgp-neighbor-remove-leaf3 host=172.30.100.23 utc=2026-11-29T10:20:15Z
+$ echo "[{\"op\": \"remove\", \"path\": \"/BGP_NEIGHBOR\"}]" > /tmp/netops360/rmnbr.json; sudo -n config apply-patch -d /tmp/netops360/rmnbr.json 2>&1 | tail -2; time sudo -n config apply-patch /tmp/netops360/rmnbr.json 2>&1 | tail -2
+Patch Applier: localhost patch application completed.
+Patch applied successfully.
+Patch Applier: localhost patch application completed.
+Patch applied successfully.
+
+real	0m3.338s
+user	0m1.835s
+sys	0m0.377s
+[rc=0]
+
+$ sleep 5; vtysh -c "show running-config" | grep -E "^(router bgp|route-map|ip prefix|bgp comm|ipv6 prefix)|neighbor" | head -50; vtysh -c "show running-config" | wc -l
+ip prefix-list DEFAULT_IPV4 seq 5 permit 0.0.0.0/0
+ipv6 prefix-list DEFAULT_IPV6 seq 5 permit ::/0
+route-map ALLOW_LIST_DEPLOYMENT_ID_0_V4 permit 65535
+route-map ALLOW_LIST_DEPLOYMENT_ID_0_V6 permit 65535
+route-map CHECK_IDF_ISOLATION permit 10
+route-map FROM_BGP_PEER_V4 permit 10
+route-map FROM_BGP_PEER_V4 permit 11
+route-map FROM_BGP_PEER_V4 permit 100
+route-map FROM_BGP_PEER_V6 permit 1
+route-map FROM_BGP_PEER_V6 permit 10
+route-map FROM_BGP_PEER_V6 permit 11
+route-map FROM_BGP_PEER_V6 permit 100
+route-map RM_SET_SRC permit 10
+route-map TO_BGP_PEER_V4 permit 100
+route-map TO_BGP_PEER_V6 permit 100
+router bgp 65100
+ neighbor PEER_V4 peer-group
+ neighbor PEER_V6 peer-group
+  neighbor PEER_V4 soft-reconfiguration inbound
+  neighbor PEER_V4 route-map FROM_BGP_PEER_V4 in
+  neighbor PEER_V4 route-map TO_BGP_PEER_V4 out
+  neighbor PEER_V6 soft-reconfiguration inbound
+  neighbor PEER_V6 route-map FROM_BGP_PEER_V6 in
+  neighbor PEER_V6 route-map TO_BGP_PEER_V6 out
+bgp community-list standard allow_list_default_community seq 5 permit no-export
+bgp community-list standard allow_list_default_community seq 10 permit 5060:12345
+95
+
+[rc=0]
+

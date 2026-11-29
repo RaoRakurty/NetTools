@@ -11,7 +11,7 @@ description: >-
   APPL_DB and ASIC_DB (on {leaf} and on the remote leaves), and ping loss; then
   'config interface startup' and measure reconvergence back to 2 paths.
 disruptive: true
-environments: [full]
+environments: [full, full-gnmi]
 params:
   leaf:
     description: leaf whose uplink is shut

@@ -36,9 +36,9 @@ from netops360.incidents.store import IncidentConflictError, IncidentStore
 from netops360.jobs.states import EXIT_FOR_STATE
 from netops360.jobs.store import JobStore, StoreError
 from netops360.lab.generated import GeneratedEnv, load_generated
+from netops360.lab.session import switch_transport
 from netops360.sonic.client import SonicClient
 from netops360.transports.base import RecordingTransport
-from netops360.transports.docker_exec import DockerExecTransport
 
 incidents_app = typer.Typer(no_args_is_help=True, help="Incidents (Slice G).")
 remediation_app = typer.Typer(no_args_is_help=True, help="Remediation plans (Slice G).")
@@ -54,7 +54,7 @@ def _service(settings: Settings, store: JobStore) -> IncidentService:
     def switches(gen: GeneratedEnv, rec: EvidenceRecorder | None) -> dict[str, SonicClient]:
         out = {}
         for d in gen.switches():
-            t = DockerExecTransport(gen.env, d.name)
+            t = switch_transport(gen.env, d)
             out[d.name] = SonicClient(RecordingTransport(t, rec.record_command) if rec else t)
         return out
 

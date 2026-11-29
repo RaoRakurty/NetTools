@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import json
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
 from netops360.config import load_settings
-from netops360.errors import NetOps360Error
+from netops360.errors import NetOps360Error, TransportError
 from netops360.evidence.bundle import EvidenceRecorder
 from netops360.lab.pki import DEFAULT_PKI_DIR, LabPki
 from netops360.telemetry.gnmi import DEFAULT_GNMIC, VERIFIED, GnmiClient
@@ -17,6 +19,7 @@ from netops360.telemetry.gnmi_device import (
     discover_service,
     install_tls,
     restart_gnmi_service,
+    save_config,
     wait_for_server,
 )
 from netops360.telemetry.gnmi_probe import GATE, ProbeConfig, run_probe
@@ -249,6 +252,9 @@ def gnmi_tls_cmd(  # noqa: PLR0917 (typer options)
             client_auth=proc.get("client_auth"),
             listeners=after.listeners,
         )
+        if ok:  # persist only a verified TLS config (saved == running afterwards)
+            save_config(recorded)
+            rec.result("gnmi-tls-persisted", True, device, command="config save -y")
     except NetOps360Error as exc:
         rec.result("gnmi-tls-error", False, device, error=str(exc))
         _err(f"FAIL: {exc}")
@@ -329,21 +335,67 @@ def pki_status(pki_dir: PkiDir = DEFAULT_PKI_DIR) -> None:
 # --------------------------------------------------------------------------- ssh
 
 
+def _node_address(intent_dir: Path, env: str | None, device: str, address: str | None) -> str:
+    """--address, else the mgmt IPv4 of a sonic-vm switch of --env from intent."""
+    if address is not None:
+        return validate_host(address)
+    if env is None:
+        raise ValueError("give --address or --env")
+    from netops360.domain.derive import build_environment  # noqa: PLC0415
+    from netops360.inventory.loader import load_and_validate  # noqa: PLC0415
+
+    model = build_environment(load_and_validate(intent_dir, [env]), env)
+    dev = model.devices.get(device)
+    if dev is None or dev.platform_kind != "sonic-vm":
+        raise ValueError(f"{device} is not a sonic-vm switch of environment {env}")
+    return str(dev.mgmt_ipv4)
+
+
+SshAddressOpt = Annotated[
+    str | None, typer.Option("--address", help="Node mgmt IPv4 (default: from --env intent).")
+]
+SshEnvOpt = Annotated[
+    str | None, typer.Option("--env", help="Environment whose intent gives the address.")
+]
+
+
+_CONNECT_ERRORS = ("Connection refused", "timed out", "Connection reset", "No route to host",
+                   "Connection closed", "kex_exchange_identification")  # fmt: skip
+
+
+def _retry_connect(fn: Callable[[], object], wait_s: int, poll_s: float = 5.0) -> None:
+    deadline = time.monotonic() + wait_s
+    while True:
+        try:
+            fn()
+            return
+        except TransportError as exc:
+            if time.monotonic() >= deadline or not any(e in str(exc) for e in _CONNECT_ERRORS):
+                raise
+        time.sleep(poll_s)
+
+
 @ssh_app.command("bootstrap")
-def ssh_bootstrap(
+def ssh_bootstrap(  # noqa: PLR0917 (typer options)
     device: DeviceOpt,
-    address: Annotated[str, typer.Option("--address", help="Node mgmt IPv4.")],
+    address: SshAddressOpt = None,
+    env: SshEnvOpt = None,
     credentials: Annotated[Path, typer.Option("--credentials")] = DEFAULT_CREDENTIALS,
     identity: Annotated[Path, typer.Option("--identity")] = DEFAULT_IDENTITY,
     known_hosts: Annotated[Path, typer.Option("--known-hosts")] = DEFAULT_KNOWN_HOSTS,
+    intent_dir: IntentDir = Path("intent"),
+    wait_s: Annotated[
+        int, typer.Option("--wait-s", min=0, help="Wait for a booting node's sshd.")
+    ] = 0,
 ) -> None:
     """Install the project SSH key on a node once, using the 0600 credentials file.
 
     The password is read by the SSH_ASKPASS helper; it never appears on a
-    command line, in the environment, or in output.
+    command line, in the environment, or in output. ``--wait-s`` retries only
+    connection-level failures (refused/timeout/reset), never authentication.
     """
     try:
-        host = validate_host(address)
+        host = _node_address(intent_dir, env, device, address)
         creds = FileCredentialProvider(credentials)
         user = creds.username
         key = ensure_keypair(identity)
@@ -359,7 +411,10 @@ def ssh_bootstrap(
             askpass_program=askpass.resolve(),
             options=SshOptions(known_hosts=known_hosts),
         )
-        bootstrap_authorized_key(pw_transport, key.with_suffix(".pub").read_text())
+        _retry_connect(
+            lambda: bootstrap_authorized_key(pw_transport, key.with_suffix(".pub").read_text()),
+            wait_s,
+        )
         key_transport = SSHTransport(
             device, host, user, identity_file=key, options=SshOptions(known_hosts=known_hosts)
         )
@@ -374,10 +429,18 @@ def ssh_bootstrap(
 
 @ssh_app.command("forget")
 def ssh_forget(
-    address: Annotated[str, typer.Option("--address")],
+    address: SshAddressOpt = None,
+    env: SshEnvOpt = None,
+    device: Annotated[str | None, typer.Option("--device")] = None,
     known_hosts: Annotated[Path, typer.Option("--known-hosts")] = DEFAULT_KNOWN_HOSTS,
+    intent_dir: IntentDir = Path("intent"),
 ) -> None:
     """Drop a node's pinned host key after a deliberate redeploy."""
+    try:
+        address = _node_address(intent_dir, env, device or "", address)
+    except (ValueError, NetOps360Error) as exc:
+        _err(f"usage: {exc}")
+        raise typer.Exit(EXIT_USAGE) from None
     removed = forget_host_key(address, known_hosts)
     typer.echo(f"{'removed' if removed else 'no entry for'} {address} in {known_hosts}")
 

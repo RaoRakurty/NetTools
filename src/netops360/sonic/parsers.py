@@ -76,9 +76,14 @@ def parse_supervisorctl_status(text: str) -> dict[str, str]:
 
 
 def parse_redis_hgetall(text: str) -> dict[str, str]:
-    """redis-cli (non-tty) HGETALL output: alternating field/value lines."""
+    """redis-cli (non-tty) HGETALL output: alternating field/value lines.
+
+    A trailing empty line is dropped only when it makes the count odd (empty reply
+    for a missing key). An even count ending in "" is a real empty value: OBSERVED on
+    sonic-vm, APPL_DB PORT_TABLE:<port> ends with ``description`` = "".
+    """
     lines = text.splitlines()
-    if lines and lines[-1] == "":
+    if len(lines) % 2 and lines[-1] == "":
         lines = lines[:-1]
     if len(lines) % 2:
         raise CommandError(f"odd number of lines in HGETALL output ({len(lines)})")

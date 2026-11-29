@@ -45,7 +45,7 @@ def test_full_gnmi_env_runs_leaf3_as_sonic_vm(bundle: IntentBundle) -> None:
     exp, exp_full = (json.loads(f["validation/expectations.json"]) for f in (files, full))
     assert {**exp, "environment": "full"} == exp_full
     gnmic = yaml.safe_load(files["telemetry/gnmic.yml"])
-    assert set(gnmic["targets"]) == {"leaf3"}
+    assert set(gnmic["targets"]) == {"leaf3--port-status", "leaf3--port-counters"}
     assert gnmi_targets_of(bundle) == {"full-gnmi": ["leaf3"]}
 
 

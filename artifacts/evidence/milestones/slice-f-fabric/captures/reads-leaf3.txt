@@ -1,0 +1,103 @@
+# probe reads-leaf3 host=172.30.100.23 utc=2026-11-29T10:22:25Z
+$ for c in database swss syncd bgp; do echo "## $c"; docker exec $c supervisorctl status; done
+## database
+dependent-startup                EXITED    Nov 29 10:16 AM
+flushdb                          EXITED    Nov 29 10:21 AM
+redis                            RUNNING   pid 49, uptime 0:05:45
+redis_bmp                        RUNNING   pid 50, uptime 0:05:45
+rsyslogd                         RUNNING   pid 90, uptime 0:05:43
+supervisor-proc-exit-listener    RUNNING   pid 89, uptime 0:05:43
+## swss
+buffermgrd                       RUNNING   pid 123, uptime 0:05:13
+coppmgrd                         RUNNING   pid 93, uptime 0:05:20
+countersyncd                     RUNNING   pid 130, uptime 0:05:13
+dependent-startup                EXITED    Nov 29 10:17 AM
+enable_counters                  EXITED    Nov 29 10:20 AM
+fabricmgrd                       RUNNING   pid 121, uptime 0:05:13
+fdbsyncd                         RUNNING   pid 128, uptime 0:05:13
+gearsyncd                        EXITED    Nov 29 10:17 AM
+intfmgrd                         RUNNING   pid 119, uptime 0:05:13
+nbrmgrd                          RUNNING   pid 126, uptime 0:05:13
+neighsyncd                       RUNNING   pid 117, uptime 0:05:13
+orchagent                        RUNNING   pid 54, uptime 0:05:22
+portmgrd                         RUNNING   pid 122, uptime 0:05:13
+portsyncd                        RUNNING   pid 51, uptime 0:05:25
+restore_neighbors                EXITED    Nov 29 10:17 AM
+rsyslogd                         RUNNING   pid 46, uptime 0:05:27
+supervisor-proc-exit-listener    RUNNING   pid 43, uptime 0:05:29
+swssconfig                       EXITED    Nov 29 10:17 AM
+tunnelmgrd                       RUNNING   pid 129, uptime 0:05:13
+vlanmgrd                         RUNNING   pid 118, uptime 0:05:13
+vrfmgrd                          RUNNING   pid 125, uptime 0:05:13
+vxlanmgrd                        RUNNING   pid 127, uptime 0:05:13
+## syncd
+dependent-startup                EXITED    Nov 29 10:17 AM
+rsyslogd                         RUNNING   pid 17, uptime 0:05:26
+start                            EXITED    Nov 29 10:17 AM
+supervisor-proc-exit-listener    RUNNING   pid 14, uptime 0:05:27
+syncd                            RUNNING   pid 24, uptime 0:05:23
+## bgp
+bgpcfgd                          RUNNING   pid 61, uptime 0:03:33
+bgpd                             RUNNING   pid 54, uptime 0:03:33
+bgpmon                           RUNNING   pid 62, uptime 0:03:33
+dependent-startup                EXITED    Nov 29 10:18 AM
+fpmsyncd                         RUNNING   pid 63, uptime 0:03:32
+mgmtd                            RUNNING   pid 37, uptime 0:03:34
+rsyslogd                         RUNNING   pid 33, uptime 0:03:34
+staticd                          RUNNING   pid 53, uptime 0:03:33
+staticroutebfd                   RUNNING   pid 64, uptime 0:03:32
+supervisor-proc-exit-listener    RUNNING   pid 30, uptime 0:03:35
+vtysh_b                          EXITED    Nov 29 10:18 AM
+zebra                            RUNNING   pid 38, uptime 0:03:34
+zsocket                          EXITED    Nov 29 10:18 AM
+
+[rc=3]
+
+$ printf "ip prefix-list NETOPS_PROBE seq 5 permit 10.99.0.0/24\n" | vtysh -f /dev/stdin; echo rc=$?; vtysh -c "show running-config" | grep NETOPS_PROBE; printf "no ip prefix-list NETOPS_PROBE seq 5 permit 10.99.0.0/24\n" | vtysh -f /dev/stdin; echo rc=$?; vtysh -c "show running-config" | grep -c NETOPS_PROBE
+[449|mgmtd] sending configuration
+[450|zebra] sending configuration
+[456|bgpd] sending configuration
+[466|staticd] sending configuration
+Waiting for children to finish applying config...
+rc=0
+ip prefix-list NETOPS_PROBE seq 5 permit 10.99.0.0/24
+[484|mgmtd] sending configuration
+[485|zebra] sending configuration
+[491|bgpd] sending configuration
+[501|staticd] sending configuration
+Waiting for children to finish applying config...
+rc=0
+0
+[450|zebra] done
+[466|staticd] done
+[456|bgpd] done
+[449|mgmtd] done
+[485|zebra] done
+[484|mgmtd] done
+[491|bgpd] done
+[501|staticd] done
+[rc=1]
+
+$ docker exec bgp sha256sum /etc/frr/frr.conf; sha256sum /etc/sonic/config_db.json; ls -ld /etc/sonic/frr
+49ab9850b640a3889139cdb72354e3122ae2736b1ff9e329c79dc8c618021334  /etc/frr/frr.conf
+2dbac4385f8ad9e5a166989aaed1ac36ae373b4b56ec9a939f3331cdcc631aaa  /etc/sonic/config_db.json
+drwxr-x--- 1 300 300 4096 Nov 29 10:18 /etc/sonic/frr
+
+[rc=0]
+
+$ sudo -n config apply-patch --help >/dev/null; echo sudo-help-rc=$?; config apply-patch --help > /dev/null; echo nosudo-help-rc=$?
+sudo-help-rc=0
+nosudo-help-rc=1
+Root privileges are required for this operation
+[rc=0]
+
+$ ps -eo args | grep -E "bgpcfgd|frrcfgd|telemetry|gnmi" | grep -v grep
+/bin/bash /usr/local/bin/gnmi.sh wait
+/bin/bash /usr/bin/gnmi.sh wait
+docker-rs wait gnmi
+/usr/bin/supervisor-proc-exit-listener-rs --container-name gnmi
+/usr/sbin/telemetry -logtostderr --noTLS --port 8080 --allow_no_client_auth -v=2 --threshold 100 --idle_conn_duration 5
+/usr/bin/python3 /usr/local/bin/bgpcfgd
+
+[rc=0]
+

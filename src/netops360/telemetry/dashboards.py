@@ -425,6 +425,29 @@ def device_health() -> Builder:
         desc="Wall time of each device's poll (per-device timeout 10 s).",
         unit="s",
     )
+    b.table(
+        "gNMI port status (sonic-vm, streamed)",
+        f"netops:gnmi_interface_oper_up{{{DEV}}}",
+        desc="APPL_DB PORT_TABLE oper_status streamed over mutual-TLS gNMI (gnmic, SAMPLE 10 s); "
+        "only gNMI targets (sonic-vm) appear. Compare with the polled view above.",
+        mappings=UP_MAPPINGS,
+    )
+    b.timeseries(
+        "gNMI port counters bits/s (sonic-vm, streamed)",
+        [
+            target(
+                f"rate(netops:gnmi_interface_in_octets{{{DEV}}}[2m]) * 8",
+                "rx {{device}} {{interface}}",
+            ),
+            target(
+                f"rate(netops:gnmi_interface_out_octets{{{DEV}}}[2m]) * 8",
+                "tx {{device}} {{interface}}",
+            ),
+        ],
+        desc="COUNTERS_DB SAI_PORT_STAT_IF_IN/OUT_OCTETS over gNMI (ON_CHANGE); virtual "
+        "switch counters, no ASIC claims. An idle port drops out after 60 s (gnmic expiration).",
+        unit="bps",
+    )
     return b
 
 

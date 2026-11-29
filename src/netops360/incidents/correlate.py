@@ -28,6 +28,8 @@ TELEMETRY_ALERTS = frozenset(
         "NetOpsExporterDown",
         "NetOpsCollectionErrors",
         "NetOpsMonitoringTargetDown",
+        "NetOpsGnmiCollectorDown",
+        "NetOpsGnmiStreamSilent",
     }
 )
 AUTOMATION_ALERTS = frozenset(
@@ -87,7 +89,11 @@ def domain_for(gen: GeneratedEnv, labels: dict[str, str]) -> Domain:
     name = labels.get("alertname", "")
     device = labels.get("device", "")
     if name in TELEMETRY_ALERTS:
-        scope = device or ("exporter" if name == "NetOpsExporterDown" else "monitoring")
+        scope = device or {
+            "NetOpsExporterDown": "exporter",
+            "NetOpsGnmiCollectorDown": "gnmi",
+            "NetOpsGnmiStreamSilent": "gnmi",
+        }.get(name, "monitoring")
         return Domain(
             f"telemetry:{scope}",
             "telemetry",

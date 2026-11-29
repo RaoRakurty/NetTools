@@ -193,6 +193,15 @@ def install_tls(
     }
 
 
+def save_config(transport: Transport) -> CommandResult:
+    """Persist CONFIG_DB (``config save -y``) so mutual TLS survives a reload/reboot.
+
+    Without it /etc/sonic/config_db.json keeps no GNMI tables and the next config
+    load brings back the plaintext, unauthenticated default listener.
+    """
+    return transport.run(sudo(["config", "save", "-y"]), timeout=180).check()
+
+
 def restart_gnmi_service(transport: Transport) -> CommandResult:
     """``systemctl restart gnmi`` after resetting the start-rate counter (burst 3/1200 s)."""
     transport.run(sudo(["systemctl", "reset-failed", "gnmi"]))
