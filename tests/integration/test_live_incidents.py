@@ -67,16 +67,19 @@ def gen() -> GeneratedEnv:
 
 @pytest.fixture(scope="module")
 def api() -> httpx.Client:
+    if not HEADER.is_file():
+        pytest.skip(f"agent token header file {HEADER} missing")
+    headers = _header(HEADER)
     try:
-        r = httpx.get(f"{API}/ready", timeout=5)
+        # /ready returns check details only to authenticated callers (threat model F6)
+        r = httpx.get(f"{API}/ready", headers=headers, timeout=5)
     except httpx.HTTPError as exc:
         pytest.skip(f"NetOps360 API not reachable at {API}: {exc}")
     ready = r.json()
-    if not ready.get("ready") or ready["checks"].get("worker_heartbeat_age_s") in (None,):
+    checks = ready.get("checks") or {}
+    if not ready.get("ready") or checks.get("worker_heartbeat_age_s") is None:
         pytest.skip(f"API not ready or no worker running: {ready}")
-    if not HEADER.is_file():
-        pytest.skip(f"agent token header file {HEADER} missing")
-    return httpx.Client(base_url=API, headers=_header(HEADER), timeout=120)
+    return httpx.Client(base_url=API, headers=headers, timeout=120)
 
 
 def test_webhook_replay_of_a_real_delivery_is_a_noop(api: httpx.Client) -> None:

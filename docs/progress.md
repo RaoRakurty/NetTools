@@ -2,6 +2,27 @@
 
 Newest entry first. Each entry covers: current slice, completed work, test results, blockers, next smallest step, uncommitted work.
 
+## 2026-11-29 (late night) — On GitHub: CI/CD live, v0.1.0 released
+
+- **GitHub:** the branch was pushed; PR #1 merged (rebase) after all 10 required checks passed and the CodeQL triage (8 fixed in code, 53 dismissed with reasons by the owner). PR #2 demonstrated a drift block and was closed. PR #3 added `docs/cicd.md`. Commits carry only the owner's identity.
+- **Repo settings:**
+  - branch protection on `main`: 10 strict required checks, PR required, conversation resolution, linear history, no force-push or deletion;
+  - Dependabot alerts and security updates;
+  - secret scanning with push protection.
+- **Release `v0.1.0`:** `release.yml` run 46284326537 built the artifacts with SLSA v1 provenance per asset, verified locally (checksums + attestation API), then published as a GitHub Release.
+- **Final regression** (live, `full-gnmi`):
+  - validation 50/50, evidence verified;
+  - live pytest passing after fixing a regression from F6 (`test_live_incidents` read `/ready` detail without a token);
+  - telemetry stack recreated with compose limits; Grafana runs as 472:472 with no permission errors; 6/6 targets up, only Watchdog firing.
+- **Not enabled by choice:** live-lab self-hosted runner and the `lab` environment (F4).
+- **Housekeeping (owner decisions):**
+  - `.claude/settings.json` adopted (permissions only; hooks not adopted);
+  - passwords: owner's call, no action;
+  - demo API tokens kept;
+  - leftover job `f12d934c…` had already expired to STALE by itself;
+  - merged and stale local branches deleted.
+- **Open:** nothing blocking. The live-lab runner is optional (F4).
+
 ## 2026-11-29 (night) — Slice F in-fabric done; security fixes in progress
 
 - **Commits since the last entry:**
