@@ -1,0 +1,206 @@
+"""``netops lab ...`` and ``netops evidence ...`` commands (Slice B)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from netops360.errors import NetOps360Error, RecoveryRequiredError
+from netops360.evidence.bundle import EvidenceRecorder, verify_bundle
+from netops360.lab.bootstrap import run_bootstrap
+from netops360.lab.generated import GeneratedEnv, load_generated
+from netops360.lab.lifecycle import Lab, check_host_resources, clab_runner, read_host_resources
+from netops360.lab.session import make_clients, new_recorder
+from netops360.validation.live import LiveContext, bgp_established, check_services
+from netops360.validation.suite import run_validation
+
+EXIT_FAILED = 1
+EXIT_LAB = 4
+EXIT_RECOVERY = 5
+
+lab_app = typer.Typer(no_args_is_help=True, help="Containerlab lifecycle, bootstrap, validation.")
+evidence_app = typer.Typer(no_args_is_help=True, help="Evidence bundles.")
+
+EnvOpt = Annotated[str, typer.Option("--env", help="Environment name.")]
+IntentDir = Annotated[Path, typer.Option("--intent-dir")]
+GenDir = Annotated[Path, typer.Option("--generated-dir")]
+EvidenceDir = Annotated[Path, typer.Option("--evidence-dir")]
+
+
+def _err(msg: str) -> None:
+    typer.echo(msg, err=True)
+
+
+def _load(intent_dir: Path, generated_dir: Path, env: str) -> GeneratedEnv:
+    try:
+        return load_generated(intent_dir, generated_dir, env)
+    except NetOps360Error as exc:
+        _err(f"FAIL CLOSED: {exc}")
+        raise typer.Exit(EXIT_LAB) from None
+
+
+def _require_running(lab: Lab, gen: GeneratedEnv) -> None:
+    _, missing = lab.running_devices(sorted(gen.devices))
+    if missing:
+        _err(f"lab {lab.name} is not running (missing: {', '.join(missing)}); run 'netops lab up'")
+        raise typer.Exit(EXIT_LAB)
+
+
+def _recorded_run(
+    gen: GeneratedEnv,
+    evidence_dir: Path,
+    operation: str,
+    body: Callable[[EvidenceRecorder], bool],
+) -> None:
+    rec = new_recorder(gen, evidence_dir, operation)
+    status, code = "failed", EXIT_FAILED
+    try:
+        ok = body(rec)
+        status, code = ("passed", 0) if ok else ("failed", EXIT_FAILED)
+    except RecoveryRequiredError as exc:
+        rec.result("recovery-required", False, error=str(exc))
+        status, code = "recovery-required", EXIT_RECOVERY
+        _err(f"RECOVERY_REQUIRED: {exc}")
+    except NetOps360Error as exc:
+        rec.result("error", False, error=f"{type(exc).__name__}: {exc}")
+        _err(f"FAILED: {type(exc).__name__}: {exc}")
+    finally:
+        path = rec.finalize(status)
+        typer.echo(f"evidence bundle: {path} (status {status})")
+    if code:
+        raise typer.Exit(code)
+
+
+@lab_app.command("up")
+def lab_up(
+    env: EnvOpt = "minimal",
+    intent_dir: IntentDir = Path("intent"),
+    generated_dir: GenDir = Path("artifacts/generated"),
+) -> None:
+    """Deploy the generated topology (fails closed if stale or the host is busy)."""
+    gen = _load(intent_dir, generated_dir, env)
+    lab = Lab(Path.cwd(), env, clab_runner)
+    try:
+        running, missing = lab.running_devices(sorted(gen.devices))
+        if not missing:
+            typer.echo(f"lab {lab.name} already running ({len(running)} nodes); not redeploying")
+            return
+        if running:
+            raise NetOps360Error(
+                f"lab {lab.name} partially running ({running}); run 'netops lab down' first"
+            )
+        res = read_host_resources()
+        check_host_resources(res)
+        typer.echo(f"host ok: load1={res.load1:.2f} MemAvailable={res.mem_available_gib:.1f} GiB")
+        lab.deploy(gen)
+    except NetOps360Error as exc:
+        _err(f"FAIL CLOSED: {exc}")
+        raise typer.Exit(EXIT_LAB) from None
+    typer.echo(f"deployed {lab.name} from {lab.topology}")
+    for row in lab.status():
+        typer.echo(f"  {row['name']:<32} {row['state']:<8} {row['status']}")
+
+
+@lab_app.command("status")
+def lab_status(env: EnvOpt = "minimal") -> None:
+    """Show the lab's containers (exit 1 unless all are running)."""
+    lab = Lab(Path.cwd(), env, clab_runner)
+    try:
+        rows = lab.status()
+    except NetOps360Error as exc:
+        _err(str(exc))
+        raise typer.Exit(EXIT_LAB) from None
+    if not rows:
+        typer.echo(f"lab {lab.name}: not deployed")
+        raise typer.Exit(EXIT_FAILED)
+    for row in rows:
+        typer.echo(f"{row['name']:<32} {row['state']:<8} {row['status']:<24} {row['image']}")
+    if any(r["state"] != "running" for r in rows):
+        raise typer.Exit(EXIT_FAILED)
+
+
+@lab_app.command("health")
+def lab_health(
+    env: EnvOpt = "minimal",
+    intent_dir: IntentDir = Path("intent"),
+    generated_dir: GenDir = Path("artifacts/generated"),
+) -> None:
+    """Quick read-only health: services and BGP sessions on every switch."""
+    gen = _load(intent_dir, generated_dir, env)
+    lab = Lab(Path.cwd(), env, clab_runner)
+    _require_running(lab, gen)
+    switches, _ = make_clients(gen, None)
+    ok = True
+    for name, c in sorted(switches.items()):
+        for r in (check_services(c), bgp_established(c, gen.expectations["bgp"]["devices"][name])):
+            ok &= r.passed
+            typer.echo(f"[{'PASS' if r.passed else 'FAIL'}] {r.name:<20} {name} {r.detail}")
+    if not ok:
+        raise typer.Exit(EXIT_FAILED)
+
+
+@lab_app.command("down")
+def lab_down(env: EnvOpt = "minimal") -> None:
+    """Destroy this project's lab only (containerlab destroy --cleanup)."""
+    lab = Lab(Path.cwd(), env, clab_runner)
+    try:
+        lab.destroy()
+    except NetOps360Error as exc:
+        _err(f"FAILED: {exc}")
+        raise typer.Exit(EXIT_LAB) from None
+    typer.echo(f"destroyed {lab.name}")
+
+
+@lab_app.command("bootstrap")
+def lab_bootstrap(
+    env: EnvOpt = "minimal",
+    intent_dir: IntentDir = Path("intent"),
+    generated_dir: GenDir = Path("artifacts/generated"),
+    evidence_dir: EvidenceDir = Path("artifacts/evidence"),
+) -> None:
+    """Apply intent to a deployed lab (GCU + FRR), persist, verify; writes evidence."""
+    gen = _load(intent_dir, generated_dir, env)
+    _require_running(Lab(Path.cwd(), env, clab_runner), gen)
+
+    def body(rec: EvidenceRecorder) -> bool:
+        switches, hosts = make_clients(gen, rec)
+        return run_bootstrap(gen, switches, hosts, rec, echo=typer.echo)
+
+    _recorded_run(gen, evidence_dir, "lab-bootstrap", body)
+
+
+@lab_app.command("validate")
+def lab_validate(
+    env: EnvOpt = "minimal",
+    bypass: Annotated[bool, typer.Option("--bypass/--no-bypass")] = True,
+    intent_dir: IntentDir = Path("intent"),
+    generated_dir: GenDir = Path("artifacts/generated"),
+    evidence_dir: EvidenceDir = Path("artifacts/evidence"),
+) -> None:
+    """Run the live validation suite (incl. management-bypass negative test)."""
+    gen = _load(intent_dir, generated_dir, env)
+    _require_running(Lab(Path.cwd(), env, clab_runner), gen)
+
+    def body(rec: EvidenceRecorder) -> bool:
+        switches, hosts = make_clients(gen, rec)
+        rec.limitation("minimal env has one spine: ECMP is not exercised (Slice C)")
+        return run_validation(
+            LiveContext(gen, switches, hosts, rec), echo=typer.echo, bypass=bypass
+        )
+
+    _recorded_run(gen, evidence_dir, "lab-validate", body)
+
+
+@evidence_app.command("verify")
+def evidence_verify(bundle: Annotated[Path, typer.Argument(help="Bundle directory.")]) -> None:
+    """Recompute every file hash in an evidence bundle (exit 1 on any mismatch)."""
+    problems = verify_bundle(bundle)
+    if problems:
+        _err(f"evidence bundle {bundle} FAILED verification:")
+        for p in problems:
+            _err(f"  {p}")
+        raise typer.Exit(EXIT_FAILED)
+    typer.echo(f"evidence bundle {bundle} verified OK")

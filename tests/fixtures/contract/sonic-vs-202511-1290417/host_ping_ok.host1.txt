@@ -1,0 +1,8 @@
+PING 192.168.20.10 (192.168.20.10) from 192.168.10.10: 56 data bytes
+64 bytes from 192.168.20.10: seq=0 ttl=61 time=0.440 ms
+64 bytes from 192.168.20.10: seq=1 ttl=61 time=1.046 ms
+64 bytes from 192.168.20.10: seq=2 ttl=61 time=1.306 ms
+
+--- 192.168.20.10 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 0.440/0.930/1.306 ms

@@ -1,0 +1,63 @@
+
+=== dry-run
+
+Error: Validate json patch: [{'op': 'add', 'path': '/LOOPBACK_INTERFACE', 'value': {}}, {'op': 'add', 'path': '/LOOPBACK_INTERFACE', 'value': {'Loopback0': {}, 'Loopback0|10.255.0.11/32': {}}}, {'op': 'add', 'path': '/INTERFACE', 'value': {}}, {'op': 'add', 'path': '/INTERFACE', 'value': {'Ethernet0': {}, 'Ethernet0|10.0.0.1/31': {}, 'Ethernet4': {}, 'Ethernet4|10.0.0.3/31': {}}}, {'op': 'add', 'path': '/PORT/Ethernet0/admin_status', 'value': 'up'}, {'op': 'add', 'path': '/PORT/Ethernet4/admin_status', 'value': 'up'}] failed due to: Data Loading Failed
+Value "switch" does not satisfy the constraint "chassis-packet|fabric|npu|voq|dpu|dummy-sup" (range, length, or pattern).
+sonic_yang(3):Data Loading Failed:Value "switch" does not satisfy the constraint "chassis-packet|fabric|npu|voq|dpu|dummy-sup" (range, length, or pattern).
+=== apply
+Usage: config apply-patch [OPTIONS] PATCH_FILE_PATH
+Try 'config apply-patch -h' for help.
+
+Error: Validate json patch: [{'op': 'add', 'path': '/LOOPBACK_INTERFACE', 'value': {}}, {'op': 'add', 'path': '/LOOPBACK_INTERFACE', 'value': {'Loopback0': {}, 'Loopback0|10.255.0.11/32': {}}}, {'op': 'add', 'path': '/INTERFACE', 'value': {}}, {'op': 'add', 'path': '/INTERFACE', 'value': {'Ethernet0': {}, 'Ethernet0|10.0.0.1/31': {}, 'Ethernet4': {}, 'Ethernet4|10.0.0.3/31': {}}}, {'op': 'add', 'path': '/PORT/Ethernet0/admin_status', 'value': 'up'}, {'op': 'add', 'path': '/PORT/Ethernet4/admin_status', 'value': 'up'}] failed due to: Data Loading Failed
+Value "switch" does not satisfy the constraint "chassis-packet|fabric|npu|voq|dpu|dummy-sup" (range, length, or pattern).
+sonic_yang(3):Data Loading Failed:Value "switch" does not satisfy the constraint "chassis-packet|fabric|npu|voq|dpu|dummy-sup" (range, length, or pattern).
+
+real	0m0.729s
+user	0m0.676s
+sys	0m0.052s
+=== CONFIG_DB
+
+
+=== APPL_DB INTF
+
+=== kernel
+Ethernet0        DOWN           
+Ethernet4        DOWN           
+Ethernet24       DOWN           
+Ethernet28       DOWN           
+Ethernet36       DOWN           
+Ethernet32       DOWN           
+Ethernet40       DOWN           
+Ethernet44       DOWN           
+Ethernet8        DOWN           
+Ethernet12       DOWN           
+Ethernet20       DOWN           
+Ethernet16       DOWN           
+Ethernet52       DOWN           
+Ethernet48       DOWN           
+Ethernet56       DOWN           
+Ethernet60       DOWN           
+Ethernet68       DOWN           
+Ethernet64       DOWN           
+Ethernet72       DOWN           
+Ethernet76       DOWN           
+Ethernet104      DOWN           
+Ethernet108      DOWN           
+Ethernet116      DOWN           
+Ethernet112      DOWN           
+Ethernet124      DOWN           
+Ethernet120      DOWN           
+Ethernet84       DOWN           
+Ethernet80       DOWN           
+Ethernet88       DOWN           
+Ethernet92       DOWN           
+Ethernet100      DOWN           
+Ethernet96       DOWN           
+=== checkpoint
+Config Rollbacker: Config checkpoint completed.
+Checkpoint created successfully.
+    "netops-probe"
+]
+=== save
+Running command: /usr/local/bin/sonic-cfggen -d --print-data > /etc/sonic/config_db.json
+saved INTERFACE []

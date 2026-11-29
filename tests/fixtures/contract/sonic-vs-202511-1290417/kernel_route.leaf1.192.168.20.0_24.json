@@ -1,0 +1,1 @@
+[{"dst":"192.168.20.0/24","nhid":29,"gateway":"10.0.0.0","dev":"Ethernet0","protocol":"bgp","metric":20,"flags":[]}]

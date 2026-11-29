@@ -25,3 +25,9 @@ tmp/
 
 # Network device backups
 backups/
+
+# NetOps360 evidence: routine run bundles stay local; curated evidence is committed
+artifacts/evidence/*
+!artifacts/evidence/host-baseline/
+!artifacts/evidence/probe-2026-11-29/
+!artifacts/evidence/milestones/

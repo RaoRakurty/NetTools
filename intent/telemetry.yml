@@ -1,0 +1,14 @@
+# Telemetry intent. Only polling is described now (gNMI is Slice F).
+schema_version: 1
+
+polling:
+  # Project choice: one polling exporter runs on the lab host (port 9180, see
+  # docs/environment.md) and polls each switch; Prometheus uses the
+  # multi-target exporter pattern, so file_sd targets are switch mgmt IPs.
+  exporter_listen: 127.0.0.1
+  exporter_port: 9180
+  scrape_interval_seconds: 15
+  # Every switch of the fabric. Per environment, the effective targets are the
+  # selected switches; every selected switch must be listed here, and every
+  # target must exist in the fabric inventory.
+  targets: [spine1, spine2, leaf1, leaf2, leaf3]

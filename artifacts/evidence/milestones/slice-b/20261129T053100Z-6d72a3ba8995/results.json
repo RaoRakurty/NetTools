@@ -1,0 +1,569 @@
+{
+  "checks": [
+    {
+      "check": "readiness-gate",
+      "detail": {
+        "missing_ports": [],
+        "port_init_done": true,
+        "ready": true,
+        "services_not_running": []
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "readiness-gate",
+      "detail": {
+        "missing_ports": [],
+        "port_init_done": true,
+        "ready": true,
+        "services_not_running": []
+      },
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "readiness-gate",
+      "detail": {
+        "missing_ports": [],
+        "port_init_done": true,
+        "ready": true,
+        "services_not_running": []
+      },
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "running-vs-intended",
+      "detail": {
+        "config_db_patch": [],
+        "frr_delta": []
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "running-vs-intended",
+      "detail": {
+        "config_db_patch": [],
+        "frr_delta": []
+      },
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "running-vs-intended",
+      "detail": {
+        "config_db_patch": [],
+        "frr_delta": []
+      },
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "bgp-established",
+      "detail": {
+        "peers": [
+          {
+            "peer_device": "spine1",
+            "peer_ip": "10.0.0.0",
+            "pfx_rcd": 0,
+            "remote_as": 65000,
+            "state": "Established"
+          }
+        ],
+        "unexpected": []
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "bgp-established",
+      "detail": {
+        "peers": [
+          {
+            "peer_device": "spine1",
+            "peer_ip": "10.0.0.2",
+            "pfx_rcd": 0,
+            "remote_as": 65000,
+            "state": "Established"
+          }
+        ],
+        "unexpected": []
+      },
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "bgp-established",
+      "detail": {
+        "peers": [
+          {
+            "peer_device": "leaf1",
+            "peer_ip": "10.0.0.1",
+            "pfx_rcd": 0,
+            "remote_as": 65001,
+            "state": "Established"
+          },
+          {
+            "peer_device": "leaf2",
+            "peer_ip": "10.0.0.3",
+            "pfx_rcd": 0,
+            "remote_as": 65002,
+            "state": "Established"
+          }
+        ],
+        "unexpected": []
+      },
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "host-data-interface",
+      "detail": {
+        "addresses": [
+          "lo 127.0.0.1/8",
+          "eth0 172.30.100.31/24",
+          "eth1 192.168.10.10/24"
+        ],
+        "data_ip_present": true,
+        "default_via_leaf_on_data_if": true,
+        "eth0_only_connected_mgmt": true,
+        "routes": [
+          "default via 192.168.10.1 dev eth1",
+          "172.30.100.0/24 via None dev eth0",
+          "192.168.10.0/24 via None dev eth1"
+        ]
+      },
+      "device": "host1",
+      "passed": true
+    },
+    {
+      "check": "host-data-interface",
+      "detail": {
+        "addresses": [
+          "lo 127.0.0.1/8",
+          "eth0 172.30.100.32/24",
+          "eth1 192.168.20.10/24"
+        ],
+        "data_ip_present": true,
+        "default_via_leaf_on_data_if": true,
+        "eth0_only_connected_mgmt": true,
+        "routes": [
+          "default via 192.168.20.1 dev eth1",
+          "172.30.100.0/24 via None dev eth0",
+          "192.168.20.0/24 via None dev eth1"
+        ]
+      },
+      "device": "host2",
+      "passed": true
+    }
+  ],
+  "steps": [
+    {
+      "detail": {},
+      "device": "leaf1",
+      "status": "applied",
+      "step": "start-bgpd",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "removed_value": "switch"
+      },
+      "device": "leaf1",
+      "status": "applied",
+      "step": "gcu-normalize-switch-type",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "checkpoint": "netops360-pre-6d72a3ba8995",
+        "patch": [
+          {
+            "op": "add",
+            "path": "/LOOPBACK_INTERFACE",
+            "value": {
+              "Loopback0": {},
+              "Loopback0|10.255.0.11/32": {}
+            }
+          },
+          {
+            "op": "add",
+            "path": "/INTERFACE",
+            "value": {
+              "Ethernet0": {},
+              "Ethernet0|10.0.0.1/31": {},
+              "Ethernet8": {},
+              "Ethernet8|192.168.10.1/24": {}
+            }
+          },
+          {
+            "op": "add",
+            "path": "/PORT/Ethernet0/admin_status",
+            "value": "up"
+          },
+          {
+            "op": "add",
+            "path": "/PORT/Ethernet8/admin_status",
+            "value": "up"
+          }
+        ],
+        "remaining_after_apply": []
+      },
+      "device": "leaf1",
+      "status": "applied",
+      "step": "gcu-apply-config-db",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "delta": [
+          "ip prefix-list DEFAULT_ROUTE seq 10 permit 0.0.0.0/0",
+          "ip prefix-list FABRIC_P2P seq 10 permit 10.0.0.0/24 ge 31",
+          "ip prefix-list HOST_SUBNETS seq 10 permit 192.168.10.0/24",
+          "ip prefix-list HOST_SUBNETS seq 20 permit 192.168.20.0/24",
+          "ip prefix-list HOST_SUBNETS seq 30 permit 192.168.30.0/24",
+          "ip prefix-list LOOPBACKS seq 10 permit 10.255.0.0/24 ge 32",
+          "ip prefix-list MGMT seq 10 permit 172.30.100.0/24 le 32",
+          "route-map FABRIC-EXPORT deny 10",
+          " match ip address prefix-list MGMT",
+          "exit",
+          "route-map FABRIC-EXPORT deny 20",
+          " match ip address prefix-list DEFAULT_ROUTE",
+          "exit",
+          "route-map FABRIC-EXPORT deny 30",
+          " match ip address prefix-list FABRIC_P2P",
+          "exit",
+          "route-map FABRIC-EXPORT permit 40",
+          " match ip address prefix-list LOOPBACKS",
+          "exit",
+          "route-map FABRIC-EXPORT permit 50",
+          " match ip address prefix-list HOST_SUBNETS",
+          "exit",
+          "route-map FABRIC-EXPORT deny 65535",
+          "exit",
+          "route-map FABRIC-IMPORT deny 10",
+          " match ip address prefix-list MGMT",
+          "exit",
+          "route-map FABRIC-IMPORT deny 20",
+          " match ip address prefix-list DEFAULT_ROUTE",
+          "exit",
+          "route-map FABRIC-IMPORT deny 30",
+          " match ip address prefix-list FABRIC_P2P",
+          "exit",
+          "route-map FABRIC-IMPORT permit 40",
+          " match ip address prefix-list LOOPBACKS",
+          "exit",
+          "route-map FABRIC-IMPORT permit 50",
+          " match ip address prefix-list HOST_SUBNETS",
+          "exit",
+          "route-map FABRIC-IMPORT deny 65535",
+          "exit",
+          "router bgp 65001",
+          " bgp router-id 10.255.0.11",
+          " neighbor 10.0.0.0 remote-as 65000",
+          " neighbor 10.0.0.0 description spine1:Ethernet0",
+          " address-family ipv4 unicast",
+          "  network 10.255.0.11/32",
+          "  network 192.168.10.0/24",
+          "  neighbor 10.0.0.0 route-map FABRIC-IMPORT in",
+          "  neighbor 10.0.0.0 route-map FABRIC-EXPORT out",
+          "  maximum-paths 8",
+          " exit-address-family",
+          "exit"
+        ],
+        "remaining_after_apply": []
+      },
+      "device": "leaf1",
+      "status": "applied",
+      "step": "frr-apply",
+      "warnings": []
+    },
+    {
+      "detail": {},
+      "device": "leaf2",
+      "status": "applied",
+      "step": "start-bgpd",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "removed_value": "switch"
+      },
+      "device": "leaf2",
+      "status": "applied",
+      "step": "gcu-normalize-switch-type",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "checkpoint": "netops360-pre-6d72a3ba8995",
+        "patch": [
+          {
+            "op": "add",
+            "path": "/LOOPBACK_INTERFACE",
+            "value": {
+              "Loopback0": {},
+              "Loopback0|10.255.0.12/32": {}
+            }
+          },
+          {
+            "op": "add",
+            "path": "/INTERFACE",
+            "value": {
+              "Ethernet0": {},
+              "Ethernet0|10.0.0.3/31": {},
+              "Ethernet8": {},
+              "Ethernet8|192.168.20.1/24": {}
+            }
+          },
+          {
+            "op": "add",
+            "path": "/PORT/Ethernet0/admin_status",
+            "value": "up"
+          },
+          {
+            "op": "add",
+            "path": "/PORT/Ethernet8/admin_status",
+            "value": "up"
+          }
+        ],
+        "remaining_after_apply": []
+      },
+      "device": "leaf2",
+      "status": "applied",
+      "step": "gcu-apply-config-db",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "delta": [
+          "ip prefix-list DEFAULT_ROUTE seq 10 permit 0.0.0.0/0",
+          "ip prefix-list FABRIC_P2P seq 10 permit 10.0.0.0/24 ge 31",
+          "ip prefix-list HOST_SUBNETS seq 10 permit 192.168.10.0/24",
+          "ip prefix-list HOST_SUBNETS seq 20 permit 192.168.20.0/24",
+          "ip prefix-list HOST_SUBNETS seq 30 permit 192.168.30.0/24",
+          "ip prefix-list LOOPBACKS seq 10 permit 10.255.0.0/24 ge 32",
+          "ip prefix-list MGMT seq 10 permit 172.30.100.0/24 le 32",
+          "route-map FABRIC-EXPORT deny 10",
+          " match ip address prefix-list MGMT",
+          "exit",
+          "route-map FABRIC-EXPORT deny 20",
+          " match ip address prefix-list DEFAULT_ROUTE",
+          "exit",
+          "route-map FABRIC-EXPORT deny 30",
+          " match ip address prefix-list FABRIC_P2P",
+          "exit",
+          "route-map FABRIC-EXPORT permit 40",
+          " match ip address prefix-list LOOPBACKS",
+          "exit",
+          "route-map FABRIC-EXPORT permit 50",
+          " match ip address prefix-list HOST_SUBNETS",
+          "exit",
+          "route-map FABRIC-EXPORT deny 65535",
+          "exit",
+          "route-map FABRIC-IMPORT deny 10",
+          " match ip address prefix-list MGMT",
+          "exit",
+          "route-map FABRIC-IMPORT deny 20",
+          " match ip address prefix-list DEFAULT_ROUTE",
+          "exit",
+          "route-map FABRIC-IMPORT deny 30",
+          " match ip address prefix-list FABRIC_P2P",
+          "exit",
+          "route-map FABRIC-IMPORT permit 40",
+          " match ip address prefix-list LOOPBACKS",
+          "exit",
+          "route-map FABRIC-IMPORT permit 50",
+          " match ip address prefix-list HOST_SUBNETS",
+          "exit",
+          "route-map FABRIC-IMPORT deny 65535",
+          "exit",
+          "router bgp 65002",
+          " bgp router-id 10.255.0.12",
+          " neighbor 10.0.0.2 remote-as 65000",
+          " neighbor 10.0.0.2 description spine1:Ethernet4",
+          " address-family ipv4 unicast",
+          "  network 10.255.0.12/32",
+          "  network 192.168.20.0/24",
+          "  neighbor 10.0.0.2 route-map FABRIC-IMPORT in",
+          "  neighbor 10.0.0.2 route-map FABRIC-EXPORT out",
+          "  maximum-paths 8",
+          " exit-address-family",
+          "exit"
+        ],
+        "remaining_after_apply": []
+      },
+      "device": "leaf2",
+      "status": "applied",
+      "step": "frr-apply",
+      "warnings": []
+    },
+    {
+      "detail": {},
+      "device": "spine1",
+      "status": "applied",
+      "step": "start-bgpd",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "removed_value": "switch"
+      },
+      "device": "spine1",
+      "status": "applied",
+      "step": "gcu-normalize-switch-type",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "checkpoint": "netops360-pre-6d72a3ba8995",
+        "patch": [
+          {
+            "op": "add",
+            "path": "/LOOPBACK_INTERFACE",
+            "value": {
+              "Loopback0": {},
+              "Loopback0|10.255.0.1/32": {}
+            }
+          },
+          {
+            "op": "add",
+            "path": "/INTERFACE",
+            "value": {
+              "Ethernet0": {},
+              "Ethernet0|10.0.0.0/31": {},
+              "Ethernet4": {},
+              "Ethernet4|10.0.0.2/31": {}
+            }
+          },
+          {
+            "op": "add",
+            "path": "/PORT/Ethernet0/admin_status",
+            "value": "up"
+          },
+          {
+            "op": "add",
+            "path": "/PORT/Ethernet4/admin_status",
+            "value": "up"
+          }
+        ],
+        "remaining_after_apply": []
+      },
+      "device": "spine1",
+      "status": "applied",
+      "step": "gcu-apply-config-db",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "delta": [
+          "ip prefix-list DEFAULT_ROUTE seq 10 permit 0.0.0.0/0",
+          "ip prefix-list FABRIC_P2P seq 10 permit 10.0.0.0/24 ge 31",
+          "ip prefix-list HOST_SUBNETS seq 10 permit 192.168.10.0/24",
+          "ip prefix-list HOST_SUBNETS seq 20 permit 192.168.20.0/24",
+          "ip prefix-list HOST_SUBNETS seq 30 permit 192.168.30.0/24",
+          "ip prefix-list LOOPBACKS seq 10 permit 10.255.0.0/24 ge 32",
+          "ip prefix-list MGMT seq 10 permit 172.30.100.0/24 le 32",
+          "route-map FABRIC-EXPORT deny 10",
+          " match ip address prefix-list MGMT",
+          "exit",
+          "route-map FABRIC-EXPORT deny 20",
+          " match ip address prefix-list DEFAULT_ROUTE",
+          "exit",
+          "route-map FABRIC-EXPORT deny 30",
+          " match ip address prefix-list FABRIC_P2P",
+          "exit",
+          "route-map FABRIC-EXPORT permit 40",
+          " match ip address prefix-list LOOPBACKS",
+          "exit",
+          "route-map FABRIC-EXPORT permit 50",
+          " match ip address prefix-list HOST_SUBNETS",
+          "exit",
+          "route-map FABRIC-EXPORT deny 65535",
+          "exit",
+          "route-map FABRIC-IMPORT deny 10",
+          " match ip address prefix-list MGMT",
+          "exit",
+          "route-map FABRIC-IMPORT deny 20",
+          " match ip address prefix-list DEFAULT_ROUTE",
+          "exit",
+          "route-map FABRIC-IMPORT deny 30",
+          " match ip address prefix-list FABRIC_P2P",
+          "exit",
+          "route-map FABRIC-IMPORT permit 40",
+          " match ip address prefix-list LOOPBACKS",
+          "exit",
+          "route-map FABRIC-IMPORT permit 50",
+          " match ip address prefix-list HOST_SUBNETS",
+          "exit",
+          "route-map FABRIC-IMPORT deny 65535",
+          "exit",
+          "router bgp 65000",
+          " bgp router-id 10.255.0.1",
+          " neighbor 10.0.0.1 remote-as 65001",
+          " neighbor 10.0.0.1 description leaf1:Ethernet0",
+          " neighbor 10.0.0.3 remote-as 65002",
+          " neighbor 10.0.0.3 description leaf2:Ethernet0",
+          " address-family ipv4 unicast",
+          "  network 10.255.0.1/32",
+          "  neighbor 10.0.0.1 route-map FABRIC-IMPORT in",
+          "  neighbor 10.0.0.1 route-map FABRIC-EXPORT out",
+          "  neighbor 10.0.0.3 route-map FABRIC-IMPORT in",
+          "  neighbor 10.0.0.3 route-map FABRIC-EXPORT out",
+          "  maximum-paths 8",
+          " exit-address-family",
+          "exit"
+        ],
+        "remaining_after_apply": []
+      },
+      "device": "spine1",
+      "status": "applied",
+      "step": "frr-apply",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "config_db_saved_equals_running": true,
+        "frr_saved_equals_running": true,
+        "saved_digests": {
+          "/etc/frr/frr.conf": "dc99fe3594f3918ae98be571557bdbd4b01bf26372db114ddacb83256e5ef9fa",
+          "/etc/sonic/config_db.json": "562faf262c8869693b2d1803df02293c863c0573dc605625b6f6a19fc8d0a904"
+        }
+      },
+      "device": "leaf1",
+      "status": "applied",
+      "step": "persist",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "config_db_saved_equals_running": true,
+        "frr_saved_equals_running": true,
+        "saved_digests": {
+          "/etc/frr/frr.conf": "9a1df795a544e515b186ffda2cfd08f98b9876dee97379957207990f9f2a3433",
+          "/etc/sonic/config_db.json": "f2fde49a4698ab03f0789576866fdd0ae7e26d752ede0b12fec015e26b76a579"
+        }
+      },
+      "device": "leaf2",
+      "status": "applied",
+      "step": "persist",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "config_db_saved_equals_running": true,
+        "frr_saved_equals_running": true,
+        "saved_digests": {
+          "/etc/frr/frr.conf": "09f369b018f5c6e12504cf92d7362fb4371f864db506fa7ed170738e1d3e3224",
+          "/etc/sonic/config_db.json": "6df6b342b6e0b52cc20520ccb3f2af1883e41fa01d2f85b399c79efa5bde65e3"
+        }
+      },
+      "device": "spine1",
+      "status": "applied",
+      "step": "persist",
+      "warnings": []
+    }
+  ]
+}

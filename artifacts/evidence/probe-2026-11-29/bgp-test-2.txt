@@ -1,0 +1,38 @@
+
+=== sa summary
+Neighbor        V         AS   MsgRcvd   MsgSent   TblVer  InQ OutQ  Up/Down State/PfxRcd   PfxSnt Desc
+10.0.0.0        4      65000        12        15        3    0    0 00:00:20            1        2 N/A
+10.0.0.2        4      65000        12        15        3    0    0 00:00:20            1        2 N/A
+
+Total number of neighbors 2
+=== sa route
+Routing entry for 10.255.0.1/32
+  Known via "bgp", distance 20, metric 0, best
+  Last update 00:00:18 ago
+  * 10.0.0.0, via Ethernet0, weight 1
+  * 10.0.0.2, via Ethernet4, weight 1
+
+=== sa bgp paths
+BGP routing table entry for 10.255.0.1/32, version 3
+Paths: (2 available, best #1, table default)
+  Advertised to peers:
+  10.0.0.0 10.0.0.2
+  65000
+    10.0.0.0 from 10.0.0.0 (10.255.0.1)
+      Origin IGP, metric 0, valid, external, multipath, best (Older Path)
+      Last update: Sun Nov 29 05:00:28 2026
+  65000
+    10.0.0.2 from 10.0.0.2 (10.255.0.1)
+      Origin IGP, metric 0, valid, external, multipath
+      Last update: Sun Nov 29 05:00:28 2026
+=== sa kernel
+10.255.0.1 nhid 24 proto bgp metric 20 
+	nexthop via 10.0.0.0 dev Ethernet0 weight 1 
+	nexthop via 10.0.0.2 dev Ethernet4 weight 1 
+=== APPL_DB route
+
+=== ASIC_DB route entry count
+2
+1
+=== loopback ping sourced
+rtt min/avg/max/mdev = 0.170/0.204/0.238/0.034 ms

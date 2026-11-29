@@ -1,0 +1,11 @@
+---
+build_version: ''
+asic_type: vs
+commit_id: '199608ef8'
+branch: '202511'
+release: 'none'
+build_date: Sat Nov 28 14:55:42 UTC 2026
+build_number: 1290417
+built_by: azureuser@91b76509c000000
+sonic_os_version: 13
+secure_boot_image: 'no'

@@ -1,0 +1,72 @@
+{
+  "artifacts": [
+    {
+      "path": "ansible/inventory.yml",
+      "sha256": "3e4a09dfe411468ad73fb6ec341021eb7c9b9a63ccfa847a6703dbd926f725d6"
+    },
+    {
+      "path": "containerlab/topology.clab.yml",
+      "sha256": "35644bdaade5de41d80bbd015cadd1fb8d2a07733bd13ac0d29939098cade5a3"
+    },
+    {
+      "path": "model/host1.json",
+      "sha256": "84b066c0f8319a8ac0a675a36dfe00fd07e86fb946672959dac3fad4d69aae6a"
+    },
+    {
+      "path": "model/host2.json",
+      "sha256": "cb41cef204d86048c64604faca425f128391b776f837cf772f5bc53477a97ffb"
+    },
+    {
+      "path": "model/leaf1.json",
+      "sha256": "8a3172cd08028c3ebf63f970ba87e0613b60de63d73fd61bf6b0ac2d0245e20f"
+    },
+    {
+      "path": "model/leaf2.json",
+      "sha256": "f3a9103f1a390e5a31454c581a4d14febde10cd6c8d14f01ae154b06df97d517"
+    },
+    {
+      "path": "model/spine1.json",
+      "sha256": "de006960da23ae09064e7cea948a6eae9162db53de08d989c412314de3b5c146"
+    },
+    {
+      "path": "sonic/README.txt",
+      "sha256": "12cd168bd8375804fd7f8bc5ff45f0b1554475dc2bf33ebb767ed3a6d953ad8c"
+    },
+    {
+      "path": "sonic/leaf1/config_db.base.json",
+      "sha256": "b6bbd5ad23caafcab480e6e7a25262917046a7c3edb0dd0e4278589652fe9429"
+    },
+    {
+      "path": "sonic/leaf1/frr.conf",
+      "sha256": "9f040939fe39ac85ec1f3af50a1672da6672b2b2ce18bc7beedad82d42fe15ca"
+    },
+    {
+      "path": "sonic/leaf2/config_db.base.json",
+      "sha256": "aed7d4090dfaad02317fc7a7c12df6a7e586d494d3973256667d659cc5a2a7fc"
+    },
+    {
+      "path": "sonic/leaf2/frr.conf",
+      "sha256": "7fb90031e2cc3ace716b2aff1a20b42d496d6f6333c71fc23047f922fd8307af"
+    },
+    {
+      "path": "sonic/spine1/config_db.base.json",
+      "sha256": "8ecb3970241317795bad1c913b99e570711ce68314a29ca23c5c0db89720c0ff"
+    },
+    {
+      "path": "sonic/spine1/frr.conf",
+      "sha256": "805332ea893629695b74eefc67fb5fc3124c397d65a04a6686dd2ba690916138"
+    },
+    {
+      "path": "telemetry/prometheus_targets.json",
+      "sha256": "276a84904881a95e85df6db68661e3e0de581651b97d8392127eeb9545ebe7dd"
+    },
+    {
+      "path": "validation/expectations.json",
+      "sha256": "1e0c57ccdf4a03a63281fd41cbba3c408a458edd935f3da426aa1372e8ad03ca"
+    }
+  ],
+  "environment": "minimal",
+  "generator": "netops360 0.1.0",
+  "intent_sha256": "815a62aa9c8df431544d4238df914db4ed22a848129015bc5938bb2d77611f79",
+  "schema_version": 1
+}

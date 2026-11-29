@@ -1,0 +1,30 @@
+
+=== normalize via GCU -i
+Patch Applier:   * [{"op": "remove", "path": "/DEVICE_METADATA/localhost/switch_type"}]
+Patch Applier: localhost: verifying patch updates are reflected on ConfigDB.
+rc=2 switch_type=[]
+=== strict GCU dry-run
+Patch Applier: localhost patch application completed.
+Patch applied successfully.
+rc=0
+=== checkpoint pre
+Checkpoint created successfully.
+=== strict GCU apply
+Patch Applier:   * [{"op": "add", "path": "/PORT/Ethernet0/admin_status", "value": "up"}]
+Patch Applier: localhost: verifying patch updates are reflected on ConfigDB.
+rc=2
+Ethernet0        UNKNOWN        10.0.0.1/31 fe80::5429:f2ff:feed:3710/64 
+Loopback0        UNKNOWN        10.255.0.11/32 fe80::640a:ffff:fed0:c8d3/64 
+=== reapply same patch (idempotency)
+Patch Applier: localhost patch application completed.
+Patch applied successfully.
+rc=0
+=== rollback to pre
+Config Rollbacker: Config rollbacking completed.
+Config rolled back successfully.
+rc=0
+INTERFACE keys after rollback: 1
+Ethernet0        UNKNOWN        fe80::5429:f2ff:feed:3710/64 
+=== frr-reload
+ls: cannot access '/usr/lib/frr/frr-reload.py': No such file or directory
+python3: can't open file '/usr/lib/frr/frr-reload.py': [Errno 2] No such file or directory

@@ -1,0 +1,74 @@
+# NetOps360 canonical fabric intent (single source of truth, ADR-0003).
+# Values follow docs/project_spec.md "Network topology". Everything under
+# artifacts/generated/ is derived from this tree: never edit generated files.
+schema_version: 1
+
+platform:
+  switch_kind: sonic-vs
+  # Local tag the operator creates from the pinned docker-sonic-vs artifact in
+  # Slice B. Deliberately not a registry 'latest' tag.
+  switch_image: "docker-sonic-vs:202511"
+  switch_image_digest: null # pinned after image discovery (Slice B)
+  host_kind: linux
+  host_image: "alpine:3.22"
+  host_image_digest: null # pinned after image discovery (Slice B)
+
+management:
+  network: netops360-mgmt
+  subnet: 172.30.100.0/24
+
+bgp:
+  # IPv4 eBGP on every spine-leaf link. Sessions are DERIVED from links below;
+  # they are never listed per device. allowas-in / as-override are rejected.
+  address_family: ipv4_unicast
+  import_policy: FABRIC-IMPORT
+  export_policy: FABRIC-EXPORT
+
+devices:
+  - { name: spine1, role: spine, asn: 65000, loopback: 10.255.0.1/32, mgmt_ipv4: 172.30.100.11 }
+  - { name: spine2, role: spine, asn: 65000, loopback: 10.255.0.2/32, mgmt_ipv4: 172.30.100.12 }
+  - { name: leaf1, role: leaf, asn: 65001, loopback: 10.255.0.11/32, mgmt_ipv4: 172.30.100.21 }
+  - { name: leaf2, role: leaf, asn: 65002, loopback: 10.255.0.12/32, mgmt_ipv4: 172.30.100.22 }
+  - { name: leaf3, role: leaf, asn: 65003, loopback: 10.255.0.13/32, mgmt_ipv4: 172.30.100.23 }
+  # Project choice: the spec lists mgmt addresses for switches only. Hosts get
+  # 172.30.100.31-.33 on the same mgmt network (connected route only; their
+  # default route points at the leaf so test traffic cannot bypass the fabric).
+  - { name: host1, role: host, mgmt_ipv4: 172.30.100.31, gateway: 192.168.10.1 }
+  - { name: host2, role: host, mgmt_ipv4: 172.30.100.32, gateway: 192.168.20.1 }
+  - { name: host3, role: host, mgmt_ipv4: 172.30.100.33, gateway: 192.168.30.1 }
+
+# Each link is declared exactly once.
+# Fabric links: a = spine, z = leaf, /31; IPs derived (spine = even address).
+# Ports are SONiC names; Containerlab ethN names are derived (domain/ports.py).
+# Port plan (project choice): spines use Ethernet0/4/8 toward leaf1/2/3;
+# leaves use Ethernet0 -> spine1, Ethernet4 -> spine2, Ethernet8 -> host.
+links:
+  - a: { device: spine1, port: Ethernet0 }
+    z: { device: leaf1, port: Ethernet0 }
+    prefix: 10.0.0.0/31
+  - a: { device: spine1, port: Ethernet4 }
+    z: { device: leaf2, port: Ethernet0 }
+    prefix: 10.0.0.2/31
+  - a: { device: spine1, port: Ethernet8 }
+    z: { device: leaf3, port: Ethernet0 }
+    prefix: 10.0.0.4/31
+  - a: { device: spine2, port: Ethernet0 }
+    z: { device: leaf1, port: Ethernet4 }
+    prefix: 10.0.0.6/31
+  - a: { device: spine2, port: Ethernet4 }
+    z: { device: leaf2, port: Ethernet4 }
+    prefix: 10.0.0.8/31
+  - a: { device: spine2, port: Ethernet8 }
+    z: { device: leaf3, port: Ethernet4 }
+    prefix: 10.0.0.10/31
+
+  # Host-facing links: a = leaf, z = host (linux kind, eth1; eth0 is mgmt).
+  - a: { device: leaf1, port: Ethernet8, ip: 192.168.10.1 }
+    z: { device: host1, port: eth1, ip: 192.168.10.10 }
+    prefix: 192.168.10.0/24
+  - a: { device: leaf2, port: Ethernet8, ip: 192.168.20.1 }
+    z: { device: host2, port: eth1, ip: 192.168.20.10 }
+    prefix: 192.168.20.0/24
+  - a: { device: leaf3, port: Ethernet8, ip: 192.168.30.1 }
+    z: { device: host3, port: eth1, ip: 192.168.30.10 }
+    prefix: 192.168.30.0/24

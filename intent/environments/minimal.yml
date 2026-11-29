@@ -1,0 +1,6 @@
+# Minimal lab (Slice B). Environments only SELECT fabric devices; links whose
+# both endpoints are selected are included automatically.
+schema_version: 1
+name: minimal
+description: "1 spine, 2 leaves, 2 hosts"
+devices: [spine1, leaf1, leaf2, host1, host2]

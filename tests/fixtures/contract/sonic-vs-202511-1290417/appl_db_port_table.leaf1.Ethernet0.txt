@@ -1,0 +1,22 @@
+alias
+fortyGigE0/0
+index
+0
+lanes
+25,26,27,28
+speed
+100000
+subport
+0
+oper_status
+up
+flap_count
+3
+mtu
+9100
+admin_status
+up
+last_up_time
+Sun Nov 29 05:23:02 2026
+last_down_time
+Sun Nov 29 05:22:58 2026

@@ -1,0 +1,100 @@
+{
+  "artifacts": [
+    {
+      "path": "ansible/inventory.yml",
+      "sha256": "effcac79cb3cb299b09007d10967e0bf2240e7e4053b4738dbb89934d47c34ed"
+    },
+    {
+      "path": "containerlab/topology.clab.yml",
+      "sha256": "4142c22299890958cdc1544145d601e59562d65bbf0fe6b0e375452e664c0849"
+    },
+    {
+      "path": "model/host1.json",
+      "sha256": "84b066c0f8319a8ac0a675a36dfe00fd07e86fb946672959dac3fad4d69aae6a"
+    },
+    {
+      "path": "model/host2.json",
+      "sha256": "cb41cef204d86048c64604faca425f128391b776f837cf772f5bc53477a97ffb"
+    },
+    {
+      "path": "model/host3.json",
+      "sha256": "04324dd3c4f7072de052395ae2d5e45fc64e21eb2767209e929f2488574e8219"
+    },
+    {
+      "path": "model/leaf1.json",
+      "sha256": "1442ecea4ce6096fdcefed69126245b2bde9c2bae9ec77bbc4acbcdc994b30dd"
+    },
+    {
+      "path": "model/leaf2.json",
+      "sha256": "644cc16d84686a937b099bd3d691dc06ebecf974b6278a5dda443305ef50a248"
+    },
+    {
+      "path": "model/leaf3.json",
+      "sha256": "49e9335a2267603a86dbcb8c9255debcc21d00bc1fdd678969ba7c160eacd6e8"
+    },
+    {
+      "path": "model/spine1.json",
+      "sha256": "dce13785b58e249b0d3d4dd0ad2c0df6dc8a1158b83c4c1e5418680e5f7bca0b"
+    },
+    {
+      "path": "model/spine2.json",
+      "sha256": "ebdc42b8a6b879d76b405b4941b991ebe2a3aa97406e9b2eb67b681d1585f580"
+    },
+    {
+      "path": "sonic/README.txt",
+      "sha256": "e32723b993328b267978abf045e7fd1fe8fee152da829967a51050491340a53b"
+    },
+    {
+      "path": "sonic/leaf1/config_db.base.json",
+      "sha256": "d3b6e9a8ec016751950a40b9ad4f79d22332621c594dfce982a67e9e4827744f"
+    },
+    {
+      "path": "sonic/leaf1/frr.conf",
+      "sha256": "6173e2d97f8b896606c0bbd14478424cd19a573847a1b17c5fc8529987a2b998"
+    },
+    {
+      "path": "sonic/leaf2/config_db.base.json",
+      "sha256": "d124c506768d5565e051364cb228b3bad7ab1a2c1ca32c09460eb2ecebb5b3ad"
+    },
+    {
+      "path": "sonic/leaf2/frr.conf",
+      "sha256": "dd0778d14bc43232f781ae55e64394458efa0538090151e0e5c006c8efe31b19"
+    },
+    {
+      "path": "sonic/leaf3/config_db.base.json",
+      "sha256": "ba7a7de38efa63496039a83abb87b50dc4f75ea7cd6342522bb98cc17dec7829"
+    },
+    {
+      "path": "sonic/leaf3/frr.conf",
+      "sha256": "870ef1d5e67acfbfad485ac1bf4799919d95624c264dd3a03c390e7982b8df82"
+    },
+    {
+      "path": "sonic/spine1/config_db.base.json",
+      "sha256": "9c5b3bc4d1bd646ea9f90d9d40a9404350167c7dae76de67029fa3d9d2524966"
+    },
+    {
+      "path": "sonic/spine1/frr.conf",
+      "sha256": "aca4d1067dd27c2fb50ba110dc6c3e2fe9f0f65c71580d4ff9deb47fbff71498"
+    },
+    {
+      "path": "sonic/spine2/config_db.base.json",
+      "sha256": "c79b1dc5d669fb22404e7f55406bb7148d6b8cc6f038551309e71bf6e2da33d7"
+    },
+    {
+      "path": "sonic/spine2/frr.conf",
+      "sha256": "2ad474699dd3187750f25cd4f2863b7f6b0f4194d36bb07029c8a3d2cc92948e"
+    },
+    {
+      "path": "telemetry/prometheus_targets.json",
+      "sha256": "cfc845a2fefe6f0d850abb7b4fbabcf13051df4a1e770e93f92beeccfbd2ee5c"
+    },
+    {
+      "path": "validation/expectations.json",
+      "sha256": "80ef498e3c0b9004cbea1ce88cd2e8dc2bc3fa75a131e67a4c5b805911bdfaa4"
+    }
+  ],
+  "environment": "full",
+  "generator": "netops360 0.1.0",
+  "intent_sha256": "815a62aa9c8df431544d4238df914db4ed22a848129015bc5938bb2d77611f79",
+  "schema_version": 1
+}

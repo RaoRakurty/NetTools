@@ -1,0 +1,38 @@
+
+Successfully copied 623B (transferred 2.56kB) to clab-netops360-probe-sa:/tmp/frr.conf
+Successfully copied 621B (transferred 2.56kB) to clab-netops360-probe-sb:/tmp/frr.conf
+=== ping sa->sb both links
+rtt min/avg/max/mdev = 0.246/0.332/0.419/0.086 ms
+rtt min/avg/max/mdev = 0.251/0.312/0.373/0.061 ms
+=== default max-paths (before config)
+no maximum-paths line in running-config
+[1249|mgmtd] sending configuration
+[1250|zebra] sending configuration
+[1256|bgpd] sending configuration
+[1250|zebra] done
+[1266|staticd] sending configuration
+Waiting for children to finish applying config...
+[1249|mgmtd] done
+[1266|staticd] done
+[1256|bgpd] done
+[606|mgmtd] sending configuration
+[607|zebra] sending configuration
+[613|bgpd] sending configuration
+[607|zebra] done
+[623|staticd] sending configuration
+Waiting for children to finish applying config...
+[623|staticd] done
+[606|mgmtd] done
+[613|bgpd] done
+=== sa bgp summary
+
+Neighbor        V         AS   MsgRcvd   MsgSent   TblVer  InQ OutQ  Up/Down State/PfxRcd   PfxSnt Desc
+10.0.0.0        4      65000         2         3        0    0    0 00:00:01            0        0 N/A
+10.0.0.2        4      65000         2         3        0    0    0 00:00:01            0        0 N/A
+
+Total number of neighbors 2
+=== sa route to sb loopback
+% Network not in table
+=== sa bgp paths
+% Network not in table
+=== kernel

@@ -1,0 +1,6 @@
+# Full lab (Slice C). Environments only SELECT fabric devices; links whose
+# both endpoints are selected are included automatically.
+schema_version: 1
+name: full
+description: "2 spines, 3 leaves, 3 hosts"
+devices: [spine1, spine2, leaf1, leaf2, leaf3, host1, host2, host3]

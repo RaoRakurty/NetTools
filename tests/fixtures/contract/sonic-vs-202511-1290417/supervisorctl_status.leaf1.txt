@@ -1,0 +1,34 @@
+arp_update                       STOPPED   Not started
+bgpd                             RUNNING   pid 689, uptime 0:02:05
+buffermgrd                       RUNNING   pid 522, uptime 0:13:57
+coppmgrd                         RUNNING   pid 276, uptime 0:14:14
+fabricmgrd                       RUNNING   pid 550, uptime 0:13:49
+fdbsyncd                         RUNNING   pid 291, uptime 0:14:12
+fpmsyncd                         RUNNING   pid 335, uptime 0:14:09
+gbsyncd                          STOPPED   Not started
+gearsyncd                        STOPPED   Not started
+intfmgrd                         RUNNING   pid 485, uptime 0:14:04
+mgmtd                            RUNNING   pid 517, uptime 0:14:00
+natmgrd                          RUNNING   pid 539, uptime 0:13:52
+natsyncd                         RUNNING   pid 542, uptime 0:13:51
+nbrmgrd                          RUNNING   pid 526, uptime 0:13:56
+neighsyncd                       RUNNING   pid 288, uptime 0:14:13
+orchagent                        RUNNING   pid 139, uptime 0:14:15
+pathd                            STOPPED   Not started
+portmgrd                         RUNNING   pid 354, uptime 0:14:06
+portsyncd                        RUNNING   pid 136, uptime 0:14:16
+redis-chassis                    STOPPED   Not started
+redis-server                     RUNNING   pid 79, uptime 0:14:19
+restore_neighbors                STOPPED   Not started
+rsyslogd                         RUNNING   pid 74, uptime 0:14:21
+sflowmgrd                        RUNNING   pid 536, uptime 0:13:54
+start.sh                         EXITED    Nov 29 05:10 AM
+staticd                          RUNNING   pid 519, uptime 0:13:59
+syncd                            RUNNING   pid 112, uptime 0:14:18
+teammgrd                         RUNNING   pid 338, uptime 0:14:08
+teamsyncd                        RUNNING   pid 327, uptime 0:14:10
+tunnelmgrd                       RUNNING   pid 545, uptime 0:13:50
+vlanmgrd                         RUNNING   pid 491, uptime 0:14:03
+vrfmgrd                          RUNNING   pid 341, uptime 0:14:07
+vxlanmgrd                        RUNNING   pid 529, uptime 0:13:55
+zebra                            RUNNING   pid 511, uptime 0:14:01

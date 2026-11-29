@@ -1,0 +1,13 @@
+{
+  "checks": [
+    {
+      "check": "error",
+      "detail": {
+        "error": "CommandError: command failed (rc=1): sonic-cfggen -d --print-data:     return _swsscommon.ConfigDBConnector_Native_connect(self, wait_for_init, retry_on) |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ | RuntimeError: Unable to connect to redis (unix-socket) - No such file or directory(1): Cannot assign requested address"
+      },
+      "device": "",
+      "passed": false
+    }
+  ],
+  "steps": []
+}

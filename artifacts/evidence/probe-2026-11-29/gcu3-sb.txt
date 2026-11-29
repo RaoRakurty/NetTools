@@ -1,0 +1,30 @@
+
+=== normalize
+/bin/sh: 1: sudo: not found
+Patch Applier: localhost: Patch application starting.
+Patch Applier: localhost: Patch: [{"op": "remove", "path": "/DEVICE_METADATA/localhost/switch_type"}]
+Patch Applier: localhost getting current config db.
+Patch Applier: The localhost patch was converted into 1 change:
+Patch Applier: localhost: applying 1 change in order:
+Patch Applier:   * [{"op": "remove", "path": "/DEVICE_METADATA/localhost/switch_type"}]
+Patch Applier: localhost: verifying patch updates are reflected on ConfigDB.
+Patch Applier: localhost patch application completed.
+Patch applied successfully.
+rc=0
+=== loopback
+/bin/sh: 1: sudo: not found
+Patch Applier: localhost: Patch application starting.
+Patch Applier: localhost: Patch: [{"op": "add", "path": "/LOOPBACK_INTERFACE", "value": {}}, {"op": "add", "path": "/LOOPBACK_INTERFACE", "value": {"Loopback0": {}, "Loopback0|10.255.0.1/32": {}}}]
+Patch Applier: localhost getting current config db.
+Patch Applier: The localhost patch was converted into 2 changes:
+Patch Applier: localhost: applying 2 changes in order:
+Patch Applier:   * [{"op": "add", "path": "/LOOPBACK_INTERFACE", "value": {"Loopback0": {}}}]
+Patch Applier:   * [{"op": "add", "path": "/LOOPBACK_INTERFACE/Loopback0|10.255.0.1~132", "value": {}}]
+Patch Applier: localhost: verifying patch updates are reflected on ConfigDB.
+Patch Applier: localhost patch application completed.
+Patch applied successfully.
+rc=0
+LOOPBACK_INTERFACE|Loopback0
+LOOPBACK_INTERFACE|Loopback0|10.255.0.1/32
+NULL
+NULL
