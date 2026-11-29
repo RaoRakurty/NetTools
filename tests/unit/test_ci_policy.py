@@ -230,3 +230,13 @@ def test_linked_secrets_symlink_keeps_checkout_clean(tmp_path: Path) -> None:
 
     git("init", "-q")
     assert git("status", "--porcelain", "--untracked-files=all", "--", "secrets") == ""
+
+
+def test_lab_runner_cleanup_trap_uses_a_global_run_dir() -> None:
+    """The EXIT trap fires after cmd_run_once returns, so a `local` run dir is gone
+    by then (set -u: 'unbound variable', exit 1, dir left behind; seen on runs
+    46293664522 and 46315211567)."""
+    text = (REPO_ROOT / "scripts" / "ci" / "lab-runner.sh").read_text()
+    assert re.search(r"^RUN_DIR=\"\"$", text, re.MULTILINE), "RUN_DIR must be global"
+    assert "local run_dir" not in text and "local RUN_DIR" not in text
+    assert "trap cleanup EXIT" in text
