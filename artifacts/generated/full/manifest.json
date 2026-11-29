@@ -2,47 +2,47 @@
   "artifacts": [
     {
       "path": "ansible/inventory.yml",
-      "sha256": "133e375e30a53cf80e148980cd81491d3ec4d67bfc2b39fad17d81a02fd91c8c"
+      "sha256": "828e47ce9b155a52ba0e13f7b84db94850a78052b4f1a12a4e97093417be0c19"
     },
     {
       "path": "containerlab/topology.clab.yml",
-      "sha256": "bfb072da368ba7a623fc089e6f98c31540fb15377699c84079eb822a48f95649"
+      "sha256": "be9f374473375b69768cb4bd6e65c291552f6612555ada1d3ad49a65f26c590e"
     },
     {
       "path": "model/host1.json",
-      "sha256": "84b066c0f8319a8ac0a675a36dfe00fd07e86fb946672959dac3fad4d69aae6a"
+      "sha256": "57f31e780cc7440cee99c8384b55298ad09624daf6fef0c1e689e264c47c03ad"
     },
     {
       "path": "model/host2.json",
-      "sha256": "cb41cef204d86048c64604faca425f128391b776f837cf772f5bc53477a97ffb"
+      "sha256": "1d8eefe1811d65fc87809baf9b41b0f54417c66f443cb57ab225cb486fd433f0"
     },
     {
       "path": "model/host3.json",
-      "sha256": "04324dd3c4f7072de052395ae2d5e45fc64e21eb2767209e929f2488574e8219"
+      "sha256": "dd79c77f2229ea1392e3c8c7c3d8072959bcfcbff40ccd57dd0eba27e6f1a4e9"
     },
     {
       "path": "model/leaf1.json",
-      "sha256": "1442ecea4ce6096fdcefed69126245b2bde9c2bae9ec77bbc4acbcdc994b30dd"
+      "sha256": "36de85628ebf90cfed2bd1ef5d706cedf124f1ee35fee162e7d400de1ad7f01a"
     },
     {
       "path": "model/leaf2.json",
-      "sha256": "644cc16d84686a937b099bd3d691dc06ebecf974b6278a5dda443305ef50a248"
+      "sha256": "ed81e6820868181935b6751a1ca5a067395e224a7a4f7b6ad1787c0dc47418b7"
     },
     {
       "path": "model/leaf3.json",
-      "sha256": "49e9335a2267603a86dbcb8c9255debcc21d00bc1fdd678969ba7c160eacd6e8"
+      "sha256": "a84fd97a656c2ebd1aeb80df496c89f5be592c1a34766f6e73c4906325cb1cd8"
     },
     {
       "path": "model/spine1.json",
-      "sha256": "dce13785b58e249b0d3d4dd0ad2c0df6dc8a1158b83c4c1e5418680e5f7bca0b"
+      "sha256": "b32c72117c17c811dfb9009c58bb831eadeebe2eef001d7cc2686acaa903e900"
     },
     {
       "path": "model/spine2.json",
-      "sha256": "ebdc42b8a6b879d76b405b4941b991ebe2a3aa97406e9b2eb67b681d1585f580"
+      "sha256": "a375779ee3180768039bb8efdc68858677074e0a511253fa41296cac105b6c9b"
     },
     {
       "path": "sonic/README.txt",
-      "sha256": "e9621719a2d6677077fe574fb20c7098f387b7b52b666631272b2f438b8f232e"
+      "sha256": "5d8510efae908af5042f0be831ec4e73b49b1c90deac5242ee94c0431b8c5579"
     },
     {
       "path": "sonic/leaf1/config_db.base.json",
@@ -50,7 +50,7 @@
     },
     {
       "path": "sonic/leaf1/frr.conf",
-      "sha256": "a17fb1ef95b5ca51881583e368ee26db76959c59c4466e6292809f6b4d6222c5"
+      "sha256": "30a4c84942d1fd99e143f0964df53398821cb0af806993d8976359eb4b3b013c"
     },
     {
       "path": "sonic/leaf2/config_db.base.json",
@@ -58,7 +58,7 @@
     },
     {
       "path": "sonic/leaf2/frr.conf",
-      "sha256": "5087b2a90c879e13bac88fcc5ec7d7c73f3f6bee17219d2e39f460c4f34a98bb"
+      "sha256": "756db7d03464a4e2f827969bb51a02991d8d2bb07ceb427f37fa0f2ad2186254"
     },
     {
       "path": "sonic/leaf3/config_db.base.json",
@@ -66,7 +66,7 @@
     },
     {
       "path": "sonic/leaf3/frr.conf",
-      "sha256": "066b32dd9e5d504a93edaeac184fad013ea40cacc51388f6bba5066a4db788b1"
+      "sha256": "7a8d280c8049095f4b4c089dad7eddf3792501f4805d6064326dfdc8280a64db"
     },
     {
       "path": "sonic/spine1/config_db.base.json",
@@ -74,7 +74,7 @@
     },
     {
       "path": "sonic/spine1/frr.conf",
-      "sha256": "f06f539464c708e5950b509fe9e488636410a13c281b0a464da4375b5ae59f0e"
+      "sha256": "54d4734829801713b927fa026e0d14dccd6192aa98120f87b13b2408e0b014d5"
     },
     {
       "path": "sonic/spine2/config_db.base.json",
@@ -82,7 +82,7 @@
     },
     {
       "path": "sonic/spine2/frr.conf",
-      "sha256": "afe2b959d18889e713d77cc42a749204c987bd8411d31de046a465eefd93d7c6"
+      "sha256": "203e8f6a8c3aa016916844d9eec2343dd00d33c0031d398efea65e2b1a515dcb"
     },
     {
       "path": "telemetry/prometheus_targets.json",
@@ -95,6 +95,6 @@
   ],
   "environment": "full",
   "generator": "netops360 0.1.0",
-  "intent_sha256": "642034b655bbd4bd93bcf35329c675cb6545e7ecb5e15577099453ccb49510f7",
+  "intent_sha256": "c3522e847a12c991ade7ca79fd2372c7f3521951183d16a29547925f05a0951f",
   "schema_version": 1
 }

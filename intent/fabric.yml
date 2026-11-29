@@ -23,6 +23,11 @@ bgp:
   address_family: ipv4_unicast
   import_policy: FABRIC-IMPORT
   export_policy: FABRIC-EXPORT
+  # Fast failure detection (ADR-0015). sonic-vs admin-shutdown doesn't drop the
+  # peer's carrier, so without this the far side waits for FRR's default 180 s
+  # hold timer (measured 125-165 s blackhole, Slice C). keepalive 3 / hold 9 is a
+  # common data-centre setting; BFD is out of MVP scope.
+  timers: { keepalive_seconds: 3, hold_seconds: 9 }
 
 devices:
   - { name: spine1, role: spine, asn: 65000, loopback: 10.255.0.1/32, mgmt_ipv4: 172.30.100.11 }

@@ -154,12 +154,43 @@ class Management(StrictModel):
     subnet: Prefix
 
 
+class BgpTimers(StrictModel):
+    """BGP keepalive/hold timers (seconds) for every fabric session.
+
+    Why this exists (observed, Slice C): an admin-shutdown of a sonic-vs port does
+    not drop carrier on the peer's end of the containerlab veth, so the far side
+    only detects the failure when its hold timer expires (FRR "traditional"
+    default 180 s), blackholing ECMP flows hashed onto it. Short timers bound that
+    window; BFD is out of MVP scope. Hold time is negotiated in the BGP OPEN, so a
+    change only takes effect after each session re-establishes.
+    """
+
+    keepalive_seconds: Annotated[int, Field(ge=1, le=21845)]
+    hold_seconds: Annotated[int, Field(ge=0, le=65535)]
+
+    @model_validator(mode="after")
+    def _rfc4271(self) -> BgpTimers:
+        # RFC 4271 section 4.2: hold time is 0 or at least 3 seconds. Keepalive is
+        # conventionally hold/3; require hold >= 3x keepalive so a single lost
+        # keepalive can't drop a session.
+        if self.hold_seconds == 0:
+            raise ValueError(
+                "hold_seconds 0 disables failure detection; not allowed in this fabric"
+            )
+        if self.hold_seconds < 3:
+            raise ValueError("hold_seconds must be 0 or >= 3 (RFC 4271 4.2)")
+        if self.hold_seconds < 3 * self.keepalive_seconds:
+            raise ValueError("hold_seconds must be >= 3 x keepalive_seconds")
+        return self
+
+
 class BgpDesign(StrictModel):
     """Fabric-wide BGP design. Sessions are derived from links, never listed."""
 
     address_family: Literal["ipv4_unicast"] = "ipv4_unicast"
     import_policy: ObjectName
     export_policy: ObjectName
+    timers: BgpTimers | None = None
 
 
 class Device(StrictModel):

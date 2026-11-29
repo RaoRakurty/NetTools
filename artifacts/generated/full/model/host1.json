@@ -1,6 +1,7 @@
 {
   "asn": null,
   "bgp_sessions": [],
+  "bgp_timers": null,
   "gateway": "192.168.10.1",
   "interfaces": [
     {

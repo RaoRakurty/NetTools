@@ -11,13 +11,13 @@ from netops360.sonic.frr_config import (
     parse_frr_config,
 )
 
-from contract_fixtures import GENERATED_MINIMAL, fixture_text
+from contract_fixtures import candidate_frr_as_of_capture, fixture_text
 
 pytestmark = [pytest.mark.unit, pytest.mark.contract, pytest.mark.offline]
 
 
 def _candidate(dev: str) -> str:
-    return (GENERATED_MINIMAL / "sonic" / dev / "frr.conf").read_text()
+    return candidate_frr_as_of_capture(dev)
 
 
 @pytest.mark.parametrize("dev", ["leaf1", "spine1"])

@@ -66,6 +66,8 @@ class DeviceModel(_Derived):
     # Prefixes this device is intended to originate into BGP. Design choice:
     # leaves originate loopback + host subnet, spines originate their loopback.
     originated_prefixes: list[IPv4Network]
+    # Fabric-wide BGP timers (keepalive, hold) in seconds; None = FRR defaults.
+    bgp_timers: tuple[int, int] | None = None
 
 
 class LinkModel(_Derived):
@@ -294,6 +296,11 @@ def build_environment(bundle: IntentBundle, env: str) -> EnvironmentModel:
             interfaces=sorted(interfaces[name], key=_iface_sort_key),
             bgp_sessions=[s for s in sessions if s.local_device == name],
             originated_prefixes=sorted(originated[name]),
+            bgp_timers=(
+                (fabric.bgp.timers.keepalive_seconds, fabric.bgp.timers.hold_seconds)
+                if fabric.bgp.timers is not None and dev.asn is not None
+                else None
+            ),
         )
     return EnvironmentModel(
         name=env,
