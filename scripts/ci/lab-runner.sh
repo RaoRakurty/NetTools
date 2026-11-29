@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# On-demand, single-job (ephemeral) GitHub Actions runner for live-lab.yml.
+#
+# Design (ADR-0014 addendum, threat model T9/T24):
+#   * Pinned runner version, verified against a pinned SHA-256 before extraction.
+#   * Ephemeral: registers, takes exactly ONE job, deregisters. Nothing listens
+#     between runs. Each run gets a fresh copy of the runner in its own directory.
+#   * The registration token is fetched with `gh` (owner's login), passed to the
+#     runner via the environment (never argv), and is short-lived (1 h).
+#   * The runner runs as the invoking user (docker + clab_admins: root-equivalent
+#     on this host; accepted by the owner for this lab, see the threat model).
+#   * Host-side secrets stay on the host: the job links NETOPS360_LAB_SECRETS_DIR
+#     (set in the runner's .env, written here) into its checkout as secrets/.
+#
+# Usage:
+#   scripts/ci/lab-runner.sh install    # download + verify the pinned runner
+#   scripts/ci/lab-runner.sh run-once   # register, run one job, deregister
+#   scripts/ci/lab-runner.sh status     # runners registered on the repo
+set -euo pipefail
+
+RUNNER_VERSION="2.338.2"
+RUNNER_SHA256="baebf204307bac6193480852732f0aba2ae97b6c5597c244f4d5558390147c40"
+REPO="${NETOPS360_GH_REPO:-RaoRakurty/NetTools}"
+RUNNER_HOME="${NETOPS360_RUNNER_HOME:-$HOME/.local/share/netops360-runner}"
+SECRETS_DIR="${NETOPS360_LAB_SECRETS_DIR:-}"
+LABEL="netops360-lab"
+TARBALL="actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz"
+DIST="$RUNNER_HOME/dist/$TARBALL"
+
+die() { echo "lab-runner: $*" >&2; exit 1; }
+
+cmd_install() {
+    mkdir -p "$RUNNER_HOME/dist"
+    chmod 700 "$RUNNER_HOME"
+    if [[ ! -f "$DIST" ]]; then
+        curl -fsSL --proto '=https' --tlsv1.2 -o "$DIST.part" \
+            "https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/${TARBALL}"
+        mv "$DIST.part" "$DIST"
+    fi
+    echo "${RUNNER_SHA256}  ${DIST}" | sha256sum --check --strict --quiet \
+        || { mv "$DIST" "$DIST.rejected"; die "checksum mismatch: $DIST rejected"; }
+    echo "runner v${RUNNER_VERSION} verified: $DIST"
+}
+
+preflight() {
+    command -v gh >/dev/null || die "gh CLI not found"
+    gh auth status >/dev/null 2>&1 || die "gh is not logged in (run: gh auth login)"
+    docker info >/dev/null 2>&1 || die "no docker access for $(id -un) (needs the docker group)"
+    [[ -x "$HOME/.local/bin/uv" ]] || command -v uv >/dev/null || die "uv not found"
+    [[ -n "$SECRETS_DIR" ]] || die "set NETOPS360_LAB_SECRETS_DIR to the host's lab secrets directory"
+    [[ "$SECRETS_DIR" == /* && -d "$SECRETS_DIR" && -O "$SECRETS_DIR" ]] \
+        || die "NETOPS360_LAB_SECRETS_DIR must be an absolute directory owned by $(id -un)"
+    [[ "$(stat -c %a "$SECRETS_DIR")" == 700 ]] || die "$SECRETS_DIR must be mode 700"
+    echo "${RUNNER_SHA256}  ${DIST}" | sha256sum --check --strict --quiet 2>/dev/null \
+        || die "runner not installed or checksum mismatch (run: $0 install)"
+}
+
+cmd_run_once() {
+    preflight
+    local run_dir
+    run_dir=$(mktemp -d "$RUNNER_HOME/run-XXXXXXXX")
+    # Only ever remove the directory this invocation created.
+    cleanup() {
+        if [[ -f "$run_dir/.runner" ]]; then
+            ACTIONS_RUNNER_INPUT_TOKEN=$(gh api -X POST "repos/$REPO/actions/runners/remove-token" -q .token) \
+                "$run_dir/config.sh" remove >/dev/null 2>&1 || true
+        fi
+        case "$run_dir" in "$RUNNER_HOME"/run-*) rm -rf -- "$run_dir" ;; esac
+    }
+    trap cleanup EXIT
+    tar -xzf "$DIST" -C "$run_dir"
+    # Job environment: uv on PATH, and where the host keeps the lab secrets.
+    umask 077
+    printf 'PATH=%s\nNETOPS360_LAB_SECRETS_DIR=%s\n' \
+        "$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin" "$SECRETS_DIR" >"$run_dir/.env"
+    local name
+    name="netops360-lab-$(hostname -s)-$(date -u +%Y%m%dT%H%M%SZ)"
+    (
+        cd "$run_dir"
+        ACTIONS_RUNNER_INPUT_TOKEN=$(gh api -X POST "repos/$REPO/actions/runners/registration-token" -q .token)
+        export ACTIONS_RUNNER_INPUT_TOKEN
+        ./config.sh --unattended --url "https://github.com/$REPO" --name "$name" \
+            --labels "$LABEL" --ephemeral --disableupdate --work _work --replace
+    )
+    echo "runner $name registered (ephemeral): waiting for ONE live-lab job..."
+    (cd "$run_dir" && ./run.sh)
+    echo "runner $name finished its job and deregistered"
+}
+
+cmd_status() {
+    gh api "repos/$REPO/actions/runners" \
+        -q '.runners[] | "\(.name)  status=\(.status) busy=\(.busy) labels=\([.labels[].name]|join(","))"'
+}
+
+case "${1:-}" in
+    install) cmd_install ;;
+    run-once) cmd_run_once ;;
+    status) cmd_status ;;
+    *) echo "usage: $0 install|run-once|status" >&2; exit 2 ;;
+esac

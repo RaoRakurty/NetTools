@@ -198,7 +198,7 @@ def test_live_lab_inputs_are_allowlisted_and_sha_bound() -> None:
     doc = _load(WORKFLOW_DIR / "live-lab.yml")
     inputs = (doc.get("on", doc.get(True)) or {})["workflow_dispatch"]["inputs"]
     assert inputs["target"]["type"] == "choice"
-    assert set(inputs["target"]["options"]) == {"minimal", "full"}
+    assert set(inputs["target"]["options"]) == {"minimal", "full", "full-gnmi"}
     assert inputs["sha"]["required"] is True
     text = (WORKFLOW_DIR / "live-lab.yml").read_text()
     assert '"$INPUT_SHA" == "$GITHUB_SHA"' in text
