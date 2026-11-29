@@ -46,9 +46,12 @@ NETOPS360_LAB_SECRETS_DIR=$PWD/secrets \
 # in another terminal (or the Actions tab > live-lab > Run workflow):
 gh workflow run live-lab.yml --ref main -f sha=$(git rev-parse origin/main) -f target=full-gnmi
 # then approve the pending `lab` deployment on the run page
+scripts/ci/lab-runner.sh clean                        # optional: remove run dirs left by an interrupted runner
 ```
 
-Run it as a user in the `docker` and `clab_admins` groups. The runner's `.env` carries `NETOPS360_LAB_SECRETS_DIR`, and the job links that directory into its checkout as `secrets/`. Nothing secret goes to GitHub.
+Run it as a user in the `docker` and `clab_admins` groups. The runner's `.env` carries `NETOPS360_LAB_SECRETS_DIR`, and the job links that directory into its checkout as `secrets/`. Nothing secret goes to GitHub. `.gitignore` ignores `/secrets` (no trailing slash) so the symlink does not make the checkout dirty, and the gate fails closed if it does.
+
+First run: 46293664522 (2026-11-29), green. See `docs/cicd.md` section 4.
 
 ## Pins (resolved from the GitHub API on 2026-11-29; all lightweight tags except CodeQL)
 

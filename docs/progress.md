@@ -2,6 +2,26 @@
 
 Newest entry first. Each entry covers: current slice, completed work, test results, blockers, next smallest step, uncommitted work.
 
+## 2026-11-29 (night, later) — live-lab ran from GitHub on the lab host
+
+- **Runner enabled on demand** (owner decision, T24 ACCEPTED-RISK; PR #4): `scripts/ci/lab-runner.sh run-once` is a pinned, checksum-verified, ephemeral runner (one job, then it deregisters).
+- **First live-lab run:** 46293664522 at `main`@`2eaf10b`, target `full-gnmi`, read-only.
+  - The owner approved the `lab` environment, and the runner took the job.
+  - All steps green; `make validate` was skipped (disruptive off).
+  - 50/50 live checks; live pytest 17 passed / 7 skipped (faults off, no worker running, Grafana password not in the job's checkout).
+  - Evidence artifact `evidence-full-gnmi-46293664522` (447 KB, 2 bundles), downloaded and re-verified with `netops evidence verify`.
+  - Runner deregistered from GitHub afterwards.
+- **Finding and fix:** the bundles recorded `git.dirty: true` because `secrets/` in `.gitignore` does not match the job's `secrets` symlink.
+  - Added `/secrets`.
+  - `live-lab-gate.sh --link-secrets` now fails closed on a dirty checkout.
+  - Regression test `test_linked_secrets_symlink_keeps_checkout_clean` (fails without the fix).
+  - Gate checked end-to-end in throwaway clones, with and without the fix.
+- **Runner wrapper:**
+  - The run dir was left behind because the session's pty/`su` launcher stopped reading after 10 idle minutes; that launcher is not part of the project.
+  - Hardening anyway: HUP/INT/TERM traps route through cleanup, and the new `lab-runner.sh clean` removed the leftover dir.
+- **Tests:** 984 passed offline, ruff, mypy, shellcheck, actionlint and zizmor clean.
+- **Next smallest step:** optional. Give live-lab jobs the telemetry `.env` and a running worker so the 4 non-fault skips also run.
+
 ## 2026-11-29 (late night) — On GitHub: CI/CD live, v0.1.0 released
 
 - **GitHub:** the branch was pushed; PR #1 merged (rebase) after all 10 required checks passed and the CodeQL triage (8 fixed in code, 53 dismissed with reasons by the owner). PR #2 demonstrated a drift block and was closed. PR #3 added `docs/cicd.md`. Commits carry only the owner's identity.

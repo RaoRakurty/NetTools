@@ -16,6 +16,7 @@
 #   scripts/ci/lab-runner.sh install    # download + verify the pinned runner
 #   scripts/ci/lab-runner.sh run-once   # register, run one job, deregister
 #   scripts/ci/lab-runner.sh status     # runners registered on the repo
+#   scripts/ci/lab-runner.sh clean      # remove stale run dirs (deregistered runners only)
 set -euo pipefail
 
 RUNNER_VERSION="2.338.2"
@@ -68,6 +69,10 @@ cmd_run_once() {
         case "$run_dir" in "$RUNNER_HOME"/run-*) rm -rf -- "$run_dir" ;; esac
     }
     trap cleanup EXIT
+    # Signals (terminal closed, Ctrl-C, kill) exit through the EXIT trap too.
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     tar -xzf "$DIST" -C "$run_dir"
     # Job environment: uv on PATH, and where the host keeps the lab secrets.
     umask 077
@@ -87,6 +92,17 @@ cmd_run_once() {
     echo "runner $name finished its job and deregistered"
 }
 
+cmd_clean() {
+    # A run dir whose runner is still configured (.runner present) may be live: keep it.
+    local d n=0
+    for d in "$RUNNER_HOME"/run-*; do
+        [[ -d "$d" && ! -L "$d" ]] || continue
+        if [[ -f "$d/.runner" ]]; then echo "keeping $d (runner still configured)"; continue; fi
+        rm -rf -- "$d" && n=$((n + 1)) && echo "removed $d"
+    done
+    echo "cleaned $n stale run dir(s)"
+}
+
 cmd_status() {
     gh api "repos/$REPO/actions/runners" \
         -q '.runners[] | "\(.name)  status=\(.status) busy=\(.busy) labels=\([.labels[].name]|join(","))"'
@@ -96,5 +112,6 @@ case "${1:-}" in
     install) cmd_install ;;
     run-once) cmd_run_once ;;
     status) cmd_status ;;
-    *) echo "usage: $0 install|run-once|status" >&2; exit 2 ;;
+    clean) cmd_clean ;;
+    *) echo "usage: $0 install|run-once|status|clean" >&2; exit 2 ;;
 esac
