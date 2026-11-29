@@ -401,7 +401,6 @@ def test_token_hygiene(tmp_path: Path) -> None:
     later = TokenVerifier(tf, now=lambda: datetime.now(UTC) + timedelta(days=2))
     assert later.verify(tok) is None  # expired
     # a legacy entry mixing alert-ingest with other roles is reduced to alert-ingest
-    entries = load_tokens(tf)
     tok2, e2 = create_token(tf, "legacy", ["viewer"])
     entries = load_tokens(tf)
     for e in entries:

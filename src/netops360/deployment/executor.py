@@ -695,6 +695,7 @@ class ChangeExecutor:
         prog = self.progress.setdefault(dev, DeviceProgress()) if dev else DeviceProgress()
         c = ctx.switches[dev] if dev else None
         step = f"{op.seq}:{op.kind}:{dev}"
+        prior_config_written = prog.config_written
         if op.kind in WRITE_KINDS:
             if prog.backup is None:
                 raise NeedRollback(f"{dev}: no backup before write (fail closed)")
@@ -704,7 +705,6 @@ class ChangeExecutor:
                 prog.diff_verified = True
             if dev not in self.touched:
                 self.touched.append(dev)
-            prior_config_written = prog.config_written
             if op.kind in CONFIG_WRITE_KINDS:
                 prog.config_written = True
             self.write_phase("in-flight", step)
