@@ -32,7 +32,13 @@ if [[ "${1:-}" == "--link-secrets" ]]; then
     [[ "$(stat -c %a "$d")" == 700 ]] || { echo "::error::lab secrets dir must be mode 700" >&2; exit 1; }
     [[ ! -e secrets && ! -L secrets ]] || { echo "::error::checkout already contains secrets/" >&2; exit 1; }
     ln -s "$d" secrets
-    echo "linked secrets/ -> host lab secrets directory"
+    # Evidence records git dirty state: the link must not make the checkout dirty.
+    if [[ -n "$(git status --porcelain)" ]]; then
+        rm -f secrets
+        echo "::error::checkout is dirty after linking secrets/ (is /secrets in .gitignore?)" >&2
+        exit 1
+    fi
+    echo "linked secrets/ -> host lab secrets directory (checkout still clean)"
     exit 0
 fi
 echo "gate OK: sha=$INPUT_SHA target=$INPUT_TARGET"

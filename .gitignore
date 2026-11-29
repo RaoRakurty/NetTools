@@ -11,6 +11,8 @@ venv/
 *.pem
 *.key
 secrets/
+# No trailing slash: also ignores the symlink live-lab.yml creates (secrets -> host dir).
+/secrets
 
 # Logs and temporary files
 *.log

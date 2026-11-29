@@ -202,3 +202,31 @@ def test_live_lab_inputs_are_allowlisted_and_sha_bound() -> None:
     assert inputs["sha"]["required"] is True
     text = (WORKFLOW_DIR / "live-lab.yml").read_text()
     assert '"$INPUT_SHA" == "$GITHUB_SHA"' in text
+
+
+def test_linked_secrets_symlink_keeps_checkout_clean(tmp_path: Path) -> None:
+    """live-lab.yml links secrets -> host dir; evidence must not record git dirty=True.
+
+    Regression: `secrets/` (trailing slash) matches directories only, so the symlink
+    showed up as untracked in the first live-lab run (46293664522).
+    """
+    import shutil
+    import subprocess
+
+    git_bin = shutil.which("git")
+    if git_bin is None:
+        pytest.skip("git not installed")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / ".gitignore").write_text((REPO_ROOT / ".gitignore").read_text())
+    host_dir = tmp_path / "host-secrets"
+    host_dir.mkdir()
+    (repo / "secrets").symlink_to(host_dir)
+
+    def git(*args: str) -> str:
+        return subprocess.run(  # noqa: S603 - fixed argv, test-owned temp repo
+            [git_bin, "-C", str(repo), *args], check=True, capture_output=True, text=True
+        ).stdout
+
+    git("init", "-q")
+    assert git("status", "--porcelain", "--untracked-files=all", "--", "secrets") == ""
