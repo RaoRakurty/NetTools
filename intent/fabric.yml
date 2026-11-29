@@ -9,6 +9,14 @@ platform:
   # Slice B. Deliberately not a registry 'latest' tag.
   switch_image: "docker-sonic-vs:202511"
   switch_image_digest: null # pinned after image discovery (Slice B)
+  # Full SONiC VM image of the SAME build (202511, 1290417) for nodes an
+  # environment overrides to kind sonic-vm (Slice F: only this image has gNMI).
+  # Built locally with srl-labs/vrnetlab a1317788 from sonic-vs.img.gz
+  # (sha256 7245af32...ea5); no registry digest exists, so the local image ID is
+  # pinned. Containerlab 0.83 caps CPU with the node field `cpu` (observed).
+  switch_vm_image: "vrnetlab/sonic_sonic-vs:202511-1290417"
+  switch_vm_image_id: "sha256:1d30110da7409ccdc35ec1a8a57497ef3058f75594b80e4309e1a5b8576293a1"
+  switch_vm_resources: { qemu_smp: 2, qemu_memory_mb: 4096, cpu_limit: 1.5 }
   host_kind: linux
   host_image: "alpine:3.22"
   host_image_digest: null # pinned after image discovery (Slice B)

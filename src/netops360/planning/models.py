@@ -22,6 +22,7 @@ OperationKind = Literal[
     "gcu-apply",
     "frr-apply",
     "bgp-session-reset",
+    "bgp-session-recover",
     "postcheck",
     "persist",
     "stage-gate",
@@ -98,12 +99,22 @@ class ChangePlan(_Frozen):
     recovery_strategy: dict[str, Any]
     stages: list[Stage]
     operations: list[Operation]
+    # Slice G: set only on remediation plans (incident id, allowlisted action, cause,
+    # bounded parameters). Bound into the digest; omitted from it when absent so
+    # change-plan digests keep their pre-Slice-G form.
+    remediation: dict[str, Any] | None = None
     digest: str = ""
 
     def body(self) -> dict[str, Any]:
         data = self.model_dump(mode="json")
         data.pop("digest")
+        if data.get("remediation") is None:
+            data.pop("remediation", None)
         return data
+
+    @property
+    def is_remediation(self) -> bool:
+        return self.remediation is not None
 
     def compute_digest(self) -> str:
         return sha256_of(self.body())

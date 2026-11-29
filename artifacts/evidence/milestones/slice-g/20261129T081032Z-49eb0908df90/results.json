@@ -1,0 +1,143 @@
+{
+  "checks": [
+    {
+      "check": "replay_real_firing",
+      "detail": {
+        "response": {
+          "alerts": [],
+          "delivery_id": 16,
+          "outcome": "replay",
+          "replay_of": 7
+        }
+      },
+      "device": "",
+      "passed": true
+    },
+    {
+      "check": "regrouped_real_firing_after_resolution",
+      "detail": {
+        "response": {
+          "alerts": [
+            {
+              "alertname": "NetOpsValidationFailure",
+              "fingerprint": "cab570995fbd87de",
+              "incident_id": "7b92bdcd5a2c466da449eb340a24584d",
+              "outcome": "duplicate",
+              "starts_at": "2026-11-29T08:08:22.384000Z",
+              "status": "firing"
+            },
+            {
+              "alertname": "NetOpsValidationFailure",
+              "fingerprint": "ae139bf95e421b7d",
+              "incident_id": "7b92bdcd5a2c466da449eb340a24584d",
+              "outcome": "duplicate",
+              "starts_at": "2026-11-29T08:08:07.384000Z",
+              "status": "firing"
+            }
+          ],
+          "delivery_id": 17,
+          "outcome": "accepted",
+          "replay_of": null
+        }
+      },
+      "device": "",
+      "passed": true
+    },
+    {
+      "check": "regrouped_real_resolved",
+      "detail": {
+        "response": {
+          "alerts": [
+            {
+              "alertname": "NetOpsValidationFailure",
+              "fingerprint": "0ac1b9de4082b3f7",
+              "incident_id": "7b92bdcd5a2c466da449eb340a24584d",
+              "outcome": "duplicate",
+              "starts_at": "2026-11-29T08:08:07.384000Z",
+              "status": "resolved"
+            },
+            {
+              "alertname": "NetOpsValidationFailure",
+              "fingerprint": "db19a69d491fa7de",
+              "incident_id": "7b92bdcd5a2c466da449eb340a24584d",
+              "outcome": "duplicate",
+              "starts_at": "2026-11-29T08:08:07.384000Z",
+              "status": "resolved"
+            },
+            {
+              "alertname": "NetOpsValidationFailure",
+              "fingerprint": "5505d3baae1a4fe8",
+              "incident_id": "7b92bdcd5a2c466da449eb340a24584d",
+              "outcome": "duplicate",
+              "starts_at": "2026-11-29T08:08:07.384000Z",
+              "status": "resolved"
+            }
+          ],
+          "delivery_id": 18,
+          "outcome": "accepted",
+          "replay_of": null
+        }
+      },
+      "device": "",
+      "passed": true
+    },
+    {
+      "check": "synthetic_resolved_before_firing",
+      "detail": {
+        "response": {
+          "alerts": [
+            {
+              "alertname": "NetOpsWebhookDrill",
+              "fingerprint": "881e781aaf15460b",
+              "incident_id": null,
+              "outcome": "resolved_without_firing",
+              "starts_at": "2026-11-29T08:10:32.000000Z",
+              "status": "resolved"
+            }
+          ],
+          "delivery_id": 19,
+          "outcome": "accepted",
+          "replay_of": null
+        }
+      },
+      "device": "",
+      "passed": true
+    },
+    {
+      "check": "synthetic_stale_firing_after_resolved",
+      "detail": {
+        "response": {
+          "alerts": [
+            {
+              "alertname": "NetOpsWebhookDrill",
+              "fingerprint": "881e781aaf15460b",
+              "incident_id": null,
+              "outcome": "stale_firing_after_resolved",
+              "starts_at": "2026-11-29T08:10:32.000000Z",
+              "status": "firing"
+            }
+          ],
+          "delivery_id": 20,
+          "outcome": "accepted",
+          "replay_of": null
+        }
+      },
+      "device": "",
+      "passed": true
+    },
+    {
+      "check": "rejections",
+      "detail": {
+        "response": {
+          "agent_token": 403,
+          "bad_schema": 422,
+          "no_token": 401,
+          "viewer_token": 403
+        }
+      },
+      "device": "",
+      "passed": true
+    }
+  ],
+  "steps": []
+}

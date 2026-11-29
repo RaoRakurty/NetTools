@@ -1,0 +1,294 @@
+{
+  "bgp": {
+    "devices": {
+      "leaf1": {
+        "peers": [
+          {
+            "local_ip": "10.0.0.1",
+            "peer_asn": 65000,
+            "peer_device": "spine1",
+            "peer_ip": "10.0.0.0"
+          },
+          {
+            "local_ip": "10.0.0.7",
+            "peer_asn": 65000,
+            "peer_device": "spine2",
+            "peer_ip": "10.0.0.6"
+          }
+        ],
+        "session_count": 2
+      },
+      "leaf2": {
+        "peers": [
+          {
+            "local_ip": "10.0.0.3",
+            "peer_asn": 65000,
+            "peer_device": "spine1",
+            "peer_ip": "10.0.0.2"
+          },
+          {
+            "local_ip": "10.0.0.9",
+            "peer_asn": 65000,
+            "peer_device": "spine2",
+            "peer_ip": "10.0.0.8"
+          }
+        ],
+        "session_count": 2
+      },
+      "leaf3": {
+        "peers": [
+          {
+            "local_ip": "10.0.0.5",
+            "peer_asn": 65000,
+            "peer_device": "spine1",
+            "peer_ip": "10.0.0.4"
+          },
+          {
+            "local_ip": "10.0.0.11",
+            "peer_asn": 65000,
+            "peer_device": "spine2",
+            "peer_ip": "10.0.0.10"
+          }
+        ],
+        "session_count": 2
+      },
+      "spine1": {
+        "peers": [
+          {
+            "local_ip": "10.0.0.0",
+            "peer_asn": 65001,
+            "peer_device": "leaf1",
+            "peer_ip": "10.0.0.1"
+          },
+          {
+            "local_ip": "10.0.0.2",
+            "peer_asn": 65002,
+            "peer_device": "leaf2",
+            "peer_ip": "10.0.0.3"
+          },
+          {
+            "local_ip": "10.0.0.4",
+            "peer_asn": 65003,
+            "peer_device": "leaf3",
+            "peer_ip": "10.0.0.5"
+          }
+        ],
+        "session_count": 3
+      },
+      "spine2": {
+        "peers": [
+          {
+            "local_ip": "10.0.0.6",
+            "peer_asn": 65001,
+            "peer_device": "leaf1",
+            "peer_ip": "10.0.0.7"
+          },
+          {
+            "local_ip": "10.0.0.8",
+            "peer_asn": 65002,
+            "peer_device": "leaf2",
+            "peer_ip": "10.0.0.9"
+          },
+          {
+            "local_ip": "10.0.0.10",
+            "peer_asn": 65003,
+            "peer_device": "leaf3",
+            "peer_ip": "10.0.0.11"
+          }
+        ],
+        "session_count": 3
+      }
+    },
+    "total_device_side_sessions": 12
+  },
+  "environment": "full-gnmi",
+  "host_reachability": [
+    {
+      "dst": "host2",
+      "dst_ip": "192.168.20.10",
+      "src": "host1",
+      "src_ip": "192.168.10.10"
+    },
+    {
+      "dst": "host3",
+      "dst_ip": "192.168.30.10",
+      "src": "host1",
+      "src_ip": "192.168.10.10"
+    },
+    {
+      "dst": "host3",
+      "dst_ip": "192.168.30.10",
+      "src": "host2",
+      "src_ip": "192.168.20.10"
+    }
+  ],
+  "notes": [
+    "Expectations encode intent; they are not observations.",
+    "ecmp_paths assumes FRR installs equal eBGP paths learned from both spines (shared spine AS 65000 => identical AS paths); verified live in Slice C.",
+    "Reachability is tested from host data interfaces only (never via mgmt eth0)."
+  ],
+  "routes": {
+    "leaf1": [
+      {
+        "ecmp_paths": 1,
+        "next_hops": [
+          "10.0.0.0"
+        ],
+        "origin_device": "spine1",
+        "prefix": "10.255.0.1/32"
+      },
+      {
+        "ecmp_paths": 1,
+        "next_hops": [
+          "10.0.0.6"
+        ],
+        "origin_device": "spine2",
+        "prefix": "10.255.0.2/32"
+      },
+      {
+        "ecmp_paths": 2,
+        "next_hops": [
+          "10.0.0.0",
+          "10.0.0.6"
+        ],
+        "origin_device": "leaf2",
+        "prefix": "10.255.0.12/32"
+      },
+      {
+        "ecmp_paths": 2,
+        "next_hops": [
+          "10.0.0.0",
+          "10.0.0.6"
+        ],
+        "origin_device": "leaf3",
+        "prefix": "10.255.0.13/32"
+      },
+      {
+        "ecmp_paths": 2,
+        "next_hops": [
+          "10.0.0.0",
+          "10.0.0.6"
+        ],
+        "origin_device": "leaf2",
+        "prefix": "192.168.20.0/24"
+      },
+      {
+        "ecmp_paths": 2,
+        "next_hops": [
+          "10.0.0.0",
+          "10.0.0.6"
+        ],
+        "origin_device": "leaf3",
+        "prefix": "192.168.30.0/24"
+      }
+    ],
+    "leaf2": [
+      {
+        "ecmp_paths": 1,
+        "next_hops": [
+          "10.0.0.2"
+        ],
+        "origin_device": "spine1",
+        "prefix": "10.255.0.1/32"
+      },
+      {
+        "ecmp_paths": 1,
+        "next_hops": [
+          "10.0.0.8"
+        ],
+        "origin_device": "spine2",
+        "prefix": "10.255.0.2/32"
+      },
+      {
+        "ecmp_paths": 2,
+        "next_hops": [
+          "10.0.0.2",
+          "10.0.0.8"
+        ],
+        "origin_device": "leaf1",
+        "prefix": "10.255.0.11/32"
+      },
+      {
+        "ecmp_paths": 2,
+        "next_hops": [
+          "10.0.0.2",
+          "10.0.0.8"
+        ],
+        "origin_device": "leaf3",
+        "prefix": "10.255.0.13/32"
+      },
+      {
+        "ecmp_paths": 2,
+        "next_hops": [
+          "10.0.0.2",
+          "10.0.0.8"
+        ],
+        "origin_device": "leaf1",
+        "prefix": "192.168.10.0/24"
+      },
+      {
+        "ecmp_paths": 2,
+        "next_hops": [
+          "10.0.0.2",
+          "10.0.0.8"
+        ],
+        "origin_device": "leaf3",
+        "prefix": "192.168.30.0/24"
+      }
+    ],
+    "leaf3": [
+      {
+        "ecmp_paths": 1,
+        "next_hops": [
+          "10.0.0.4"
+        ],
+        "origin_device": "spine1",
+        "prefix": "10.255.0.1/32"
+      },
+      {
+        "ecmp_paths": 1,
+        "next_hops": [
+          "10.0.0.10"
+        ],
+        "origin_device": "spine2",
+        "prefix": "10.255.0.2/32"
+      },
+      {
+        "ecmp_paths": 2,
+        "next_hops": [
+          "10.0.0.10",
+          "10.0.0.4"
+        ],
+        "origin_device": "leaf1",
+        "prefix": "10.255.0.11/32"
+      },
+      {
+        "ecmp_paths": 2,
+        "next_hops": [
+          "10.0.0.10",
+          "10.0.0.4"
+        ],
+        "origin_device": "leaf2",
+        "prefix": "10.255.0.12/32"
+      },
+      {
+        "ecmp_paths": 2,
+        "next_hops": [
+          "10.0.0.10",
+          "10.0.0.4"
+        ],
+        "origin_device": "leaf1",
+        "prefix": "192.168.10.0/24"
+      },
+      {
+        "ecmp_paths": 2,
+        "next_hops": [
+          "10.0.0.10",
+          "10.0.0.4"
+        ],
+        "origin_device": "leaf2",
+        "prefix": "192.168.20.0/24"
+      }
+    ]
+  }
+}

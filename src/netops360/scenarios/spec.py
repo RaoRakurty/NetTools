@@ -53,6 +53,10 @@ class ScenarioLimits(_Strict):
     baseline_s: float = 3
     steady_state_s: float = 6
     post_convergence_grace_s: float = 2
+    # Slice G hand-off scenarios: how long the fault is left for the incident/remediation
+    # pipeline before the scenario force-restores (and fails), and its poll interval.
+    handoff_timeout_s: float = 900
+    handoff_poll_s: float = 3
 
 
 class ScenarioSpec(_Strict):

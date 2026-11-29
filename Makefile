@@ -173,3 +173,28 @@ ci-local: lint typecheck ## Offline equivalent of PR CI
 	$(RUN) netops intent validate --env all
 	$(RUN) netops generate --env all --check
 	$(MAKE) audit workflow-lint sbom
+
+# --- gNMI (Slice F) ---
+.PHONY: pki-init gnmi-capabilities gnmi-probe
+pki-init: ## Lab CA + gNMI client cert (secrets/pki, keys 0600)
+	$(RUN) netops pki init && $(RUN) netops pki client --cn netops360-collector
+gnmi-capabilities: ## gNMI Capabilities over mTLS (GNMI_ENV, GNMI_DEVICE)
+	$(RUN) netops telemetry capabilities --env $(GNMI_ENV) --device $(GNMI_DEVICE)
+gnmi-probe: ## Slice F gate on a sonic-vm target (DISRUPTIVE on target: port flap + gNMI restart)
+	$(RUN) netops telemetry probe --env $(GNMI_ENV) --device $(GNMI_DEVICE) --allow-disruptive
+GNMI_ENV ?= full-gnmi
+GNMI_DEVICE ?= leaf3
+
+# --- Incidents / remediation (Slice G) ---
+PROFILE ?= lab
+.PHONY: incidents remediation-plan drill-config-drift test-incidents-live alertmanager-token
+incidents: ## List incidents (PROFILE)
+	$(RUN) netops incidents list --profile $(PROFILE)
+remediation-plan: ## Propose a remediation plan: INCIDENT=<id>
+	$(RUN) netops remediation plan $(INCIDENT) --profile $(PROFILE)
+drill-config-drift: ## Slice G hand-off drill (needs API+worker; NETOPS360_ALLOW_FAULTS=1; disruptive)
+	NETOPS360_PROFILE=$(PROFILE) $(RUN) netops scenario run config-drift-port --env full --param leaf=leaf1 --param spine=spine1
+test-incidents-live: ## Live Slice G end-to-end tests (disruptive)
+	NETOPS360_LAB_ENV=full $(RUN) pytest -m integration tests/integration/test_live_incidents.py
+alertmanager-token: ## (Re)create the alert-ingest token in place (git-ignored)
+	$(RUN) netops api token create --identity alertmanager --roles alert-ingest --out-file telemetry/secrets/alertmanager_webhook_token

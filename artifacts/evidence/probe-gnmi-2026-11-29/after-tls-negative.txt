@@ -1,0 +1,26 @@
+# after TLS config: plaintext client must fail
+$ gnmic -a 172.30.99.11:8080 --insecure --timeout 10s capabilities
+target "172.30.99.11:8080", capabilities request failed: "172.30.99.11:8080" CapabilitiesRequest failed: rpc error: code = Unavailable desc = connection error: desc = "error reading server preface: EOF"
+Error: one or more requests failed
+[rc=1]
+
+# TLS without client cert (server-auth only) must fail (client_auth true)
+$ gnmic -a 172.30.99.11:8080 --tls-ca secrets/pki/ca/ca.crt --timeout 10s capabilities
+target "172.30.99.11:8080", capabilities request failed: "172.30.99.11:8080" CapabilitiesRequest failed: rpc error: code = Unavailable desc = connection error: desc = "error reading server preface: remote error: tls: bad certificate"
+Error: one or more requests failed
+[rc=1]
+
+# skip-verify without client cert must also fail
+$ gnmic -a 172.30.99.11:8080 --skip-verify --timeout 10s capabilities
+target "172.30.99.11:8080", capabilities request failed: "172.30.99.11:8080" CapabilitiesRequest failed: rpc error: code = Unavailable desc = connection error: desc = "error reading server preface: remote error: tls: bad certificate"
+Error: one or more requests failed
+[rc=1]
+# CA-signed client cert whose CN is NOT in GNMI_CLIENT_CERT (user_auth cert) must be refused
+$ gnmic -a 172.30.99.11:8080 --tls-ca secrets/pki/ca/ca.crt --tls-cert secrets/pki/clients/netops360-unregistered/client.crt --tls-key secrets/pki/clients/netops360-unregistered/client.key --timeout 10s capabilities
+target "172.30.99.11:8080", capabilities request failed: "172.30.99.11:8080" CapabilitiesRequest failed: rpc error: code = Unavailable desc = connection error: desc = "error reading server preface: remote error: tls: bad certificate"
+Error: one or more requests failed
+[rc=1]
+$ gnmic ... (same unregistered cert) get --target APPL_DB --path PORT_TABLE/Ethernet0
+target "172.30.99.11:8080" Get request failed: "172.30.99.11:8080" GetRequest failed: rpc error: code = Unavailable desc = connection error: desc = "error reading server preface: remote error: tls: bad certificate"
+Error: one or more requests failed
+[rc=1]

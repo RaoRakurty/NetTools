@@ -16,6 +16,8 @@ import typer
 
 from netops360.cli import change as change_mod
 from netops360.cli import doctor as doctor_mod
+from netops360.cli import gnmi as gnmi_mod
+from netops360.cli import incidents as incidents_mod
 from netops360.cli.api import api_app
 from netops360.cli.lab import evidence_app, lab_app
 from netops360.cli.scenario import scenario_app
@@ -37,12 +39,16 @@ app.add_typer(lab_app, name="lab")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(scenario_app, name="scenario")
 app.add_typer(telemetry_app, name="telemetry")
+gnmi_mod.register(telemetry_app)
+app.add_typer(gnmi_mod.pki_app, name="pki")
+app.add_typer(gnmi_mod.ssh_app, name="ssh")
 app.add_typer(change_mod.change_app, name="plans")
 app.add_typer(change_mod.jobs_app, name="jobs")
 app.add_typer(change_mod.worker_app, name="worker")
 app.add_typer(change_mod.snapshot_app, name="snapshot")
 app.add_typer(change_mod.recovery_app, name="recovery")
 app.add_typer(api_app, name="api")
+incidents_mod.register(app)
 app.command("plan")(change_mod.plan_cmd)
 app.command("diff")(change_mod.diff_cmd)
 app.command("approve")(change_mod.approve_cmd)

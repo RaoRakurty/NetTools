@@ -709,6 +709,10 @@ IMPLEMENTATIONS: dict[str, type[UplinkFailure] | type[FabricIsolation]] = {
 
 
 def implementation(name: str) -> ScenarioImpl:
+    from netops360.scenarios.remediation import HANDOFF_IMPLEMENTATIONS  # noqa: PLC0415
+
+    if name in HANDOFF_IMPLEMENTATIONS:
+        return HANDOFF_IMPLEMENTATIONS[name]()
     try:
         return IMPLEMENTATIONS[name]()
     except KeyError:

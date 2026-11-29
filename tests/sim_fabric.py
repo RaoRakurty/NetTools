@@ -67,6 +67,9 @@ class SimDevice:
     files: dict[str, str] = field(default_factory=dict)
     checkpoints: dict[str, dict[str, Any]] = field(default_factory=dict)
     log: list[tuple[str, ...]] = field(default_factory=list)
+    # Slice G fault modelling
+    oper_down: set[str] = field(default_factory=set)  # ports whose carrier is lost
+    unreachable: bool = False
 
     # ---------------------------------------------------------------- frr model
     def hold_s(self) -> int:
@@ -190,6 +193,7 @@ class SimFabric:
         # (device, "argv0 argv1") -> hook(argv), run before the command is handled
         self.block: dict[tuple[str, str], Callable[[tuple[str, ...]], None]] = {}
         self.devices: dict[str, SimDevice] = {}
+        self.proto_down: set[tuple[str, str]] = set()
         for d in self.gen.switches():
             cand = self.gen.candidate_frr(d.name)
             text = cand if deployed else cand.replace(TIMERS_LINE, "")
@@ -208,6 +212,36 @@ class SimFabric:
             dev.saved_frr = dev.render_frr()
             self.devices[d.name] = dev
 
+    # ---------------------------------------------------------------- Slice G faults
+    def port_admin(self, device: str, port: str) -> str:
+        return str(self.devices[device].config_db.get("PORT", {}).get(port, {}).get("admin_status"))
+
+    def link_up(self, device: str, peer_device: str) -> bool:
+        """Carrier/admin model: up iff both ends admin up and neither end lost carrier."""
+        for a, b in ((device, peer_device), (peer_device, device)):
+            dev = self.gen.devices[a]
+            port = next(i.port for i in dev.interfaces if i.peer_device == b)
+            if self.port_admin(a, port) != "up" or port in self.devices[a].oper_down:
+                return False
+        return True
+
+    def refresh(self) -> None:
+        """Recompute session states after a port/carrier change (protocol-down sticks
+        until 'clear bgp')."""
+        for name, dev in self.devices.items():
+            for s in dev.sessions.values():
+                up = self.link_up(name, s.peer_device) and (name, s.peer_ip) not in self.proto_down
+                if up and s.state != "Established":
+                    s.conns += 1
+                s.state = "Established" if up else "Active"
+
+    def protocol_down(self, device: str, peer_device: str) -> None:
+        for a, b in ((device, peer_device), (peer_device, device)):
+            for s in self.devices[a].sessions.values():
+                if s.peer_device == b:
+                    self.proto_down.add((a, s.peer_ip))
+        self.refresh()
+
     def transport(self, gen: GeneratedEnv, device: str) -> Any:
         if device in self.devices:
             return SimTransport(self, device)
@@ -217,6 +251,11 @@ class SimFabric:
         dev = self.devices[device]
         s = dev.sessions[peer_ip]
         peer = self.devices[s.peer_device]
+        self.proto_down.discard((device, peer_ip))
+        for ps in peer.sessions.values():
+            if ps.peer_device == device:
+                self.proto_down.discard((s.peer_device, ps.peer_ip))
+        self.refresh()
         hold = 1000 * min(dev.hold_s(), peer.hold_s())
         s.conns += 1
         s.hold_ms = hold
@@ -259,6 +298,8 @@ class SimTransport:
         hook = self.fabric.block.get((self.dev.name, " ".join(a[:2])))
         if hook is not None:
             hook(a)
+        if self.dev.unreachable:
+            raise TransportError(f"SimTransport({self.dev.name}): container not running")
         with self.fabric.lock:
             self.dev.log.append(a)
             rc, out = self._handle(a, stdin)
@@ -314,6 +355,49 @@ class SimTransport:
         if a == ("config", "save", "-y"):
             d.saved_config_db = copy.deepcopy(d.config_db)
             return 0, ""
+        if a == ("supervisorctl", "status"):
+            svcs = (*_SIM_SERVICES, "gcu-ready")
+            return 0, "\n".join(f"{x:<24} RUNNING   pid 10, uptime 1:00:00" for x in svcs) + "\n"
+        if a == ("ps", "-eo", "args"):
+            return 0, "COMMAND\n/usr/lib/frr/bgpd -A 127.0.0.1\n/usr/lib/frr/zebra\n"
+        if a == ("config", "apply-patch", "--help"):
+            return 0, "Usage: config apply-patch [OPTIONS] PATCH_FILE_PATH"
+        if a[:3] == ("config", "apply-patch", "-d"):
+            json.loads(d.files[a[3]])
+            return 0, ""
+        if a[:2] == ("config", "apply-patch") and len(a) == 3:
+            _apply_json_patch(d.config_db, json.loads(d.files[a[2]]))
+            self.fabric.refresh()
+            return 0, ""
+        if a[:4] == ("redis-cli", "-n", "0", "HGETALL") and a[4].startswith("PORT_TABLE:"):
+            port = a[4].split(":", 1)[1]
+            admin = self.fabric.port_admin(d.name, port)
+            peer = next(
+                (
+                    i.peer_device
+                    for i in self.fabric.gen.devices[d.name].interfaces
+                    if i.port == port
+                ),
+                None,
+            )
+            carrier = port not in d.oper_down and (
+                peer is None
+                or peer not in self.fabric.devices
+                or all(
+                    p not in self.fabric.devices[peer].oper_down
+                    for p in [
+                        i.port
+                        for i in self.fabric.gen.devices[peer].interfaces
+                        if i.peer_device == d.name
+                    ]
+                )
+            )
+            oper = "up" if admin == "up" and carrier else "down"
+            return 0, f"admin_status\n{admin}\noper_status\n{oper}\n"
+        if a == ("redis-cli", "-n", "4", "KEYS", "PORT|*"):
+            return 0, "\n".join(f"PORT|{p}" for p in sorted(d.config_db.get("PORT", {}))) + "\n"
+        if a == ("redis-cli", "-n", "0", "KEYS", "PORT_TABLE:PortInitDone"):
+            return 0, "PORT_TABLE:PortInitDone\n"
         raise TransportError(f"SimTransport({d.name}): unmodelled command {a}")
 
 
@@ -333,6 +417,34 @@ class SimHostTransport:
         self, argv: Sequence[str], *, stdin: str | None = None, timeout: float = DEFAULT_TIMEOUT_S
     ) -> CommandResult:
         raise TransportError(f"SimHostTransport({self._identity.device}): hosts are not simulated")
+
+
+_SIM_SERVICES = (
+    "redis-server",
+    "syncd",
+    "orchagent",
+    "portsyncd",
+    "portmgrd",
+    "intfmgrd",
+    "fpmsyncd",
+    "zebra",
+    "bgpd",
+)
+
+
+def _apply_json_patch(doc: dict[str, Any], ops: list[dict[str, Any]]) -> None:
+    """Minimal RFC 6902 add/replace/remove for the paths GCU patches use in tests."""
+    for op in ops:
+        parts = [p.replace("~1", "/").replace("~0", "~") for p in op["path"].split("/")[1:]]
+        cur: Any = doc
+        for p in parts[:-1]:
+            cur = cur.setdefault(p, {})
+        if op["op"] in ("add", "replace"):
+            cur[parts[-1]] = copy.deepcopy(op["value"])
+        elif op["op"] == "remove":
+            cur.pop(parts[-1], None)
+        else:
+            raise TransportError(f"sim apply-patch: unsupported op {op['op']}")
 
 
 def sleep_briefly(seconds: float) -> None:

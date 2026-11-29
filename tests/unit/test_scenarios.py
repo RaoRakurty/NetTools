@@ -128,7 +128,13 @@ def test_cli_unknown_scenario_is_usage_error(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_repo_scenarios_load_and_match_implementations() -> None:
     specs = load_specs(SCENARIOS)
-    assert set(specs) == {"uplink-failure", "fabric-isolation"}
+    assert set(specs) == {
+        "uplink-failure",
+        "fabric-isolation",
+        "config-drift-port",
+        "frr-drift",
+        "link-carrier-loss",
+    }
     for s in specs.values():
         assert s.disruptive and s.environments == ["full"]
         impl = implementation(s.implementation)

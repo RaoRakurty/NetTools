@@ -1,4 +1,4 @@
-# Telemetry intent. Only polling is described now (gNMI is Slice F).
+# Telemetry intent: polling (Slice E) and gNMI streaming (Slice F).
 schema_version: 1
 
 polling:
@@ -15,3 +15,38 @@ polling:
   # selected switches; every selected switch must be listed here, and every
   # target must exist in the fabric inventory.
   targets: [spine1, spine2, leaf1, leaf2, leaf3]
+
+gnmi:
+  # Slice F. Only sonic-vm nodes run a gNMI server (docker-sonic-vs has none;
+  # the validator rejects gNMI targets whose effective platform is sonic-vs).
+  # Observed on sonic-vm 202511/1290417: sonic-gnmi listens on 8080; with no
+  # GNMI|certs it serves PLAINTEXT without auth on all interfaces, so TLS with
+  # client certs (GNMI|gnmi client_auth true, user_auth cert) is mandatory here.
+  port: 8080
+  client_cert_cn: netops360-collector
+  client_role: gnmi_readonly
+  targets:
+    full-gnmi: [leaf3]
+  # Paths VERIFIED by `netops telemetry probe` (evidence
+  # artifacts/evidence/probe-gnmi-2026-11-29/). {port} expands to every SONiC
+  # port the target uses in the environment: APPL_DB PORT_TABLE/Ethernet*
+  # returned an empty value (wildcard unsupported there).
+  # ON_CHANGE on APPL_DB/STATE_DB PORT_TABLE is VERIFIED, but the Prometheus
+  # pipeline uses SAMPLE: gnmic `expiration` drops series that are not
+  # refreshed, and sonic-gnmi did not honour heartbeat_interval on ON_CHANGE
+  # (observed), so an unchanged port would vanish after 60 s.
+  subscriptions:
+    - name: port-status
+      target: APPL_DB
+      paths: ["PORT_TABLE/{port}"]
+      mode: sample
+      sample_interval_seconds: 10
+    - name: port-counters
+      target: COUNTERS_DB
+      paths: ["COUNTERS/{port}"]
+      mode: sample
+      sample_interval_seconds: 10
+  collector:
+    listen: 172.31.250.1
+    port: 9273
+    expiration_seconds: 60

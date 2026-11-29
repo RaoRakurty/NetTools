@@ -30,4 +30,5 @@ backups/
 artifacts/evidence/*
 !artifacts/evidence/host-baseline/
 !artifacts/evidence/probe-2026-11-29/
+!artifacts/evidence/probe-gnmi-2026-11-29/
 !artifacts/evidence/milestones/

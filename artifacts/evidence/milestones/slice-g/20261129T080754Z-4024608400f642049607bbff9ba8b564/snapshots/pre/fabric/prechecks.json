@@ -1,0 +1,67 @@
+{
+  "leaf1": {
+    "diff-within-action-scope": {
+      "frr_delta": [],
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/PORT/Ethernet0/admin_status",
+          "value": "up"
+        }
+      ],
+      "planned": [
+        {
+          "op": "replace",
+          "path": "/PORT/Ethernet0/admin_status",
+          "value": "up"
+        }
+      ]
+    },
+    "fault-present:port-admin-down": {
+      "Ethernet0": "down"
+    },
+    "frr-owned-constructs-parseable": {
+      "unsupported": []
+    },
+    "gcu-available": {
+      "gcu_available": true
+    },
+    "intent-wants-port-up": {
+      "Ethernet0": "up"
+    },
+    "not-held-for-recovery": {
+      "recovery_job": null
+    },
+    "ready-for-writes": {
+      "missing_ports": [],
+      "port_init_done": true,
+      "ready": true,
+      "services_not_running": []
+    },
+    "services-running": {
+      "bad": {},
+      "required": [
+        "redis-server",
+        "syncd",
+        "orchagent",
+        "portsyncd",
+        "portmgrd",
+        "intfmgrd",
+        "fpmsyncd",
+        "zebra",
+        "bgpd"
+      ]
+    },
+    "single-bgp-owner": {
+      "bgp_config_daemons": []
+    },
+    "sonic-identity": {
+      "asic_type": "vs",
+      "branch": "202511",
+      "build_date": "Sat Nov 28 14:55:42 UTC 2026",
+      "build_number": 1290417,
+      "commit_id": "199608ef8",
+      "sonic_os_version": "13"
+    }
+  }
+}

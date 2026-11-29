@@ -1,0 +1,115 @@
+{
+  "checks": [
+    {
+      "check": "gnmi-service-running",
+      "detail": {
+        "allow_no_client_auth": false,
+        "client_auth": "cert",
+        "listeners": [
+          "*:8080"
+        ],
+        "tls": true
+      },
+      "device": "vm1",
+      "passed": true
+    },
+    {
+      "check": "plaintext-refused",
+      "detail": {
+        "detail": "Capabilities failed (rc=1): Error: one or more requests failed"
+      },
+      "device": "vm1",
+      "passed": true
+    },
+    {
+      "check": "capabilities",
+      "detail": {
+        "encodings": [
+          "JSON",
+          "JSON_IETF",
+          "PROTO"
+        ],
+        "gnmi_version": "0.7.0",
+        "models": 10
+      },
+      "device": "vm1",
+      "passed": true
+    },
+    {
+      "check": "discovered-path",
+      "detail": {
+        "verified": [
+          "appl-port",
+          "config-port",
+          "counters-port",
+          "counters-port-wildcard",
+          "oc-interface-state",
+          "state-port"
+        ]
+      },
+      "device": "vm1",
+      "passed": true
+    },
+    {
+      "check": "stream",
+      "detail": {
+        "subscriptions": [
+          "appl-port-on-change",
+          "state-port-on-change",
+          "counters-port-sample"
+        ]
+      },
+      "device": "vm1",
+      "passed": true
+    },
+    {
+      "check": "initial-sync",
+      "detail": {
+        "appl-port-on-change": 0.062,
+        "counters-port-sample": 0.06,
+        "state-port-on-change": 0.058
+      },
+      "device": "vm1",
+      "passed": true
+    },
+    {
+      "check": "sample-stream",
+      "detail": {
+        "interval_observed_s": 2.003
+      },
+      "device": "vm1",
+      "passed": true
+    },
+    {
+      "check": "real-update",
+      "detail": {
+        "appl_admin_down_s": 0.433,
+        "appl_admin_up_s": 0.397,
+        "appl_oper_down_s": 0.444,
+        "port": "Ethernet0",
+        "state_db_update_s": 0.433
+      },
+      "device": "vm1",
+      "passed": true
+    },
+    {
+      "check": "reconnect",
+      "detail": {
+        "gnmic_process_alive": true,
+        "post_reconnect_update": {
+          "appl_admin_down_s": 0.413,
+          "appl_admin_up_s": 0.408,
+          "appl_oper_down_s": 0.418,
+          "state_db_update_s": 0.412
+        },
+        "resync_s": 5.545,
+        "sample_periodic_resumed_s": 9.081,
+        "sample_resynced_s": 5.551,
+        "syncs_before": 1
+      },
+      "device": "vm1",
+      "passed": true
+    }
+  ],
+  "steps": []
+}

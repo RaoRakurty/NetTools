@@ -12,7 +12,10 @@ authn/authz decision and every state-changing call.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
+import threading
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
@@ -20,17 +23,22 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CollectorRegistry, Counter, Histogram, generate_latest
-from prometheus_client.core import GaugeMetricFamily
+from prometheus_client.core import CounterMetricFamily, GaugeMetricFamily
 from prometheus_client.registry import Collector
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from netops360.api.auth import READ_ROLES, Principal, TokenFileError, TokenVerifier
 from netops360.config import Settings
 from netops360.errors import NetOps360Error
+from netops360.evidence.bundle import EvidenceRecorder
+from netops360.incidents.models import AmWebhook, IncidentState
+from netops360.incidents.service import IncidentService, reconcile_all
+from netops360.incidents.store import IncidentStore
 from netops360.jobs.states import JobState
 from netops360.jobs.store import (
     ApprovalError,
@@ -46,9 +54,11 @@ from netops360.lab.generated import GeneratedEnv
 from netops360.lab.host_client import HostClient
 from netops360.planning.builder import PlanningError, build_plan, resolve_targets
 from netops360.planning.prechecks import device_prechecks
+from netops360.remediation.prechecks import remediation_prechecks
 from netops360.sonic.client import SonicClient
 from netops360.sonic.configdb import compute_patch
 from netops360.sonic.frr_config import compute_delta, parse_frr_config
+from netops360.transports.base import RecordingTransport
 from netops360.validation.live import ROUTE_VIEWS, observe_view
 
 ClientFactory = Callable[[GeneratedEnv], tuple[dict[str, SonicClient], dict[str, HostClient]]]
@@ -79,6 +89,12 @@ class ApproveRequest(_Body):
 
 class ExecuteRequest(_Body):
     approval_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+
+
+class MaintenanceRequest(_Body):
+    devices: list[str] = Field(min_length=1, max_length=16)
+    duration_s: int = Field(ge=60, le=7 * 86400)
+    reason: str = Field(min_length=1, max_length=500)
 
 
 class ValidationRequest(_Body):
@@ -119,15 +135,27 @@ def store_error(exc: StoreError) -> ApiError:  # noqa: PLR0911
 
 
 class BodyLimitMiddleware:
-    """Reject request bodies above ``limit`` bytes (Content-Length or streamed)."""
+    """Reject request bodies above ``limit`` bytes (Content-Length or streamed).
 
-    def __init__(self, app: ASGIApp, limit: int) -> None:
-        self.app, self.limit = app, limit
+    ``overrides`` maps exact paths to their own limit (the Alertmanager webhook);
+    ``on_reject(path)`` is called for every rejection (webhook rejection metrics)."""
+
+    def __init__(
+        self,
+        app: ASGIApp,
+        limit: int,
+        overrides: dict[str, int] | None = None,
+        on_reject: Callable[[str], None] | None = None,
+    ) -> None:
+        self.app, self.default_limit = app, limit
+        self.overrides = overrides or {}
+        self.on_reject = on_reject
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        self.limit = self.overrides.get(str(scope.get("path", "")), self.default_limit)
         for k, v in scope.get("headers", []):
             if k == b"content-length" and v.isdigit() and int(v) > self.limit:
                 await self._reject(scope, send)
@@ -157,6 +185,8 @@ class BodyLimitMiddleware:
         await self.app(scope, replayed, send)
 
     async def _reject(self, scope: Scope, send: Send) -> None:
+        if self.on_reject is not None:
+            self.on_reject(str(scope.get("path", "")))
         rid = scope.get("state", {}).get("request_id", "")
         resp = JSONResponse(
             _err_body("body_too_large", f"request body exceeds {self.limit} bytes", rid), 413
@@ -214,6 +244,88 @@ class JobMetrics(Collector):
         yield c
 
 
+class IncidentMetrics(Collector):
+    """Slice G metrics, read from the store (so counters survive API restarts)."""
+
+    def __init__(self, inc: IncidentStore) -> None:
+        self.inc = inc
+
+    def collect(self) -> Iterator[GaugeMetricFamily | CounterMetricFamily]:
+        try:
+            m = self.inc.metrics_snapshot()
+        except Exception:
+            return
+        g = GaugeMetricFamily(
+            "netops_incidents_open", "Incidents not yet CLOSED, by state", labels=["state"]
+        )
+        for st in IncidentState:
+            if st is not IncidentState.CLOSED:
+                g.add_metric([str(st)], float(m["incidents_by_state"].get(str(st), 0)))
+        yield g
+        ctr = m["counters"]
+        for name, help_ in (
+            ("webhook_received_total", "Alertmanager webhook deliveries accepted for processing"),
+            (
+                "webhook_deduplicated_total",
+                "Alert events not applied: duplicate, replayed delivery, stale or out-of-order",
+            ),
+        ):
+            c = CounterMetricFamily(f"netops_{name}", help_)
+            c.add_metric([], float(ctr.get(name, 0)))
+            yield c
+        rej = CounterMetricFamily(
+            "netops_webhook_rejected_total",
+            "Rejected webhook requests by reason",
+            labels=["reason"],
+        )
+        reasons = {
+            "unauthenticated",
+            "forbidden",
+            "rate_limited",
+            "invalid_schema",
+            "body_too_large",
+        }
+        reasons |= {k.split(":", 1)[1] for k in ctr if k.startswith("webhook_rejected_total:")}
+        for r in sorted(reasons):
+            rej.add_metric([r], float(ctr.get(f"webhook_rejected_total:{r}", 0)))
+        yield rej
+        ev = CounterMetricFamily(
+            "netops_alert_events_total", "Alert events by ingest outcome", labels=["outcome"]
+        )
+        for k, v in sorted(ctr.items()):
+            if k.startswith("alert_events_total:"):
+                ev.add_metric([k.split(":", 1)[1]], float(v))
+        yield ev
+        att = CounterMetricFamily(
+            "netops_remediation_attempts_total",
+            "Executed remediation jobs by action and result (job state; in-flight states too)",
+            labels=["action", "result"],
+        )
+        for (action, result), n in sorted(m["attempts"].items()):
+            att.add_metric([action, result], float(n))
+        yield att
+
+
+class TokenBucket:
+    """Per-source token bucket (in memory; resets with the process)."""
+
+    def __init__(
+        self, rate: float, burst: int, clock: Callable[[], float] = time.monotonic
+    ) -> None:
+        self.rate, self.burst, self.clock = rate, float(burst), clock
+        self._state: dict[str, tuple[float, float]] = {}
+        self._lock = threading.Lock()
+
+    def allow(self, key: str) -> bool:
+        with self._lock:
+            now = self.clock()
+            tokens, last = self._state.get(key, (self.burst, now))
+            tokens = min(self.burst, tokens + (now - last) * self.rate)
+            ok = tokens >= 1.0
+            self._state[key] = (tokens - 1.0 if ok else tokens, now)
+            return ok
+
+
 # ---------------------------------------------------------------------------- app
 
 
@@ -225,10 +337,32 @@ class ApiContext:
     gen_loader: GenLoader
     client_factory: ClientFactory
     prechecks_fn: Callable[..., Any] = device_prechecks
+    remediation_prechecks_fn: Callable[..., Any] = remediation_prechecks
+    git: Callable[..., dict[str, Any]] | None = None
     verifier: TokenVerifier = field(init=False)
+    incidents: IncidentService = field(init=False)
 
     def __post_init__(self) -> None:
         self.verifier = TokenVerifier(self.settings.token_file)
+        self.incidents = IncidentService(
+            self.store,
+            self.settings,
+            gen_loader=self.gen_loader,
+            switch_factory=self.recorded_switches,
+            prechecks_fn=self.remediation_prechecks_fn,
+            git=self.git,
+        )
+
+    def recorded_switches(
+        self, gen: GeneratedEnv, rec: EvidenceRecorder | None
+    ) -> dict[str, SonicClient]:
+        switches, _ = self.client_factory(gen)
+        if rec is None:
+            return switches
+        return {
+            n: SonicClient(RecordingTransport(c.transport, rec.record_command))
+            for n, c in switches.items()
+        }
 
     def gen(self, env: str | None = None) -> GeneratedEnv:
         try:
@@ -261,7 +395,22 @@ def create_app(ctx: ApiContext) -> FastAPI:
     )
     registry.register(JobMetrics(ctx.store, ctx.settings))
     store = ctx.store
-    app.add_middleware(BodyLimitMiddleware, limit=ctx.settings.api_body_limit_bytes)
+    svc = ctx.incidents
+    inc = svc.inc
+    registry.register(IncidentMetrics(inc))
+    webhook_path = "/api/v1/alerts/webhook"
+    bucket = TokenBucket(ctx.settings.webhook_rate_per_s, ctx.settings.webhook_burst)
+
+    def body_rejected(path: str) -> None:
+        if path == webhook_path:
+            inc.record_rejection("body_too_large")
+
+    app.add_middleware(
+        BodyLimitMiddleware,
+        limit=ctx.settings.api_body_limit_bytes,
+        overrides={webhook_path: ctx.settings.webhook_body_limit_bytes},
+        on_reject=body_rejected,
+    )
 
     @app.middleware("http")
     async def correlation(
@@ -631,5 +780,231 @@ def create_app(ctx: ApiContext) -> FastAPI:
     @app.get("/api/v1/validation/runs/{run_id}")
     def get_validation(run_id: str, _: Principal = viewer) -> dict[str, Any]:
         return store.get_validation_run(check_id(run_id, "run id"))
+
+    # ------------------------------------------------------------------ alerts (Slice G)
+
+    def ingest_principal(
+        request: Request, authorization: str | None = Header(default=None)
+    ) -> Principal:
+        """ONLY the alert-ingest role (not even admin): Alertmanager's own token."""
+        token = None
+        if authorization and authorization.lower().startswith("bearer "):
+            token = authorization[7:].strip()
+        try:
+            principal = ctx.verifier.verify(token)
+        except TokenFileError as exc:
+            raise ApiError(503, "auth_unavailable", str(exc)) from None
+        if principal is None:
+            inc.record_rejection("unauthenticated")
+            store.audit(
+                "anonymous",
+                "api.authn",
+                webhook_path,
+                "denied",
+                {"reason": "bad token"},
+                rid(request),
+            )
+            raise ApiError(401, "unauthenticated", "missing or invalid bearer token")
+        if "alert-ingest" not in principal.roles:
+            inc.record_rejection("forbidden")
+            store.audit(
+                principal.identity,
+                "api.authz",
+                webhook_path,
+                "denied",
+                {"roles": sorted(principal.roles), "required": "alert-ingest"},
+                rid(request),
+            )
+            raise ApiError(403, "forbidden", "requires role alert-ingest")
+        return principal
+
+    ingest = Depends(ingest_principal)
+
+    @app.post(webhook_path)
+    async def alert_webhook(request: Request, principal: Principal = ingest) -> JSONResponse:
+        host = request.client.host if request.client else "unknown"
+        source = f"{principal.token_id}@{host}"
+        if not bucket.allow(source):
+            inc.record_rejection("rate_limited")
+            raise ApiError(429, "rate_limited", f"webhook rate limit exceeded for {source}")
+        raw = await request.body()
+        try:
+            payload = AmWebhook.model_validate(json.loads(raw))
+        except (ValueError, ValidationError) as exc:
+            inc.record_rejection("invalid_schema")
+            msg = str(exc).splitlines()[0][:300]
+            raise ApiError(
+                422, "invalid_schema", f"not an Alertmanager v4 payload: {msg}"
+            ) from None
+        result = await run_in_threadpool(
+            inc.ingest,
+            payload,
+            body_sha256=hashlib.sha256(raw).hexdigest(),
+            raw_body=raw.decode("utf-8", errors="replace"),
+            principal=principal.identity,
+            source=source,
+            domain_fn=svc.domain_fn(ctx.env),
+            environment=ctx.env,
+            correlation_id=rid(request),
+        )
+        await run_in_threadpool(reconcile_all, store, inc, "alertmanager")
+        return JSONResponse(result.as_dict(), 200)
+
+    # ------------------------------------------------------------------ incidents
+
+    @app.get("/api/v1/incidents")
+    def list_incidents(
+        state: str | None = None, limit: int = 50, _: Principal = viewer
+    ) -> dict[str, Any]:
+        if state not in (None, "active") and state not in set(IncidentState):
+            raise ApiError(400, "invalid_state", f"unknown incident state {state!r}")
+        return {"incidents": inc.list_incidents(state, max(1, min(limit, 500)))}
+
+    @app.get("/api/v1/incidents/{incident_id}")
+    def get_incident(incident_id: str, _: Principal = viewer) -> dict[str, Any]:
+        d = inc.get(check_id(incident_id, "incident id"))
+        if d.get("job_id"):
+            job = store.get_job(d["job_id"])
+            d["job"] = {
+                "job_id": job.job_id,
+                "state": str(job.state),
+                "evidence_path": job.evidence_path,
+                "approval_id": job.approval_id,
+            }
+        return {"incident": d}
+
+    @app.post("/api/v1/incidents/{incident_id}/diagnose")
+    def diagnose_incident(incident_id: str, principal: Principal = operator) -> dict[str, Any]:
+        diag, did, path = svc.diagnose(check_id(incident_id, "incident id"), principal.identity)
+        return {"diagnosis_id": did, "diagnosis": diag.as_dict(), "evidence": path}
+
+    @app.post("/api/v1/incidents/{incident_id}/remediation-plan")
+    def remediation_plan(
+        incident_id: str,
+        request: Request,
+        principal: Principal = operator,
+        idempotency_key: str | None = Header(default=None),
+    ) -> JSONResponse:
+        p = svc.propose(
+            check_id(incident_id, "incident id"),
+            principal.identity,
+            request_key=idem(idempotency_key),
+        )
+        body: dict[str, Any] = {
+            "incident_id": p.incident_id,
+            "diagnosis": p.diagnosis,
+            "evidence": p.evidence,
+        }
+        if p.refused is not None:
+            body["error"] = {
+                "code": "remediation_refused",
+                "message": p.refused,
+                "request_id": rid(request),
+            }
+            body["incident_state"] = inc.get(p.incident_id)["state"]
+            return JSONResponse(body, 409)
+        assert p.plan is not None and p.job is not None  # noqa: S101
+        body.update(
+            plan=p.plan.model_dump(mode="json"),
+            job_id=p.job.job_id,
+            job_state=str(p.job.state),
+            existing=p.existing,
+            auto=p.auto,
+            incident_state=inc.get(p.incident_id)["state"],
+        )
+        return JSONResponse(body, 200 if p.existing else 201)
+
+    def remediation_incident(plan_id: str) -> dict[str, Any]:
+        plan = store.get_plan(check_id(plan_id, "plan id"))
+        if not plan.is_remediation:
+            raise ApiError(409, "not_a_remediation_plan", f"plan {plan_id} is a change plan")
+        found = inc.by_plan(plan_id)
+        if found is None:
+            raise ApiError(409, "no_incident", f"no incident references plan {plan_id}")
+        return found
+
+    @app.post("/api/v1/remediation/{plan_id}/approve", status_code=201)
+    def remediation_approve(
+        plan_id: str, body: ApproveRequest, request: Request, principal: Principal = approver
+    ) -> dict[str, Any]:
+        found = remediation_incident(plan_id)
+        a = store.approve(
+            plan_id,
+            body.plan_digest,
+            principal.identity,
+            reason=body.reason,
+            ttl_s=body.ttl_s or ctx.settings.approval_ttl_s,
+            allow_self_approval=ctx.settings.allow_self_approval,
+            correlation_id=rid(request),
+        )
+        inc.event(
+            found["incident_id"],
+            principal.identity,
+            "remediation-approved",
+            {
+                "plan_id": plan_id,
+                "approval_id": a.approval_id,
+                "plan_digest": a.plan_digest,
+                "self_approved": a.self_approved,
+            },
+        )
+        return {"approval": a.model_dump(), "incident_id": found["incident_id"]}
+
+    @app.post("/api/v1/remediation/{plan_id}/execute", status_code=202)
+    def remediation_execute(
+        plan_id: str,
+        request: Request,
+        body: ExecuteRequest | None = None,
+        principal: Principal = executor,
+        idempotency_key: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        found = remediation_incident(plan_id)
+        first = store.job_for_plan(plan_id).execute_requested_at is None
+        job = store.request_execute(
+            plan_id,
+            principal.identity,
+            idempotency_key=idem(idempotency_key),
+            approval_id=body.approval_id if body else None,
+            correlation_id=rid(request),
+        )
+        if first:  # not on an idempotent repeat
+            inc.event(
+                found["incident_id"],
+                principal.identity,
+                "remediation-queued",
+                {"plan_id": plan_id, "job_id": job.job_id, "approval_id": job.approval_id},
+            )
+        svc.reconcile_one(found["incident_id"], principal.identity)
+        return {
+            "job_id": job.job_id,
+            "state": str(job.state),
+            "incident_id": found["incident_id"],
+            "status_url": f"/api/v1/jobs/{job.job_id}",
+        }
+
+    # ------------------------------------------------------------------ maintenance
+
+    @app.get("/api/v1/maintenance")
+    def list_maintenance(_: Principal = viewer) -> dict[str, Any]:
+        return {"windows": inc.maintenance()}
+
+    @app.post("/api/v1/maintenance", status_code=201)
+    def add_maintenance(
+        body: MaintenanceRequest, principal: Principal = operator
+    ) -> dict[str, Any]:
+        known = {d.name for d in ctx.gen().switches()}
+        bad = sorted(set(body.devices) - known)
+        if bad:
+            raise ApiError(400, "unknown_device", f"unknown switches {bad}")
+        return {
+            "window": inc.add_maintenance(
+                body.devices, body.duration_s, body.reason, principal.identity
+            )
+        }
+
+    @app.post("/api/v1/maintenance/{window_id}/end")
+    def end_maintenance(window_id: str, principal: Principal = operator) -> dict[str, Any]:
+        inc.end_maintenance(check_id(window_id, "window id"), principal.identity)
+        return {"window_id": window_id, "ended": True}
 
     return app

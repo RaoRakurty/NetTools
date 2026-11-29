@@ -1,0 +1,66 @@
+{
+  "version": "0.7.0",
+  "supported-models": [
+    {
+      "name": "openconfig-acl",
+      "organization": "OpenConfig working group",
+      "version": "1.0.2"
+    },
+    {
+      "name": "openconfig-mclag",
+      "organization": "OpenConfig working group"
+    },
+    {
+      "name": "openconfig-acl",
+      "organization": "OpenConfig working group"
+    },
+    {
+      "name": "openconfig-sampling-sflow",
+      "organization": "OpenConfig working group"
+    },
+    {
+      "name": "openconfig-interfaces",
+      "organization": "OpenConfig working group"
+    },
+    {
+      "name": "openconfig-lldp",
+      "organization": "OpenConfig working group",
+      "version": "1.0.2"
+    },
+    {
+      "name": "openconfig-platform",
+      "organization": "OpenConfig working group",
+      "version": "1.0.2"
+    },
+    {
+      "name": "openconfig-system",
+      "organization": "OpenConfig working group",
+      "version": "1.0.2"
+    },
+    {
+      "name": "ietf-yang-library",
+      "organization": "IETF NETCONF (Network Configuration) Working Group",
+      "version": "2016-06-21"
+    },
+    {
+      "name": "sonic-db",
+      "organization": "SONiC",
+      "version": "0.1.0"
+    }
+  ],
+  "encodings": [
+    "JSON",
+    "JSON_IETF",
+    "PROTO"
+  ],
+  "extensions": [
+    {
+      "Ext": {
+        "RegisteredExt": {
+          "id": 701,
+          "msg": "CgUxLjAuMBIFMS4wLjA="
+        }
+      }
+    }
+  ]
+}

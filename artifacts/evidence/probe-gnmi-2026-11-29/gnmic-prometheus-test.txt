@@ -1,0 +1,84 @@
+# Generated full-gnmi telemetry/gnmic.yml exercised against the probe node (target address, listen and
+# paths adapted to the probe; sample 2s; expiration 15s). gnmic v0.50.0. 2026-11-29T07:54:56Z
+## adapted config (as used for run 2; run 1 differed only in strings-as-labels: true)
+log: true
+outputs:
+  prometheus:
+    append-subscription-name: true
+    event-processors:
+    - status-to-number
+    expiration: 15s
+    export-timestamps: true
+    listen: 127.0.0.1:19273
+    metric-prefix: netops_gnmi
+    path: /metrics
+    strings-as-labels: false
+    type: prometheus
+processors:
+  status-to-number:
+    event-strings:
+      transforms:
+      - replace:
+          apply-on: value
+          new: '1'
+          old: ^up$
+      - replace:
+          apply-on: value
+          new: '0'
+          old: ^down$
+      value-names:
+      - oper_status$
+      - admin_status$
+retry: 10s
+subscriptions:
+  port-counters:
+    encoding: json_ietf
+    mode: stream
+    paths:
+    - COUNTERS/Ethernet0
+    - COUNTERS/Ethernet4
+    sample-interval: 2s
+    stream-mode: sample
+    target: COUNTERS_DB
+  port-status:
+    encoding: json_ietf
+    mode: stream
+    paths:
+    - PORT_TABLE/Ethernet0
+    - PORT_TABLE/Ethernet4
+    stream-mode: on-change
+    target: APPL_DB
+targets:
+  vm1:
+    address: 172.30.99.11:8080
+    subscriptions:
+    - port-status
+    - port-counters
+    tls-ca: secrets/pki/ca/ca.crt
+    tls-cert: secrets/pki/clients/netops360-collector/client.crt
+    tls-key: secrets/pki/clients/netops360-collector/client.key
+timeout: 10s
+
+## run 1: strings-as-labels: true -> APPL_DB port_status series ABSENT (all APPL_DB values are strings)
+port_status series: 0
+## run 2: strings-as-labels: false -> numeric strings exported; status-to-number maps up/down to 1/0
+netops_gnmi_port_status_PORT_TABLE_Ethernet0_admin_status{source="vm1",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"} 1 1795938829536
+netops_gnmi_port_status_PORT_TABLE_Ethernet0_dhcp_rate_limit{source="vm1",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"} 300 1795938829536
+netops_gnmi_port_status_PORT_TABLE_Ethernet0_flap_count{source="vm1",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"} 9 1795938829536
+netops_gnmi_port_status_PORT_TABLE_Ethernet0_index{source="vm1",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"} 0 1795938829536
+netops_gnmi_port_status_PORT_TABLE_Ethernet0_mtu{source="vm1",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"} 9100 1795938829536
+netops_gnmi_port_status_PORT_TABLE_Ethernet0_oper_status{source="vm1",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"} 1 1795938829536
+netops_gnmi_port_status_PORT_TABLE_Ethernet0_speed{source="vm1",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"} 40000 1795938829536
+netops_gnmi_port_status_PORT_TABLE_Ethernet4_admin_status{source="vm1",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"} 1 1795938829536
+netops_gnmi_port_status_PORT_TABLE_Ethernet4_dhcp_rate_limit{source="vm1",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"} 300 1795938829536
+netops_gnmi_port_status_PORT_TABLE_Ethernet4_flap_count{source="vm1",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"} 1 1795938829536
+netops_gnmi_port_status_PORT_TABLE_Ethernet4_index{source="vm1",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"} 1 1795938829536
+netops_gnmi_port_status_PORT_TABLE_Ethernet4_mtu{source="vm1",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"} 9100 1795938829536
+netops_gnmi_port_status_PORT_TABLE_Ethernet4_oper_status{source="vm1",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"} 1 1795938829536
+netops_gnmi_port_status_PORT_TABLE_Ethernet4_speed{source="vm1",subscription_name="port-status",subscription_target="APPL_DB",target="APPL_DB"} 40000 1795938829536
+
+## prometheus output config as initialised by gnmic (expiration in ns)
+time=2026-11-29T07:53:50.332Z level=INFO msg="initialized prometheus output" output=prometheus name=prometheus config="{\"append-subscription-name\":true,\"buffer-size\":10000,\"event-processors\":[\"status-to-number\"],\"expiration\":15000000000,\"export-timestamps\":true,\"listen\":\"127.0.0.1:19273\",\"metric-prefix\":\"netops_gnmi\",\"name\":\"prometheus\",\"num-workers\":1,\"path\":\"/metrics\",\"timeout\":10000000000}"
+
+## ON_CHANGE with heartbeat_interval 3s for 12s (APPL_DB PORT_TABLE/Ethernet0): notifications=1 (initial dump only -> heartbeat not honoured)
+## SAMPLE 2s for 9s on APPL_DB PORT_TABLE/Ethernet0: notifications=5

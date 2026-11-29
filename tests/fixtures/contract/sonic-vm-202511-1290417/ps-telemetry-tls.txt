@@ -1,0 +1,1 @@
+/usr/sbin/telemetry -logtostderr --server_crt /etc/sonic/gnmi/server.cer --server_key /etc/sonic/gnmi/server.key --ca_crt /etc/sonic/gnmi/ca.cer --port 8080 -v=2 --threshold 100 --idle_conn_duration 5 --client_auth cert --config_table_name GNMI_CLIENT_CERT

@@ -46,6 +46,8 @@ from netops360.planning.builder import expected_hold_ms
 from netops360.planning.models import ChangePlan, Operation, precheck_digest
 from netops360.planning.prechecks import device_prechecks
 from netops360.planning.snapshot import combined_digest, snapshot_digests
+from netops360.remediation.prechecks import remediation_prechecks
+from netops360.remediation.session import recover_session
 from netops360.sonic import apply as sonic_apply
 from netops360.sonic.apply import StepOutcome
 from netops360.sonic.client import SonicClient
@@ -66,7 +68,11 @@ Echo = Callable[[str], None]
 TransportFactory = Callable[[GeneratedEnv, str], Transport]
 GenLoader = Callable[[str], GeneratedEnv]
 
-WRITE_KINDS = frozenset({"checkpoint", "gcu-apply", "frr-apply", "bgp-session-reset", "persist"})
+WRITE_KINDS = frozenset(
+    {"checkpoint", "gcu-apply", "frr-apply", "bgp-session-reset", "bgp-session-recover", "persist"}
+)
+TransitionHook = Callable[[JobStore, str, JobState], None]
+StaleGuard = Callable[[JobStore, ChangePlan], list[str]]
 
 
 class NeedRollback(NetOps360Error):
@@ -112,6 +118,13 @@ class ExecHooks:
     fabric_snapshot: Callable[..., dict[str, Any]] = fabric_snapshot
     suite: Callable[..., bool] = run_validation
     leaf_guard: Callable[..., tuple[bool, dict[str, Any]]] = checks.leaf_redundancy_guard
+    # Slice G: prechecks for remediation plans (expect the diagnosed fault, nothing else)
+    remediation_prechecks: Callable[..., tuple[list[Any], dict[str, Any]]] = remediation_prechecks
+    # Called after every job transition (the worker wires incident bookkeeping here);
+    # failures are recorded as limitations and never affect the job.
+    on_transition: TransitionHook | None = None
+    # Extra STALE reasons checked during revalidation (e.g. a maintenance window).
+    stale_guard: StaleGuard | None = None
 
 
 @dataclass
@@ -167,7 +180,7 @@ class ChangeExecutor:
         self.rec = EvidenceRecorder(
             settings.evidence,
             environment=self.plan.environment,
-            operation="change-execute",
+            operation="remediation-execute" if self.plan.is_remediation else "change-execute",
             repo=settings.repo,
             clock=store.clock.now,
             run_id=job.job_id,
@@ -193,6 +206,11 @@ class ChangeExecutor:
         )
         self.say(f"{self.state} -> {dst} {reason}")
         self.state = dst
+        if self.hooks.on_transition is not None:
+            try:
+                self.hooks.on_transition(self.store, self.job.job_id, dst)
+            except Exception as exc:  # bookkeeping must never break a job
+                self.rec.limitation(f"transition hook failed: {type(exc).__name__}: {exc}")
 
     def check_lease(self) -> None:
         if self.lease_lost.is_set():
@@ -280,6 +298,8 @@ class ChangeExecutor:
         self.rec.snapshot("plan", "fabric", "plan.json", plan.model_dump(mode="json"))
         if self.job.approval_id:
             self.rec.set("approvals", [self.store.get_approval(self.job.approval_id).model_dump()])
+        if plan.remediation is not None:
+            self.rec.set("remediation", plan.remediation)
         self.rec.set("faults_requested", list(self.job.options.get("faults", [])))
         self.rec.set("intent_sha256", plan.intent_sha256)
         self.rec.set("generated_manifest_sha256", plan.generated_manifest_sha256)
@@ -467,15 +487,20 @@ class ChangeExecutor:
                 reasons.append(f"device state changed since plan on {changed}")
             pre: list[Any] = []
             details: dict[str, Any] = {}
+            holds = {d: j for d, j in self.store.recovery_holds().items() if j != self.job.job_id}
             for t in plan.targets:
-                res, det = self.hooks.prechecks(
-                    gen,
-                    switches[t],
-                    frr_text=states[t].frr_text,
-                    recovery_holds={
-                        d: j for d, j in self.store.recovery_holds().items() if j != self.job.job_id
-                    },
-                )
+                if plan.remediation is not None:
+                    res, det = self.hooks.remediation_prechecks(
+                        gen,
+                        switches[t],
+                        frr_text=states[t].frr_text,
+                        recovery_holds=holds,
+                        remediation=plan.remediation,
+                    )
+                else:
+                    res, det = self.hooks.prechecks(
+                        gen, switches[t], frr_text=states[t].frr_text, recovery_holds=holds
+                    )
                 pre += res
                 details[t] = det
             pdig = precheck_digest(pre)
@@ -490,6 +515,10 @@ class ChangeExecutor:
             self.rec.snapshot("pre", "fabric", "prechecks.json", details)
             for t in plan.targets:
                 self.rec.snapshot("pre", t, "snapshot.json", states[t].snapshot(gen))
+        if self.hooks.stale_guard is not None:
+            guard = self.hooks.stale_guard(self.store, plan)
+            checks_out["stale_guard"] = guard
+            reasons += guard
         self.rec.set("preconditions", checks_out)
         self.result["revalidation"] = checks_out
         if reasons:
@@ -600,6 +629,21 @@ class ChangeExecutor:
                 raise NeedRollback(str(exc)) from exc
             prog.resets.append(peer_ip)
             self.step(out)
+        elif op.kind == "bgp-session-recover":
+            assert c is not None  # noqa: S101
+            peer_ip, peer_dev = str(op.detail["peer_ip"]), str(op.detail["peer_device"])
+            try:
+                out = recover_session(
+                    c,
+                    peer_ip,
+                    guard=lambda: self.hooks.leaf_guard(ctx, dev, peer_dev),
+                    sleep=self.sleep,
+                    clock=self.monotonic,
+                )
+            except SessionResetRefusedError as exc:
+                self.store.set_write_phase(self.job.job_id, "verified", f"{step}:refused")
+                raise NeedRollback(str(exc)) from exc
+            self.step(out)
         elif op.kind == "postcheck":
             results = self.hooks.device_postcheck(ctx, dev, intended=True)
             if dev in self.faults.postcheck_fail:
@@ -674,12 +718,34 @@ class ChangeExecutor:
             for o in self.plan.operations
             if o.kind == "bgp-session-reset"
         }
-        cmp = compare(
-            pre_fabric,
-            post,
-            config_may_change=set(self.plan.changed_devices),
-            hold_may_change=resets | peers,
-        )
+        if self.plan.remediation is not None:
+            # Starts degraded: services must not change; BGP/interfaces/routes were proven
+            # against intent by the suite above; config may change only on the target.
+            domain = set(self.plan.targets) | {
+                str(o.detail["peer_device"])
+                for o in self.plan.operations
+                if "peer_device" in o.detail
+            }
+            params = self.plan.remediation.get("params", {})
+            if isinstance(params, dict) and params.get("peer_device"):
+                domain.add(str(params["peer_device"]))
+            for i in self.gen.devices[self.plan.targets[0]].interfaces:
+                if i.port in (params.get("ports") or []):
+                    domain.add(i.peer_device)
+            cmp = compare(
+                pre_fabric,
+                post,
+                config_may_change=set(self.plan.changed_devices),
+                hold_may_change=domain,
+                unchanged_keys=("services",),
+            )
+        else:
+            cmp = compare(
+                pre_fabric,
+                post,
+                config_may_change=set(self.plan.changed_devices),
+                hold_may_change=resets | peers,
+            )
         ok &= self.record_checks(cmp)
         passed = sum(1 for r in self.rec.results if r["passed"])
         self.result["validation"] = {

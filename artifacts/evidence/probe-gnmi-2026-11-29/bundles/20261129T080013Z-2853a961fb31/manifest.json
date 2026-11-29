@@ -1,0 +1,463 @@
+{
+  "bundle_version": 1,
+  "capabilities": {
+    "gate.capabilities": "VERIFIED",
+    "gate.discovered-path": "VERIFIED",
+    "gate.initial-sync": "VERIFIED",
+    "gate.real-update": "VERIFIED",
+    "gate.reconnect": "VERIFIED",
+    "gate.stream": "VERIFIED",
+    "gnmi.encoding.JSON": "ADVERTISED",
+    "gnmi.encoding.JSON_IETF": "ADVERTISED",
+    "gnmi.encoding.PROTO": "ADVERTISED",
+    "gnmi.get.appl-port": "VERIFIED",
+    "gnmi.get.appl-port-wildcard": "FAILED",
+    "gnmi.get.config-port": "VERIFIED",
+    "gnmi.get.counters-port": "VERIFIED",
+    "gnmi.get.counters-port-wildcard": "VERIFIED",
+    "gnmi.get.oc-interface-state": "VERIFIED",
+    "gnmi.get.state-port": "VERIFIED",
+    "gnmi.on_change.APPL_DB.PORT_TABLE": "VERIFIED",
+    "gnmi.on_change.STATE_DB.PORT_TABLE": "VERIFIED",
+    "gnmi.plaintext_refused": "VERIFIED",
+    "gnmi.reconnect.resubscribe": "VERIFIED",
+    "gnmi.reconnect.sample_resumed": "VERIFIED",
+    "gnmi.sample.COUNTERS_DB": "VERIFIED",
+    "gnmi.sync.appl-port-on-change": "VERIFIED",
+    "gnmi.sync.counters-port-sample": "VERIFIED",
+    "gnmi.sync.state-port-on-change": "VERIFIED"
+  },
+  "environment": "probe-gnmi",
+  "files": [
+    {
+      "path": "operations.jsonl",
+      "sha256": "7cfef3bc5253e1e98df8dc50fc3f9ff47136e1922f7f9c36d911a3c1e809cebc"
+    },
+    {
+      "path": "results.json",
+      "sha256": "a0a0e7dd6ece921c6f35da51342c8881eadc57ff2ae7acbee638e875c51957b6"
+    },
+    {
+      "path": "snapshots/discovery/vm1/capabilities.json",
+      "sha256": "80a14602022d600323b2609c156736828c40af74ba0eb3678c7854783a7c6337"
+    },
+    {
+      "path": "snapshots/discovery/vm1/gnmi-service.json",
+      "sha256": "b75a47927511163037569e46737bac18d047c60e1756c782f7d0f906a2062fbf"
+    },
+    {
+      "path": "snapshots/discovery/vm1/path-probe.json",
+      "sha256": "248ca4af242be3c5fa03683635879aa92f5f7b693f48a170e03ff6299776ea7d"
+    },
+    {
+      "path": "snapshots/stream/vm1/appl-port-on-change.json",
+      "sha256": "625a5e6c83a85f7537907701bd799f887a982fbed496c8a317c36fcb497c00d9"
+    },
+    {
+      "path": "snapshots/stream/vm1/counters-port-sample.json",
+      "sha256": "93496e82d3c8dea5784f99ddad95d4d1e114487d35dbafb395895eebcad0e7a5"
+    },
+    {
+      "path": "snapshots/stream/vm1/state-port-on-change.json",
+      "sha256": "14beb8c00af2823f5438f51fa668d78f28f5e6591d8591f0c2f8061b83643995"
+    }
+  ],
+  "finished_utc": "2026-11-29T08:00:30Z",
+  "generated_manifest_sha256": null,
+  "git": {
+    "dirty": true,
+    "revision": "0527d72772d3d23a894008840d2d4bc6408fa7db"
+  },
+  "intent_sha256": null,
+  "limitations": [
+    "exploratory target 172.30.99.11 (not from intent)"
+  ],
+  "operation": "gnmi-probe",
+  "operations": [
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "FEATURE|gnmi"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 1
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "GNMI|gnmi"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 2
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "GNMI|certs"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 3
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "ps",
+        "--format",
+        "{{.Names}}"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 4
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "exec",
+        "gnmi",
+        "ps",
+        "-eo",
+        "args",
+        "--no-headers"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 5
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "ss",
+        "-ltn"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 6
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "interface",
+        "shutdown",
+        "Ethernet0"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 7
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "interface",
+        "startup",
+        "Ethernet0"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 8
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "exec",
+        "gnmi",
+        "supervisorctl",
+        "restart",
+        "gnmi-native"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 9
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "interface",
+        "shutdown",
+        "Ethernet0"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 10
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "interface",
+        "startup",
+        "Ethernet0"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 11
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.99.11:8080",
+        "--timeout",
+        "10s",
+        "--insecure",
+        "capabilities",
+        "--format",
+        "json"
+      ],
+      "device": "vm1",
+      "rc": 1,
+      "seq": 12
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.99.11:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "capabilities",
+        "--format",
+        "json"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 13
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.99.11:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "get",
+        "--format",
+        "json",
+        "--encoding",
+        "json_ietf",
+        "--path",
+        "PORT_TABLE/Ethernet0",
+        "--target",
+        "APPL_DB"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 14
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.99.11:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "get",
+        "--format",
+        "json",
+        "--encoding",
+        "json_ietf",
+        "--path",
+        "PORT_TABLE/Ethernet*",
+        "--target",
+        "APPL_DB"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 15
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.99.11:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "get",
+        "--format",
+        "json",
+        "--encoding",
+        "json_ietf",
+        "--path",
+        "PORT_TABLE/Ethernet0",
+        "--target",
+        "STATE_DB"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 16
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.99.11:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "get",
+        "--format",
+        "json",
+        "--encoding",
+        "json_ietf",
+        "--path",
+        "COUNTERS/Ethernet0",
+        "--target",
+        "COUNTERS_DB"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 17
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.99.11:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "get",
+        "--format",
+        "json",
+        "--encoding",
+        "json_ietf",
+        "--path",
+        "COUNTERS/Ethernet*",
+        "--target",
+        "COUNTERS_DB"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 18
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.99.11:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "get",
+        "--format",
+        "json",
+        "--encoding",
+        "json_ietf",
+        "--path",
+        "PORT/Ethernet0",
+        "--target",
+        "CONFIG_DB"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 19
+    },
+    {
+      "argv": [
+        "/home/rao/.local/bin/gnmic",
+        "-a",
+        "172.30.99.11:8080",
+        "--timeout",
+        "10s",
+        "--tls-ca",
+        "secrets/pki/ca/ca.crt",
+        "--tls-cert",
+        "secrets/pki/clients/netops360-collector/client.crt",
+        "--tls-key",
+        "secrets/pki/clients/netops360-collector/client.key",
+        "get",
+        "--format",
+        "json",
+        "--encoding",
+        "json_ietf",
+        "--path",
+        "/openconfig-interfaces:interfaces/interface[name=Ethernet0]/state"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 20
+    }
+  ],
+  "platform": "sonic-vm",
+  "results_summary": {
+    "checks_passed": 9,
+    "checks_total": 9,
+    "steps": []
+  },
+  "run_id": "2853a961fb31",
+  "snapshots": [
+    "snapshots/discovery/vm1/capabilities.json",
+    "snapshots/discovery/vm1/gnmi-service.json",
+    "snapshots/discovery/vm1/path-probe.json",
+    "snapshots/stream/vm1/appl-port-on-change.json",
+    "snapshots/stream/vm1/counters-port-sample.json",
+    "snapshots/stream/vm1/state-port-on-change.json"
+  ],
+  "sonic_build": {},
+  "started_utc": "2026-11-29T08:00:13Z",
+  "status": "passed",
+  "targets": [
+    "vm1"
+  ]
+}

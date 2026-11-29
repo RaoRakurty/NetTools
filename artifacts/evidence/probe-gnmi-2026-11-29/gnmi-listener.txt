@@ -1,0 +1,454 @@
+# probe gnmi-listener host=172.30.99.11 utc=2026-11-29T07:37:47Z
+$ sudo docker exec gnmi supervisorctl status
+dependent-startup                EXITED    Nov 29 07:37 AM
+dialout                          RUNNING   pid 7761, uptime 0:00:39
+gnmi-native                      RUNNING   pid 7674, uptime 0:00:40
+rsyslogd                         RUNNING   pid 7333, uptime 0:00:44
+start                            EXITED    Nov 29 07:37 AM
+supervisor-proc-exit-listener    RUNNING   pid 7140, uptime 0:00:45
+
+[rc=3]
+
+$ sudo docker exec gnmi ps -eo pid,args --no-headers
+      1 /sbin/init
+      2 [kthreadd]
+      3 [pool_workqueue_release]
+      4 [kworker/R-kvfree_rcu_reclaim]
+      5 [kworker/R-rcu_gp]
+      6 [kworker/R-sync_wq]
+      7 [kworker/R-slub_flushwq]
+      8 [kworker/R-netns]
+      9 [kworker/0:0-cgroup_destroy]
+     10 [kworker/0:0H-events_highpri]
+     11 [kworker/0:1-events]
+     12 [kworker/u8:0-ext4-rsv-conversion]
+     13 [kworker/R-mm_percpu_wq]
+     14 [rcu_tasks_kthread]
+     15 [rcu_tasks_rude_kthread]
+     16 [rcu_tasks_trace_kthread]
+     17 [ksoftirqd/0]
+     18 [rcu_preempt]
+     19 [rcu_exp_par_gp_kthread_worker/0]
+     20 [rcu_exp_gp_kthread_worker]
+     21 [migration/0]
+     22 [idle_inject/0]
+     23 [cpuhp/0]
+     24 [cpuhp/1]
+     25 [idle_inject/1]
+     26 [migration/1]
+     27 [ksoftirqd/1]
+     28 [kworker/1:0-slub_flushwq]
+     29 [kworker/1:0H-kblockd]
+     31 [kworker/u8:1-ext4-rsv-conversion]
+     32 [kdevtmpfs]
+     33 [kworker/R-inet_frag_wq]
+     34 [kauditd]
+     35 [khungtaskd]
+     36 [oom_reaper]
+     37 [kworker/u8:2-loop0]
+     38 [kworker/R-writeback]
+     39 [kcompactd0]
+     40 [ksmd]
+     41 [khugepaged]
+     42 [kworker/R-kintegrityd]
+     43 [kworker/R-kblockd]
+     44 [kworker/R-blkcg_punt_bio]
+     45 [irq/9-acpi]
+     46 [kworker/1:1-cgroup_destroy]
+     47 [kworker/R-tpm_dev_wq]
+     48 [kworker/R-edac-poller]
+     49 [kworker/R-devfreq_wq]
+     50 [kworker/0:1H-kblockd]
+     51 [kswapd0]
+     58 [kworker/R-kthrotld]
+     62 [kworker/R-acpi_thermal_pm]
+     63 [kworker/R-mld]
+     64 [kworker/R-ipv6_addrconf]
+     69 [kworker/R-kstrp]
+     71 [kworker/u9:0]
+    103 [kworker/u8:3-flush-8:0]
+    106 [kworker/u8:4-ext4-rsv-conversion]
+    164 [kworker/1:1H-kblockd]
+    188 [kworker/1:2-events]
+    190 [kworker/R-ata_sff]
+    191 [scsi_eh_0]
+    192 [kworker/R-scsi_tmf_0]
+    193 [scsi_eh_1]
+    194 [kworker/R-scsi_tmf_1]
+    196 [kworker/0:2-cgroup_destroy]
+    199 [kworker/1:2H-kblockd]
+    214 [kworker/R-nvme-wq]
+    215 [kworker/R-nvme-reset-wq]
+    216 [kworker/R-nvme-delete-wq]
+    217 [kworker/R-nvme-auth-wq]
+    261 [jbd2/sda3-8]
+    262 [kworker/R-ext4-rsv-conversion]
+    296 [jbd2/loop1-8]
+    297 [kworker/R-ext4-rsv-conversion]
+    347 [kworker/1:3-ata_sff]
+    363 [kworker/u8:5-ext4-rsv-conversion]
+    366 /usr/lib/systemd/systemd-udevd
+    367 [psimon]
+    391 /usr/lib/systemd/systemd-journald
+    542 /usr/sbin/auditd
+    546 /sbin/audisp-tacplus /etc/tacplus_nss.conf
+    607 [kworker/0:2H-kblockd]
+    609 [kworker/R-cryptd]
+    680 [kworker/R-tls-strp]
+    700 /usr/sbin/haveged --Foreground --verbose=1
+    748 /usr/sbin/cron -f
+    749 /usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+    751 /usr/bin/monit -I
+    759 /usr/lib/systemd/systemd-logind
+    788 /usr/bin/containerd
+    833 /usr/bin/dockerd -H fd:// --storage-driver=overlay2 --bip=240.127.1.1/24 --iptables=false --ip6tables=false --ipv6=true --fixed-cidr-v6=fd00::/80
+    852 sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups
+    872 [kworker/u8:6-writeback]
+    873 [kworker/u8:7-loop0]
+    874 [kworker/u8:8-loop0]
+    914 /sbin/agetty -o -- \u --noreset --noclear - linux
+    915 login -- admin
+    974 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 15f05c48203932ac0c8c4f34df32c7a16fe4c0e17b4fd56981821c4c3f0ea60b -address /run/containerd/containerd.sock
+    997 /usr/bin/python3 /usr/local/bin/supervisord
+   1116 /usr/bin/redis-server 127.0.0.1:6379
+   1117 /usr/bin/redis-server 127.0.0.1:6400
+   1226 /bin/bash /usr/local/bin/database.sh wait
+   1246 /bin/bash /usr/bin/database.sh wait
+   1250 /usr/bin/docker-rs wait database
+   1316 [kworker/0:3-cgroup_destroy]
+   1321 /usr/bin/supervisor-proc-exit-listener-rs --container-name database
+   1322 /usr/sbin/rsyslogd -n -iNONE
+   1350 /usr/lib/systemd/systemd --user
+   1352 (sd-pam)
+   1355 /bin/bash -c sleep 300 && /usr/local/bin/flush_unused_database
+   1356 sleep 300
+   1361 -bash
+   1367 sudo -i
+   1369 sudo -i
+   1370 -bash
+   1401 /usr/bin/python3 /usr/local/bin/caclmgrd
+   1404 python3 /usr/bin/dhcp_dos_logger.py
+   1411 /usr/bin/procdockerstatsd-rs
+   1714 /sbin/dhclient -pf /run/dhclient.eth0.pid -lf /var/lib/dhcp/dhclient.eth0.leases eth0 -nw
+   1866 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 0be1d535e025da3332de87700e63ec52b21cfa750b4e2bbe1ed0cab3bdf51aee -address /run/containerd/containerd.sock
+   1890 /usr/bin/python3 /usr/local/bin/supervisord
+   1991 /sbin/dhclient -6 -pf /run/dhclient6.eth0.pid -lf /var/lib/dhcp/dhclient6.eth0.leases eth0 -nw -D LL
+   2044 /bin/bash /usr/local/bin/swss.sh wait
+   2161 [kworker/u8:9-ext4-rsv-conversion]
+   2375 /usr/bin/containerd-shim-runc-v2 -namespace moby -id db05b3edaa925faceaa8f6e58c567c30858257b533020052fb4f21ffe96d3baf -address /run/containerd/containerd.sock
+   2401 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 93cf2c1d9ee35c5f958408766f05978b7252151443dc625cacfa3f729d4c8751 -address /run/containerd/containerd.sock
+   2442 /usr/bin/python3 /usr/local/bin/supervisord
+   2454 /usr/bin/python3 /usr/local/bin/supervisord
+   2472 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 0b7593ff5c56c306a441ef126cbb0c50a462b038cf258bcc6523f5e4e2b5ff58 -address /run/containerd/containerd.sock
+   2494 /usr/bin/python3 /usr/local/bin/supervisord
+   2546 /usr/bin/containerd-shim-runc-v2 -namespace moby -id da2887ae4fb4de9dd57d6a45a6b29f6ac1450f4b3466522ff77c1b72326a3349 -address /run/containerd/containerd.sock
+   2572 /usr/bin/python3 /usr/local/bin/supervisord
+   2606 /bin/bash /usr/local/bin/teamd.sh wait
+   2608 /bin/bash /usr/bin/sysmgr.sh wait
+   2631 /bin/bash /usr/bin/teamd.sh wait
+   2632 docker-rs wait sysmgr
+   2635 docker-rs wait teamd
+   2692 /bin/bash /usr/local/bin/syncd.sh wait
+   2749 /bin/bash /usr/bin/syncd.sh wait
+   2750 docker-rs wait syncd
+   2800 /bin/bash /usr/local/bin/bgp.sh wait
+   2808 /bin/bash /usr/bin/bgp.sh wait
+   2812 docker-rs wait bgp
+   2819 /usr/bin/supervisor-proc-exit-listener-rs --container-name swss
+   2919 /usr/sbin/rsyslogd -n -iNONE
+   2931 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 185e66ac45c9fa599b6f70ba4ab7b81c57e7e000f420fa322f106a8609d190cc -address /run/containerd/containerd.sock
+   2963 /usr/bin/python3 /usr/local/bin/supervisord
+   2978 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 3c4c2a9ee640451a3ff6d6e4ea3d1d48fe996cd34c61eb9243c44d42db931016 -address /run/containerd/containerd.sock
+   3015 /usr/bin/python3 /usr/local/bin/supervisord
+   3039 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 4a9c7d034c080e4e9c255ea2ada1572d7f2bff7d1415db664a70b8d88a69cb97 -address /run/containerd/containerd.sock
+   3064 /usr/bin/python3 /usr/local/bin/supervisord
+   3129 /bin/bash /usr/local/bin/gbsyncd.sh wait
+   3143 /bin/bash /usr/bin/gbsyncd.sh wait
+   3145 docker-rs wait gbsyncd
+   3224 /usr/sbin/rsyslogd -n
+   3227 /usr/bin/portsyncd
+   3240 /bin/bash /usr/bin/eventd.sh wait
+   3243 /usr/bin/rsyslog_plugin -r /etc/rsyslog.d/systemd_regex.json -m sonic-events-host
+   3245 /usr/sbin/chronyd -F 1
+   3247 /usr/sbin/chronyd -F 1
+   3264 docker-rs wait eventd
+   3267 /usr/bin/rsyslog_plugin -r /etc/rsyslog.d/swss_regex.json -m sonic-events-swss
+   3269 /usr/bin/rsyslog_plugin -r /etc/rsyslog.d/syncd_regex.json -m sonic-events-syncd
+   3275 /usr/bin/rsyslog_plugin -r /etc/rsyslog.d/kernel_regex.json -m sonic-events-host
+   3299 /bin/bash /usr/local/bin/radv.sh wait
+   3316 /bin/bash /usr/bin/radv.sh wait
+   3318 docker-rs wait radv
+   3350 /usr/bin/docker-wait-any-rs -s swss -d syncd teamd
+   3377 /usr/bin/supervisor-proc-exit-listener-rs --container-name sysmgr
+   3400 /usr/bin/supervisor-proc-exit-listener-rs --container-name teamd
+   3427 /usr/bin/orchagent -d /var/log/swss -b 1024 -s -m 22:ac:28:45:20:ba -q tcp://127.0.0.1
+   3431 /usr/bin/supervisor-proc-exit-listener-rs --container-name syncd
+   3432 /usr/sbin/rsyslogd -n -iNONE
+   3433 /usr/bin/rebootbackend
+   3440 /usr/sbin/rsyslogd -n -iNONE
+   3458 /usr/bin/teammgrd
+   3465 /usr/bin/tlm_teamd
+   3494 /usr/bin/supervisor-proc-exit-listener-rs --container-name eventd
+   3512 /usr/sbin/rsyslogd -n -iNONE
+   3518 /usr/bin/coppmgrd
+   3523 /usr/bin/supervisor-proc-exit-listener-rs --container-name gbsyncd
+   3533 /usr/bin/teamsyncd
+   3535 /usr/bin/supervisor-proc-exit-listener-rs --container-name bgp
+   3539 /usr/sbin/rsyslogd -n -iNONE
+   3544 /usr/bin/supervisor-proc-exit-listener-rs --container-name radv
+   3549 /usr/sbin/rsyslogd -n -iNONE
+   3551 /usr/bin/rsyslog_plugin -r /etc/rsyslog.d/dhcp_relay_regex.json -m sonic-events-dhcp-relay
+   3564 /usr/bin/syncd -u -s -B null -l -p /usr/share/sonic/hwsku/sai.profile
+   3566 /usr/sbin/rsyslogd -n -iNONE
+   3571 /usr/bin/rsyslog_plugin -r /etc/rsyslog.d/bgp_regex.json -m sonic-events-bgp
+   3574 /usr/lib/frr/mgmtd -A 127.0.0.1 -P 0
+   3575 /usr/lib/frr/zebra -A 127.0.0.1 -s 90000000 -M dplane_fpm_sonic -M snmp --asic-offload=notify_on_offload
+   3582 /usr/sbin/rsyslogd -n -iNONE
+   3652 /usr/bin/eventd
+   3696 /usr/lib/frr/staticd -A 127.0.0.1 -P 0
+   3697 /usr/lib/frr/bgpd -A 127.0.0.1 -P 0 -M snmp
+   3706 /usr/bin/python3 /usr/local/bin/bgpcfgd
+   3708 /usr/bin/python3 /usr/local/bin/bgpmon
+   3711 fpmsyncd
+   3723 /usr/bin/python3 /usr/local/bin/staticroutebfd
+   3761 /usr/bin/rsyslog_plugin -r /etc/rsyslog.d/bgpd_regex.json -m sonic-events-bgp
+   4005 /usr/bin/neighsyncd
+   4006 /usr/bin/vlanmgrd
+   4008 /usr/bin/intfmgrd
+   4011 /usr/bin/fabricmgrd
+   4012 /usr/bin/portmgrd
+   4017 /usr/bin/buffermgrd -l /usr/share/sonic/hwsku/pg_profile_lookup.ini
+   4025 python3 /usr/bin/enable_counters.py
+   4038 /usr/bin/vrfmgrd
+   4046 /usr/bin/nbrmgrd
+   4058 /usr/bin/vxlanmgrd
+   4066 /usr/bin/fdbsyncd
+   4079 /usr/bin/tunnelmgrd
+   4099 /usr/bin/countersyncd --enable-otel
+   4826 /usr/bin/python3 /usr/local/bin/featured
+   4827 /usr/bin/python3 /usr/local/bin/hostcfgd
+   4829 /usr/sbin/rasdaemon -f -r
+   6830 /usr/bin/python3 -u /usr/local/bin/sonic-host-server
+   6857 /usr/bin/rsyslog_plugin -r /etc/rsyslog.d/seu_regex.json -m sonic-events-host
+   6874 /usr/bin/containerd-shim-runc-v2 -namespace moby -id e3b87a59858b6a29742942f0c12b50d4947b0baf6410d383c21c86367e035d60 -address /run/containerd/containerd.sock
+   6901 /usr/bin/python3 /usr/local/bin/supervisord
+   6950 /bin/bash /usr/local/bin/gnmi.sh wait
+   6970 /bin/bash /usr/bin/gnmi.sh wait
+   6975 docker-rs wait gnmi
+   7140 /usr/bin/supervisor-proc-exit-listener-rs --container-name gnmi
+   7157 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 98e2e6a0b7484a683e610be6016d6c1c26aa0c723b338924d3acd627347204af -address /run/containerd/containerd.sock
+   7179 /usr/bin/python3 /usr/local/bin/supervisord
+   7202 /bin/bash /usr/local/bin/lldp.sh wait
+   7218 /bin/bash /usr/bin/lldp.sh wait
+   7223 docker-rs wait lldp
+   7333 /usr/sbin/rsyslogd -n -iNONE
+   7411 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 6670d6a67efa885286f4076c60e9cc48fc021e031a0f619a072a52d312913551 -address /run/containerd/containerd.sock
+   7435 /usr/bin/python3 /usr/local/bin/supervisord
+   7454 /bin/bash /usr/local/bin/mgmt-framework.sh wait
+   7471 /bin/bash /usr/bin/mgmt-framework.sh wait
+   7476 docker-rs wait mgmt-framework
+   7536 /usr/bin/supervisor-proc-exit-listener-rs --container-name lldp
+   7617 /usr/sbin/rsyslogd -n -iNONE
+   7674 /usr/sbin/telemetry -logtostderr --noTLS --port 8080 --allow_no_client_auth -v=2 --threshold 100 --idle_conn_duration 5
+   7701 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 785423c1a733b5d6de4e6e9f8e9e22dac7b2bc788b5b6ade1758c9e28ad7a9e4 -address /run/containerd/containerd.sock
+   7727 /usr/bin/python3 /usr/local/bin/supervisord
+   7761 /usr/sbin/dialout_client_cli -insecure -logtostderr -v 2
+   7793 /bin/bash /usr/bin/pmon.sh wait
+   7805 docker-rs wait pmon
+   7915 /usr/sbin/rsyslogd -n -iNONE
+   7955 /usr/sbin/rest_server -ui /rest_ui -logtostderr -cert /tmp/cert.pem -key /tmp/key.pem
+   7976 [psimon]
+   8089 /usr/bin/containerd-shim-runc-v2 -namespace moby -id 8b4586c5aed4828d14b156b051ec17265af260824cf8fae9cd511b1fd55b5e24 -address /run/containerd/containerd.sock
+   8113 /usr/bin/python3 /usr/local/bin/supervisord
+   8119 lldpd: monitor. 
+   8123 lldpd: no neighbor.
+   8137 /bin/bash /usr/local/bin/snmp.sh wait
+   8150 /bin/bash /usr/bin/snmp.sh wait
+   8155 docker-rs wait snmp
+   8212 /usr/bin/supervisor-proc-exit-listener-rs --container-name pmon
+   8217 /usr/bin/supervisor-proc-exit-listener-rs --container-name snmp
+   8229 python3 -m lldp_syncd
+   8233 /usr/sbin/rsyslogd -n -iNONE
+   8240 /usr/sbin/rsyslogd -n -iNONE
+   8244 /usr/sbin/snmpd -f -LS0-2d -u Debian-snmp -g Debian-snmp -I -smux mteTrigger mteTriggerConf ifTable ifXTable inetCidrRouteTable ipCidrRouteTable ip disk_hw -p /run/snmpd.pid
+   8247 python3 /usr/bin/lldpmgrd
+   8249 /usr/bin/python3 /usr/local/bin/stormond
+   8257 python3 -m sonic_ax_impl
+   8512 sshd-session: admin [priv]
+   8520 sshd-session: admin@notty
+   8521 sudo docker exec gnmi ps -eo pid,args --no-headers
+   8523 docker exec gnmi ps -eo pid,args --no-headers
+   8543 ps -eo pid,args --no-headers
+
+[rc=0]
+
+$ sudo ss -ltnp | grep -E ":(8080|50051|443|8443)\b"
+LISTEN 0      512                *:8080            *:*    users:(("telemetry",pid=7674,fd=13))  
+LISTEN 0      512                *:443             *:*    users:(("rest_server",pid=7955,fd=8))
+
+[rc=0]
+
+$ sudo docker inspect gnmi --format "{{json .Mounts}}"
+[{"Type":"bind","Source":"/var/run/dbus","Destination":"/var/run/dbus","Mode":"rw","RW":true,"Propagation":"rprivate"},{"Type":"bind","Source":"/usr/share/sonic/device/x86_64-kvm_x86_64-r0/Force10-S6000","Destination":"/usr/share/sonic/hwsku","Mode":"ro","RW":false,"Propagation":"rprivate"},{"Type":"bind","Source":"/etc/fips/fips_enable","Destination":"/etc/fips/fips_enable","Mode":"ro","RW":false,"Propagation":"rprivate"},{"Type":"bind","Source":"/var/tmp","Destination":"/mnt/host/var/tmp","Mode":"rw","RW":true,"Propagation":"rprivate"},{"Type":"bind","Source":"/etc/localtime","Destination":"/etc/localtime","Mode":"ro","RW":false,"Propagation":"rprivate"},{"Type":"bind","Source":"/","Destination":"/mnt/host","Mode":"ro","RW":false,"Propagation":"rslave"},{"Type":"bind","Source":"/tmp","Destination":"/mnt/host/tmp","Mode":"rw","RW":true,"Propagation":"rprivate"},{"Type":"bind","Source":"/usr/share/sonic/templates/rsyslog-container.conf.j2","Destination":"/usr/share/sonic/templates/rsyslog-container.conf.j2","Mode":"ro","RW":false,"Propagation":"rprivate"},{"Type":"bind","Source":"/etc/sonic","Destination":"/etc/sonic","Mode":"ro","RW":false,"Propagation":"rprivate"},{"Type":"bind","Source":"/var/run/redis-chassis","Destination":"/var/run/redis-chassis","Mode":"ro","RW":false,"Propagation":"rprivate"},{"Type":"bind","Source":"/var/run/redis","Destination":"/var/run/redis","Mode":"rw","RW":true,"Propagation":"rprivate"},{"Type":"bind","Source":"/usr/share/sonic/device/x86_64-kvm_x86_64-r0","Destination":"/usr/share/sonic/platform","Mode":"ro","RW":false,"Propagation":"rprivate"}]
+
+[rc=0]
+
+$ sudo docker inspect gnmi --format "{{.HostConfig.NetworkMode}} {{.Config.Image}}"
+host docker-sonic-gnmi:latest
+
+[rc=0]
+
+$ sudo docker exec gnmi cat /usr/bin/gnmi-native.sh
+#!/usr/bin/env bash
+
+EXIT_TELEMETRY_VARS_FILE_NOT_FOUND=1
+INCORRECT_TELEMETRY_VALUE=2
+TELEMETRY_VARS_FILE=/usr/share/sonic/templates/telemetry_vars.j2
+ESCAPE_QUOTE="'\''"
+
+extract_field() {
+    echo $(echo $1 | jq -r $2)
+}
+
+if [ ! -f "$TELEMETRY_VARS_FILE" ]; then
+    echo "Telemetry vars template file not found"
+    exit $EXIT_TELEMETRY_VARS_FILE_NOT_FOUND
+fi
+
+# Try to read telemetry and certs config from ConfigDB.
+# Use default value if no valid config exists
+TELEMETRY_VARS=$(sonic-cfggen -d -t $TELEMETRY_VARS_FILE)
+TELEMETRY_VARS=${TELEMETRY_VARS//[\']/\"}
+X509=$(echo $TELEMETRY_VARS | jq -r '.x509')
+GNMI=$(echo $TELEMETRY_VARS | jq -r '.gnmi')
+CERTS=$(echo $TELEMETRY_VARS | jq -r '.certs')
+
+# Enable GRPC GO LOG
+export GRPC_GO_LOG_VERBOSITY_LEVEL=99
+export GRPC_GO_LOG_SEVERITY_LEVEL=info
+
+TELEMETRY_ARGS=" -logtostderr"
+export CVL_SCHEMA_PATH=/usr/sbin/schema
+
+if [ -n "$CERTS" ]; then
+    SERVER_CRT=$(extract_field "$CERTS" '.server_crt')
+    SERVER_KEY=$(extract_field "$CERTS" '.server_key')
+    if [ -z $SERVER_CRT  ] || [ -z $SERVER_KEY  ]; then
+        TELEMETRY_ARGS+=" --insecure"
+    else
+        TELEMETRY_ARGS+=" --server_crt $SERVER_CRT --server_key $SERVER_KEY "
+    fi
+
+    CA_CRT=$(extract_field "$CERTS" '.ca_crt')
+    if [ ! -z $CA_CRT ]; then
+        TELEMETRY_ARGS+=" --ca_crt $CA_CRT"
+    fi
+
+elif [ -n "$X509" ]; then
+    SERVER_CRT=$(extract_field "$X509" '.server_crt')
+    SERVER_KEY=$(extract_field "$X509" '.server_key')
+    if [ -z $SERVER_CRT  ] || [ -z $SERVER_KEY  ]; then
+        TELEMETRY_ARGS+=" --insecure"
+    else
+        TELEMETRY_ARGS+=" --server_crt $SERVER_CRT --server_key $SERVER_KEY "
+    fi
+
+    CA_CRT=$(extract_field "$X509" '.ca_crt')
+    if [ ! -z $CA_CRT ]; then
+        TELEMETRY_ARGS+=" --ca_crt $CA_CRT"
+    fi
+else
+    TELEMETRY_ARGS+=" --noTLS"
+fi
+
+# If no configuration entry exists for TELEMETRY, create one default port
+if [ -z "$GNMI" ]; then
+    PORT=8080
+else
+    PORT=$(extract_field "$GNMI" '.port')
+    if ! [[ $PORT =~ ^[0-9]+$ ]]; then
+        echo "Incorrect port value ${PORT}, expecting positive integers" >&2
+        exit $INCORRECT_TELEMETRY_VALUE
+    fi
+fi
+
+TELEMETRY_ARGS+=" --port $PORT"
+
+CLIENT_AUTH=$(extract_field "$GNMI" '.client_auth')
+if [ -z $CLIENT_AUTH ] || [ $CLIENT_AUTH == "false" ]; then
+    TELEMETRY_ARGS+=" --allow_no_client_auth"
+fi
+
+LOG_LEVEL=$(extract_field "$GNMI" '.log_level')
+if [[ $LOG_LEVEL =~ ^[0-9]+$ ]]; then
+    TELEMETRY_ARGS+=" -v=$LOG_LEVEL"
+else
+    TELEMETRY_ARGS+=" -v=2"
+fi
+
+# Enable ZMQ for SmartSwitch
+LOCALHOST_SUBTYPE=`sonic-db-cli CONFIG_DB hget "DEVICE_METADATA|localhost" "subtype"`
+if [[ x"${LOCALHOST_SUBTYPE}" == x"SmartSwitch" ]]; then
+    TELEMETRY_ARGS+=" -zmq_port=8100"
+fi
+
+# Add VRF parameter when mgmt-vrf enabled
+MGMT_VRF_ENABLED=`sonic-db-cli CONFIG_DB hget  "MGMT_VRF_CONFIG|vrf_global" "mgmtVrfEnabled"`
+if [[ x"${MGMT_VRF_ENABLED}" == x"true" ]]; then
+    TELEMETRY_ARGS+=" --vrf mgmt"
+fi
+
+# Server will handle threshold connections consecutively
+THRESHOLD_CONNECTIONS=$(extract_field "$GNMI" '.threshold')
+if [[ $THRESHOLD_CONNECTIONS =~ ^[0-9]+$ ]]; then
+    TELEMETRY_ARGS+=" --threshold $THRESHOLD_CONNECTIONS"
+else
+    if [ -z "$GNMI" ] || [[ $THRESHOLD_CONNECTIONS == "null" ]]; then
+        TELEMETRY_ARGS+=" --threshold 100"
+    else
+        echo "Incorrect threshold value, expecting positive integers" >&2
+        exit $INCORRECT_TELEMETRY_VALUE
+    fi
+fi
+
+# Close idle connections after certain duration (in seconds)
+IDLE_CONN_DURATION=$(extract_field "$GNMI" '.idle_conn_duration')
+if [[ $IDLE_CONN_DURATION =~ ^[0-9]+$ ]]; then
+    TELEMETRY_ARGS+=" --idle_conn_duration $IDLE_CONN_DURATION"
+else
+    if [ -z "$GNMI" ] || [[ $IDLE_CONN_DURATION == "null" ]]; then
+        TELEMETRY_ARGS+=" --idle_conn_duration 5"
+    else
+        echo "Incorrect idle_conn_duration value, expecting positive integers" >&2
+        exit $INCORRECT_TELEMETRY_VALUE
+    fi
+fi
+
+USER_AUTH=$(extract_field "$GNMI" '.user_auth')
+# If user_auth is not set, default to certs
+if [ $USER_AUTH == "null" ]; then
+    USER_AUTH="cert"
+fi
+if [ ! -z "$USER_AUTH" ] && [  $USER_AUTH != "null" ] && [  $USER_AUTH != "none" ]; then
+    TELEMETRY_ARGS+=" --client_auth $USER_AUTH"
+
+    if [ $USER_AUTH == "cert" ]; then
+        TELEMETRY_ARGS+=" --config_table_name GNMI_CLIENT_CERT"
+
+        ENABLE_CRL=$(echo $GNMI | jq -r '.enable_crl')
+        if [ $ENABLE_CRL == "true" ]; then
+            TELEMETRY_ARGS+=" --enable_crl"
+        fi
+
+        CRL_EXPIRE_DURATION=$(extract_field "$GNMI" '.crl_expire_duration')
+        if [ ! -z "$CRL_EXPIRE_DURATION" ] && [ $CRL_EXPIRE_DURATION != "null" ]; then
+            TELEMETRY_ARGS+=" --crl_expire_duration $CRL_EXPIRE_DURATION"
+        fi
+    fi
+fi
+
+echo "gnmi args: $TELEMETRY_ARGS"
+exec /usr/sbin/telemetry ${TELEMETRY_ARGS}
+
+[rc=0]
+

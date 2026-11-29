@@ -1,0 +1,70 @@
+# probe gnmi-default host=172.30.99.11 utc=2026-11-29T07:37:40Z
+$ uptime
+ 07:37:39 up 2 min,  2 users,  load average: 2.59, 1.45, 0.58
+
+[rc=0]
+
+$ sudo docker ps --format "{{.Names}}\t{{.Image}}\t{{.Status}}"
+snmp	docker-snmp:latest	Up 28 seconds
+pmon	docker-platform-monitor:latest	Up 32 seconds
+mgmt-framework	docker-sonic-mgmt-framework:latest	Up 36 seconds
+lldp	docker-lldp:latest	Up 38 seconds
+gnmi	docker-sonic-gnmi:latest	Up 40 seconds
+radv	docker-router-advertiser:latest	Up 2 minutes
+eventd	docker-eventd:latest	Up 2 minutes
+gbsyncd	docker-gbsyncd-vs:latest	Up 2 minutes
+bgp	docker-fpm-frr:latest	Up 2 minutes
+teamd	docker-teamd:latest	Up 2 minutes
+syncd	docker-syncd-vs:latest	Up 2 minutes
+sysmgr	docker-sysmgr:latest	Up 2 minutes
+swss	docker-orchagent:latest	Up 2 minutes
+database	docker-database:latest	Up 2 minutes
+
+[rc=0]
+
+$ sonic-db-cli CONFIG_DB hgetall "FEATURE|gnmi"
+{'auto_restart': 'enabled', 'delayed': 'True', 'has_global_scope': 'True', 'has_per_asic_scope': 'False', 'high_mem_alert': 'disabled', 'state': 'enabled', 'support_syslog_rate_limit': 'true'}
+
+[rc=0]
+
+$ sonic-db-cli CONFIG_DB keys "GNMI*"
+
+
+[rc=0]
+
+$ sonic-db-cli CONFIG_DB hgetall "GNMI|gnmi"
+{}
+
+[rc=0]
+
+$ sonic-db-cli CONFIG_DB hgetall "GNMI|certs"
+{}
+
+[rc=0]
+
+$ sudo systemctl status gnmi --no-pager -n 5 | cat
+● gnmi.service - GNMI container
+     Loaded: loaded (/usr/lib/systemd/system/gnmi.service; static)
+    Drop-In: /etc/systemd/system/gnmi.service.d
+             └─auto_restart.conf
+             /run/systemd/generator/gnmi.service.d
+             └─environment.conf
+     Active: active (running) since Sun 2026-11-29 07:36:59 UTC; 40s ago
+ Invocation: 2c01309ff049400c99afbe9e786be3b2
+   Main PID: 6950 (gnmi.sh)
+      Tasks: 5 (limit: 4568)
+     Memory: 2.6M (peak: 31.3M)
+        CPU: 951ms
+     CGroup: /system.slice/gnmi.service
+             ├─6950 /bin/bash /usr/local/bin/gnmi.sh wait
+             ├─6970 /bin/bash /usr/bin/gnmi.sh wait
+             └─6975 docker-rs wait gnmi
+
+Nov 29 07:37:00 vm1 container[6975]: read_data: config:True feature:gnmi fields:[('set_owner', 'local'), ('no_fallback_to_local', False), ('state', 'disabled')] val:['local', False, 'enabled']
+Nov 29 07:37:00 vm1 container[6975]: read_data: config:False feature:gnmi fields:[('current_owner', 'none'), ('remote_state', 'none'), ('container_id', '')] val:['none', 'none', '']
+Nov 29 07:37:00 vm1 container[6975]: docker get image version for gnmi
+Nov 29 07:37:00 vm1 container[6975]: container_wait: gnmi: set_owner:local ct_owner:none state:none id:gnmi pend=0
+Nov 29 07:37:00 vm1 container[6975]: container_wait: END -- transitioning to docker wait
+
+[rc=0]
+

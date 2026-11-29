@@ -29,6 +29,7 @@ from netops360.jobs.states import EXECUTING, TERMINAL, JobState, check_transitio
 from netops360.planning.models import Approval, ChangePlan, sha256_of
 
 SCHEMA_VERSION = 1
+JOB_KINDS = ("change", "remediation")
 
 
 class StoreError(NetOps360Error):
@@ -415,9 +416,22 @@ class JobStore:
     # ------------------------------------------------------------------ plans
 
     def save_plan(
-        self, plan: ChangePlan, *, request_key: str | None = None, correlation_id: str = ""
+        self,
+        plan: ChangePlan,
+        *,
+        request_key: str | None = None,
+        correlation_id: str = "",
+        kind: str = "change",
     ) -> Job:
-        """Persist an immutable plan plus its change job (CREATED -> PLANNED -> ...)."""
+        """Persist an immutable plan plus its job (CREATED -> PLANNED -> ...).
+
+        ``kind`` is "change" (intent rollout) or "remediation" (Slice G: one bounded,
+        allowlisted action for an incident). Both run through the same worker/executor.
+        """
+        if kind not in JOB_KINDS:
+            raise StoreError(f"unknown job kind {kind!r}")
+        if (kind == "remediation") != plan.is_remediation:
+            raise StoreError("job kind 'remediation' requires a remediation plan (and only it)")
         if not plan.verify():
             raise TamperError(f"plan {plan.plan_id} is not sealed with a valid digest")
         with self.tx() as c:
@@ -441,7 +455,7 @@ class JobStore:
                     plan.created_at,
                     plan.expires_at,
                     request_key,
-                    json.dumps(plan.model_dump(mode="json"), sort_keys=True),
+                    json.dumps({**plan.body(), "digest": plan.digest}, sort_keys=True),
                 ),
             )
             job_id = new_id()
@@ -451,7 +465,7 @@ class JobStore:
                 "created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
                 (
                     job_id,
-                    "change",
+                    kind,
                     JobState.CREATED,
                     plan.plan_id,
                     plan.environment,
@@ -470,7 +484,12 @@ class JobStore:
                 plan.creator,
                 "plan.create",
                 plan.plan_id,
-                detail={"digest": plan.digest, "job_id": job_id, "targets": plan.targets},
+                detail={
+                    "digest": plan.digest,
+                    "job_id": job_id,
+                    "targets": plan.targets,
+                    "kind": kind,
+                },
                 correlation_id=correlation_id,
                 conn=c,
             )
@@ -986,7 +1005,7 @@ class JobStore:
         now = self.now()
         with self.tx() as c:
             row = c.execute(
-                "SELECT * FROM jobs WHERE kind = 'change' AND state = ? "
+                "SELECT * FROM jobs WHERE kind IN ('change', 'remediation') AND state = ? "
                 "AND execute_requested_at IS NOT NULL "
                 "AND (lease_owner IS NULL OR lease_expires_at < ?) "
                 "ORDER BY execute_requested_at LIMIT 1",

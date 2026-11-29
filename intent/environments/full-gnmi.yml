@@ -1,0 +1,10 @@
+# Full lab with leaf3 as a sonic-vm node (Slice F, gNMI streaming). Same
+# devices, links and addressing as `full`; it cannot run at the same time as
+# `full` (same mgmt network and addresses). leaf3 boots the full SONiC VM image
+# (vrnetlab) of the same build; everything else stays docker-sonic-vs.
+schema_version: 1
+name: full-gnmi
+description: "full fabric; leaf3 runs sonic-vm (gNMI)"
+devices: [spine1, spine2, leaf1, leaf2, leaf3, host1, host2, host3]
+platform_overrides:
+  leaf3: sonic-vm

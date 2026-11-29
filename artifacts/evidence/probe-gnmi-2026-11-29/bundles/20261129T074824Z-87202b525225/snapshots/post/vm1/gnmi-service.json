@@ -1,0 +1,25 @@
+{
+  "GNMI|certs": {
+    "ca_crt": "/etc/sonic/gnmi/ca.cer",
+    "server_crt": "/etc/sonic/gnmi/server.cer",
+    "server_key": "/etc/sonic/gnmi/server.key"
+  },
+  "GNMI|gnmi": {
+    "client_auth": "true",
+    "log_level": "2",
+    "port": "8080",
+    "user_auth": "cert"
+  },
+  "container_running": true,
+  "feature": {
+    "auto_restart": "enabled",
+    "delayed": "True",
+    "has_global_scope": "True",
+    "has_per_asic_scope": "False",
+    "high_mem_alert": "disabled",
+    "state": "enabled",
+    "support_syslog_rate_limit": "true"
+  },
+  "listeners": [],
+  "process": null
+}

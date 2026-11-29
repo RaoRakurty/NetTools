@@ -1,0 +1,32 @@
+Slice F probe: gNMI on a standalone sonic-vm node (2026-11-29). EXPLORATORY, not generated from intent.
+Lab: netops360-probe-gnmi (mgmt netops360-probe-mgmt 172.30.99.0/24), node vm1 (kind sonic-vm,
+image vrnetlab/sonic_sonic-vs:202511-1290417 = sha256:1d30110da740..., SONiC.202511.1290417-199608ef8),
+plus phost (alpine:3.22) wired vm1:eth1<->phost:eth1, vm1:eth2<->phost:eth2. Containerlab 0.83.0, gnmic v0.50.0.
+All device output passed through netops360.evidence.redact; no key material or passwords are stored here.
+
+probe-topology.clab.yml     the probe topology (cpu: 1.5, QEMU_SMP 2, QEMU_MEMORY 4096)
+probe.py                    ssh probe runner used for the *.txt captures below
+boot-and-resources.txt      boot timeline, CFS quota (cpu.max 150000/100000), steady-state usage,
+                            launcher-logs-the-password finding (count only)
+services.txt                docker ps / show feature status right after boot (gnmi delayed)
+gnmi-default.txt            FEATURE|gnmi, empty GNMI|* tables, gnmi.service (StartLimitBurst=3/1200 s)
+gnmi-listener.txt           DEFAULT server: telemetry --noTLS --port 8080 --allow_no_client_auth on *:8080;
+                            gnmi container mounts (/etc/sonic ro), gnmi-native.sh source
+plaintext-before-tls.txt    SECURITY: unauthenticated plaintext Capabilities + Get of APPL_DB from the host
+facts.txt                   DEVICE_METADATA (no docker_routing_config_mode, bgp_asn 65100), port map
+                            (eth1->Ethernet0, eth2->Ethernet4 oper up), bgpcfgd RUNNING, GCU help
+routing-mode.txt            routing-mode YANG enum, FRR `no service integrated-vtysh-config`, router bgp 65100
+gnmi-yang.txt               sonic-gnmi.yang (.cer/.key path patterns, user_auth enum, GNMI_CLIENT_CERT role)
+ssh-auth.txt                project key installed via askpass bootstrap, passwordless sudo, sshd allows passwords
+gnmi-after-tls.txt          GNMI tables after GCU, cert files 0600/0644, telemetry args with --client_auth cert
+capabilities-tls.json       `netops telemetry capabilities` over mutual TLS
+after-tls-negative.txt      plaintext, no-client-cert, skip-verify and unregistered-CN clients all refused
+gnmic-prometheus-test.txt   generated gnmic.yml exercised: prometheus output + expiration; strings-as-labels
+                            finding; ON_CHANGE heartbeat not honoured; SAMPLE on APPL_DB works
+bundles/                    evidence bundles (netops evidence verify OK):
+  20261129T074824Z-...      gnmi-tls first apply (GCU dry-run + apply OK; marked failed: post-restart check ran
+                            before the server was up -> fixed with wait_for_server)
+  20261129T075940Z-...      gnmi-tls re-run (passed)
+  20261129T075057Z-...      gate run (all VERIFIED; SAMPLE gap 5.0 s for 2 s interval observed during flap)
+  20261129T080013Z-...      FINAL gate run: capabilities, discovered path, STREAM, initial sync, real update,
+                            reconnect all VERIFIED

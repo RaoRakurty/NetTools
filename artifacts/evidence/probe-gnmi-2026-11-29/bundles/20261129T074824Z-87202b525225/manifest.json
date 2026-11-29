@@ -1,0 +1,357 @@
+{
+  "bundle_version": 1,
+  "capabilities": {},
+  "environment": "probe-gnmi",
+  "files": [
+    {
+      "path": "operations.jsonl",
+      "sha256": "e3257988f6cb814a6c93837495db94edd900cf5f3ea735a8df6783708ebe80b7"
+    },
+    {
+      "path": "results.json",
+      "sha256": "33471b19d569f2ea0bd79a16f2e6ffcf6f80fce09bb5abe7a89f7dedfea9c4f5"
+    },
+    {
+      "path": "snapshots/apply/vm1/summary.json",
+      "sha256": "db66c41f58d0bfe3acd90556322915f6fb18ad03168308092a44f2fb13601702"
+    },
+    {
+      "path": "snapshots/post/vm1/gnmi-service.json",
+      "sha256": "31f61f89481441bcb27b6062d8fb7ebeece7ba8267d1e26c5e8caee693771fde"
+    },
+    {
+      "path": "snapshots/pre/vm1/gnmi-service.json",
+      "sha256": "e15f48811a913c92cc71f505f3a8cad8437e9efb5168b58f7121cd2a61a1ef37"
+    }
+  ],
+  "finished_utc": "2026-11-29T07:48:38Z",
+  "generated_manifest_sha256": null,
+  "git": {
+    "dirty": true,
+    "revision": "0527d72772d3d23a894008840d2d4bc6408fa7db"
+  },
+  "intent_sha256": null,
+  "limitations": [],
+  "operation": "gnmi-tls-setup",
+  "operations": [
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "FEATURE|gnmi"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 1
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "GNMI|gnmi"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 2
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "GNMI|certs"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 3
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "ps",
+        "--format",
+        "{{.Names}}"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 4
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "exec",
+        "gnmi",
+        "ps",
+        "-eo",
+        "args",
+        "--no-headers"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 5
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "ss",
+        "-ltn"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 6
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "install",
+        "-d",
+        "-m",
+        "0700",
+        "/etc/sonic/gnmi"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 7
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "dd",
+        "of=/etc/sonic/gnmi/server.key",
+        "status=none"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 8
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "chmod",
+        "0600",
+        "/etc/sonic/gnmi/server.key"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 9
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "dd",
+        "of=/etc/sonic/gnmi/server.cer",
+        "status=none"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 10
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "chmod",
+        "0644",
+        "/etc/sonic/gnmi/server.cer"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 11
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "dd",
+        "of=/etc/sonic/gnmi/ca.cer",
+        "status=none"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 12
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "chmod",
+        "0644",
+        "/etc/sonic/gnmi/ca.cer"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 13
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 14
+    },
+    {
+      "argv": [
+        "dd",
+        "of=/tmp/netops360/gnmi-tls.patch.json",
+        "status=none"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 15
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "apply-patch",
+        "--dry-run",
+        "/tmp/netops360/gnmi-tls.patch.json"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 16
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "apply-patch",
+        "/tmp/netops360/gnmi-tls.patch.json"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 17
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "systemctl",
+        "reset-failed",
+        "gnmi"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 18
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "systemctl",
+        "restart",
+        "gnmi"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 19
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "FEATURE|gnmi"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 20
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "GNMI|gnmi"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 21
+    },
+    {
+      "argv": [
+        "sonic-db-cli",
+        "CONFIG_DB",
+        "hgetall",
+        "GNMI|certs"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 22
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "ps",
+        "--format",
+        "{{.Names}}"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 23
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "docker",
+        "exec",
+        "gnmi",
+        "ps",
+        "-eo",
+        "args",
+        "--no-headers"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 24
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "ss",
+        "-ltn"
+      ],
+      "device": "vm1",
+      "rc": 0,
+      "seq": 25
+    }
+  ],
+  "platform": "sonic-vm",
+  "results_summary": {
+    "checks_passed": 0,
+    "checks_total": 1,
+    "steps": []
+  },
+  "run_id": "87202b525225",
+  "snapshots": [
+    "snapshots/apply/vm1/summary.json",
+    "snapshots/post/vm1/gnmi-service.json",
+    "snapshots/pre/vm1/gnmi-service.json"
+  ],
+  "sonic_build": {},
+  "started_utc": "2026-11-29T07:48:24Z",
+  "status": "failed",
+  "targets": [
+    "vm1"
+  ]
+}

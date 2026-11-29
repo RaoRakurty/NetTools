@@ -1,0 +1,99 @@
+{
+  "approval_requirement": "none",
+  "blast_radius": {
+    "devices": [],
+    "max_concurrent_session_resets": 0,
+    "redundancy": {},
+    "session_resets": [],
+    "traffic": "none: no operations",
+    "unchanged_targets": [
+      "leaf1"
+    ]
+  },
+  "created_at": "2026-11-29T08:05:17.965Z",
+  "creator": "change-operator",
+  "current_state_snapshot_digest": "3c919c27b103e74c0fc34e290ee828861a5226f7762da3a83b92aea5696b1a0c",
+  "device_snapshot_digests": {
+    "leaf1": "4ffff040f318f864ed2554a8bf8a12502d2e4238b5253cada81e6db59878f134"
+  },
+  "diff": {
+    "leaf1": {
+      "config_db_patch": [],
+      "frr_delta": [],
+      "unsaved": []
+    }
+  },
+  "diff_digest": "835dc3f5eae8ddc986de6cb0ade767bcb6f14d491591fc2e4650d618ab833d46",
+  "digest": "406e51f9279785f33de43901364b111c40c0afd142ba7f0f18ba64ea6e602ccf",
+  "environment": "full",
+  "expires_at": "2026-11-29T08:35:17.965Z",
+  "generated_manifest_sha256": "08acf5d6f8022f5372880e4c82a2fb198dde5ecb45ba1ccff2bcec4655044ff6",
+  "git_dirty": true,
+  "git_sha": "0527d72772d3d23a894008840d2d4bc6408fa7db",
+  "intent_sha256": "cf75e58d9be30dc909bee7f4b7bbab85dcf8012f9a36a2b1622b0a9b9d1a4f30",
+  "operations": [],
+  "plan_id": "d3bb3d89a3754d4da1f36c2f42c0db86",
+  "precheck_result_digest": "a735c2d8d01ff43346da1794c4df3c03ae0da27edb2bd87856cd7b2a30a47052",
+  "prechecks": [
+    {
+      "check": "sonic-identity",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "single-bgp-owner",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "gcu-available",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "ready-for-writes",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "services-running",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "bgp-established",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "interfaces-and-ips",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "frr-owned-constructs-parseable",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "not-held-for-recovery",
+      "device": "leaf1",
+      "passed": true
+    }
+  ],
+  "recovery_strategy": {
+    "backup": "backups/<plan_id>/<device>/ before the first write (CONFIG_DB, startup config, FRR running/saved config, version, BGP state, digests)",
+    "config_db": "GCU 'config rollback netops360-d3bb3d89a375' (checkpoint per plan)",
+    "frr": "compensating vtysh delta from current owned constructs back to the backup",
+    "never": "config reload is not a rollback; no Redis writes",
+    "on_failure": "RECOVERY_REQUIRED: device locks held; no automatic retry; operator recovers (redeploy node + re-apply intent) and resolves",
+    "sessions": "sessions reset during apply are reset again, one at a time",
+    "validation": "rollback succeeds only after config, services, BGP, routes/ECMP and host reachability validate"
+  },
+  "remediation": null,
+  "risk": "none",
+  "stages": [],
+  "targets": [
+    "leaf1"
+  ]
+}

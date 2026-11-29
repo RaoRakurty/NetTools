@@ -1,0 +1,57 @@
+# probe services host=172.30.99.11 utc=2026-11-29T07:36:24Z
+$ uptime
+ 07:36:23 up 1 min,  2 users,  load average: 2.55, 1.09, 0.40
+
+[rc=0]
+
+$ sudo docker ps --format "{{.Names}}\t{{.Image}}\t{{.Status}}"
+radv	docker-router-advertiser:latest	Up 59 seconds
+eventd	docker-eventd:latest	Up About a minute
+gbsyncd	docker-gbsyncd-vs:latest	Up About a minute
+bgp	docker-fpm-frr:latest	Up About a minute
+teamd	docker-teamd:latest	Up About a minute
+syncd	docker-syncd-vs:latest	Up About a minute
+sysmgr	docker-sysmgr:latest	Up About a minute
+swss	docker-orchagent:latest	Up About a minute
+database	docker-database:latest	Up About a minute
+
+[rc=0]
+
+$ show feature status
+Feature         State                                                                                                                                                                                                                                                                                                     AutoRestart     SetOwner
+--------------  --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------  --------------  ----------
+bgp             {% if not DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] or ('CHASSIS_METADATA' in DEVICE_RUNTIME_METADATA and DEVICE_RUNTIME_METADATA['CHASSIS_METADATA']['module_type'] in ['supervisor']) %}disabled{% else %}enabled{% endif %}                                                                    enabled
+database        always_enabled                                                                                                                                                                                                                                                                                            always_enabled
+dhcp_relay      {% if not (DEVICE_METADATA is defined and DEVICE_METADATA['localhost'] is defined and DEVICE_METADATA['localhost']['type'] is defined and DEVICE_METADATA['localhost']['type'] is not in ['ToRRouter', 'EPMS', 'MgmtTsToR', 'MgmtToRRouter', 'BmcMgmtToRRouter']) %}enabled{% else %}disabled{% endif %}  enabled         local
+eventd          enabled                                                                                                                                                                                                                                                                                                   enabled
+gbsyncd         enabled                                                                                                                                                                                                                                                                                                   enabled
+gnmi            enabled                                                                                                                                                                                                                                                                                                   enabled
+lldp            enabled                                                                                                                                                                                                                                                                                                   enabled
+macsec          {% if 'type' in DEVICE_METADATA['localhost'] and DEVICE_METADATA['localhost']['type'] in ['SpineRouter', 'UpperSpineRouter', 'LowerRegionalHub'] and DEVICE_RUNTIME_METADATA['MACSEC_SUPPORTED'] %}enabled{% else %}disabled{% endif %}                                                                   enabled         local
+mgmt-framework  enabled                                                                                                                                                                                                                                                                                                   enabled
+mux             {% if 'subtype' in DEVICE_METADATA['localhost'] and DEVICE_METADATA['localhost']['subtype'] == 'DualToR' %}enabled{% else %}always_disabled{% endif %}                                                                                                                                                    enabled
+nat             disabled                                                                                                                                                                                                                                                                                                  enabled
+otel            disabled                                                                                                                                                                                                                                                                                                  enabled
+pmon            enabled                                                                                                                                                                                                                                                                                                   enabled
+radv            enabled                                                                                                                                                                                                                                                                                                   enabled
+sflow           disabled                                                                                                                                                                                                                                                                                                  enabled
+snmp            enabled                                                                                                                                                                                                                                                                                                   enabled
+swss            enabled                                                                                                                                                                                                                                                                                                   enabled
+syncd           enabled                                                                                                                                                                                                                                                                                                   enabled
+teamd           {% if not DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] %}disabled{% else %}enabled{% endif %}                                                                                                                                                                                                        enabled
+
+[rc=0]
+
+$ sudo systemctl list-units --type=service --no-pager --plain "gnmi*" "telemetry*" "bgp*"
+UNIT        LOAD   ACTIVE SUB     DESCRIPTION
+bgp.service loaded active running BGP container
+
+Legend: LOAD   → Reflects whether the unit definition was properly loaded.
+        ACTIVE → The high-level unit activation state, i.e. generalization of SUB.
+        SUB    → The low-level unit activation state, values depend on unit type.
+
+1 loaded units listed. Pass --all to see loaded but inactive units, too.
+To show all installed unit files use 'systemctl list-unit-files'.
+
+[rc=0]
+
