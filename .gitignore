@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Credentials and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Logs and temporary files
+*.log
+tmp/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# IDE settings
+.vscode/
+.idea/
+
+# Network device backups
+backups/
