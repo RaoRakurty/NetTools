@@ -2,6 +2,18 @@
 
 Newest entry first. Each entry covers: current slice, completed work, test results, blockers, next smallest step, uncommitted work.
 
+## 2026-11-29 (night, last) — second live-lab run; runner cleanup fixed
+
+- **Run 46315211567** at `main`@`3b312bc` (PR #5 merged), owner-run runner, `full-gnmi`.
+  - 50/50 checks; live pytest 17 passed / 7 skipped.
+  - Both bundles verified, with `git.dirty: false`: the symlink fix works.
+- **Run dir left again.** The earlier diagnosis (session launcher) was wrong.
+  - Root cause: the EXIT trap read a `local` variable after `cmd_run_once` had returned, so `set -u` aborted it with "unbound variable" (exit 1) before `rm`.
+  - Fix: a global `RUN_DIR`.
+  - Proved with a stubbed run-once simulation (old: exit 1 + leftover; new: exit 0, clean).
+  - Regression test `test_lab_runner_cleanup_trap_uses_a_global_run_dir`.
+  - The leftover dir was removed with `lab-runner.sh clean`.
+
 ## 2026-11-29 (night, later) — live-lab ran from GitHub on the lab host
 
 - **Runner enabled on demand** (owner decision, T24 ACCEPTED-RISK; PR #4): `scripts/ci/lab-runner.sh run-once` is a pinned, checksum-verified, ephemeral runner (one job, then it deregisters).

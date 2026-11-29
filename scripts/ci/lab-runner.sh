@@ -27,6 +27,8 @@ SECRETS_DIR="${NETOPS360_LAB_SECRETS_DIR:-}"
 LABEL="netops360-lab"
 TARBALL="actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz"
 DIST="$RUNNER_HOME/dist/$TARBALL"
+# Global, not local: the EXIT trap runs after cmd_run_once has returned.
+RUN_DIR=""
 
 die() { echo "lab-runner: $*" >&2; exit 1; }
 
@@ -58,37 +60,36 @@ preflight() {
 
 cmd_run_once() {
     preflight
-    local run_dir
-    run_dir=$(mktemp -d "$RUNNER_HOME/run-XXXXXXXX")
+    RUN_DIR=$(mktemp -d "$RUNNER_HOME/run-XXXXXXXX")
     # Only ever remove the directory this invocation created.
     cleanup() {
-        if [[ -f "$run_dir/.runner" ]]; then
+        if [[ -f "$RUN_DIR/.runner" ]]; then
             ACTIONS_RUNNER_INPUT_TOKEN=$(gh api -X POST "repos/$REPO/actions/runners/remove-token" -q .token) \
-                "$run_dir/config.sh" remove >/dev/null 2>&1 || true
+                "$RUN_DIR/config.sh" remove >/dev/null 2>&1 || true
         fi
-        case "$run_dir" in "$RUNNER_HOME"/run-*) rm -rf -- "$run_dir" ;; esac
+        case "$RUN_DIR" in "$RUNNER_HOME"/run-*) rm -rf -- "$RUN_DIR" ;; esac
     }
     trap cleanup EXIT
     # Signals (terminal closed, Ctrl-C, kill) exit through the EXIT trap too.
     trap 'exit 129' HUP
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    tar -xzf "$DIST" -C "$run_dir"
+    tar -xzf "$DIST" -C "$RUN_DIR"
     # Job environment: uv on PATH, and where the host keeps the lab secrets.
     umask 077
     printf 'PATH=%s\nNETOPS360_LAB_SECRETS_DIR=%s\n' \
-        "$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin" "$SECRETS_DIR" >"$run_dir/.env"
+        "$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin" "$SECRETS_DIR" >"$RUN_DIR/.env"
     local name
     name="netops360-lab-$(hostname -s)-$(date -u +%Y%m%dT%H%M%SZ)"
     (
-        cd "$run_dir"
+        cd "$RUN_DIR"
         ACTIONS_RUNNER_INPUT_TOKEN=$(gh api -X POST "repos/$REPO/actions/runners/registration-token" -q .token)
         export ACTIONS_RUNNER_INPUT_TOKEN
         ./config.sh --unattended --url "https://github.com/$REPO" --name "$name" \
             --labels "$LABEL" --ephemeral --disableupdate --work _work --replace
     )
     echo "runner $name registered (ephemeral): waiting for ONE live-lab job..."
-    (cd "$run_dir" && ./run.sh)
+    (cd "$RUN_DIR" && ./run.sh)
     echo "runner $name finished its job and deregistered"
 }
 
