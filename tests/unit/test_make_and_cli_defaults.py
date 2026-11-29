@@ -96,3 +96,13 @@ def test_jobs_show_prints_evidence_bundle_line() -> None:
     src = (REPO / "src/netops360/cli/change.py").read_text()
     assert 'typer.echo(f"  evidence bundle: {job.evidence_path}")' in src
     assert 'f"  evidence: ' not in src
+
+
+def test_live_tests_accept_full_topology_variants(monkeypatch: pytest.MonkeyPatch) -> None:
+    from lab_env import full_topology_env
+
+    for value, want in (("full", "full"), ("full-gnmi", "full-gnmi"), ("minimal", "full")):
+        monkeypatch.setenv("NETOPS360_LAB_ENV", value)
+        assert full_topology_env() == want
+    monkeypatch.delenv("NETOPS360_LAB_ENV")
+    assert full_topology_env() == "full"

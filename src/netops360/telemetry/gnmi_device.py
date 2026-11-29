@@ -20,13 +20,14 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from netops360.errors import CommandError
-from netops360.transports.base import STAGING_DIR, CommandResult, Transport, validate_staging_path
+from netops360.transports.base import CommandResult, Transport
 from netops360.transports.ssh import sudo
 
 REMOTE_CERT_DIR = "/etc/sonic/gnmi"
@@ -167,23 +168,31 @@ def install_tls(
 ) -> dict[str, Any]:
     """Install server cert/key + CA and apply the GNMI tables with GCU (dry run first).
 
-    The key travels over SSH stdin into a 0700 root directory and is chmod 600.
+    The key travels over SSH stdin into a 0700 root directory and is chmod 600; the GCU
+    patch is staged there too (random name, 0600) and removed after the apply.
     Returns a summary (no key material). Does not restart gNMI.
     """
     transport.run(sudo(["install", "-d", "-m", "0700", REMOTE_CERT_DIR])).check()
     _write_root_file(transport, REMOTE_KEY, key_pem, "0600")
     _write_root_file(transport, REMOTE_CERT, cert_pem, "0644")
     _write_root_file(transport, REMOTE_CA, ca_pem, "0644")
-    patch_path = validate_staging_path(f"{STAGING_DIR}/gnmi-tls.patch.json")
-    transport.run(["mkdir", "-p", STAGING_DIR]).check()
-    transport.run(
-        ["dd", f"of={patch_path}", "status=none"],
-        stdin=json.dumps(tls_patch(port, client_cn), indent=2, sort_keys=True),
-    ).check()
-    dry = transport.run(sudo(["config", "apply-patch", "--dry-run", patch_path]), timeout=180)
-    if not dry.ok:
-        raise CommandError(f"GCU dry run rejected the gNMI TLS patch: {_tail(dry)}")
-    applied = transport.run(sudo(["config", "apply-patch", patch_path]), timeout=180).check()
+    # F14: the patch is staged in the root-owned 0700 cert directory under an
+    # unpredictable name, mode 0600, so no other local user can read or swap it
+    # between the dry run and the apply; it is removed afterwards.
+    patch_path = f"{REMOTE_CERT_DIR}/tls-patch-{secrets.token_hex(8)}.json"
+    _write_root_file(
+        transport,
+        patch_path,
+        json.dumps(tls_patch(port, client_cn), indent=2, sort_keys=True),
+        "0600",
+    )
+    try:
+        dry = transport.run(sudo(["config", "apply-patch", "--dry-run", patch_path]), timeout=180)
+        if not dry.ok:
+            raise CommandError(f"GCU dry run rejected the gNMI TLS patch: {_tail(dry)}")
+        applied = transport.run(sudo(["config", "apply-patch", patch_path]), timeout=180).check()
+    finally:
+        transport.run(sudo(["rm", "-f", patch_path]))
     return {
         "cert_dir": REMOTE_CERT_DIR,
         "files": [REMOTE_CA, REMOTE_CERT, REMOTE_KEY],

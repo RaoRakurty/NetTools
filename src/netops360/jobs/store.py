@@ -25,6 +25,7 @@ from typing import Any
 
 from netops360.clock import Clock, SystemClock, iso, parse_iso
 from netops360.errors import NetOps360Error
+from netops360.evidence.redact import redact_obj
 from netops360.jobs.states import EXECUTING, TERMINAL, JobState, check_transition
 from netops360.planning.models import Approval, ChangePlan, sha256_of
 
@@ -131,7 +132,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     evidence_path TEXT,
     recovery_resolved_at TEXT,
     recovery_resolved_by TEXT,
-    recovery_resolution_json TEXT
+    recovery_resolution_json TEXT,
+    evidence_manifest_sha256 TEXT
 );
 CREATE TABLE IF NOT EXISTS job_transitions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -248,6 +250,7 @@ class Job:
     recovery_resolved_at: str | None = None
     recovery_resolved_by: str | None = None
     recovery_resolution: dict[str, Any] | None = None
+    evidence_manifest_sha256: str | None = None
 
     @property
     def terminal(self) -> bool:
@@ -287,6 +290,7 @@ def _job(row: sqlite3.Row) -> Job:
         recovery_resolution=(
             json.loads(row["recovery_resolution_json"]) if row["recovery_resolution_json"] else None
         ),
+        evidence_manifest_sha256=row["evidence_manifest_sha256"],
     )
 
 
@@ -310,7 +314,13 @@ def _approval(row: sqlite3.Row) -> Approval:
 _ADDED_COLUMNS = (
     ("jobs", "recovery_resolved_by", "TEXT"),
     ("jobs", "recovery_resolution_json", "TEXT"),
+    ("jobs", "evidence_manifest_sha256", "TEXT"),
 )
+
+# DB-pinned approval policy (ADR-0012 addendum, F3). Written only by the server
+# processes from their profile (``netops api serve`` / ``netops worker run``); read by
+# every approval path. Absent = self-approval refused (fail closed).
+POLICY_SELF_APPROVAL = "policy.allow_self_approval"
 
 
 def _migrate(conn: sqlite3.Connection) -> None:
@@ -401,7 +411,7 @@ class JobStore:
             target,
             outcome,
             correlation_id,
-            json.dumps(detail or {}, sort_keys=True, default=str),
+            json.dumps(redact_obj(detail or {}), sort_keys=True, default=str),
         )
         sql = (
             "INSERT INTO audit_events (at, actor, action, target, outcome, correlation_id, "
@@ -426,16 +436,68 @@ class JobStore:
                 ).fetchall()
         return [dict(r) | {"detail": json.loads(r["detail_json"])} for r in reversed(rows)]
 
-    def bump_counter(self, name: str, conn: sqlite3.Connection | None = None) -> None:
+    def bump_counter(
+        self, name: str, conn: sqlite3.Connection | None = None, amount: int = 1
+    ) -> None:
         sql = (
-            "INSERT INTO counters (name, value) VALUES (?, 1) "
-            "ON CONFLICT(name) DO UPDATE SET value = value + 1"
+            "INSERT INTO counters (name, value) VALUES (?, ?) "
+            "ON CONFLICT(name) DO UPDATE SET value = value + excluded.value"
         )
         if conn is not None:
-            conn.execute(sql, (name,))
+            conn.execute(sql, (name, amount))
             return
         with self.tx() as c:
-            c.execute(sql, (name,))
+            c.execute(sql, (name, amount))
+
+    # ------------------------------------------------------------------ policy
+
+    def pin_self_approval_policy(self, allowed: bool, actor: str, source: str) -> bool:
+        """Pin the self-approval policy (server side, F3). Audited when it changes.
+        Returns True if the pinned value changed."""
+        value = json.dumps({"allowed": bool(allowed), "source": source, "set_by": actor})
+        with self.tx() as c:
+            row = c.execute(
+                "SELECT value FROM meta WHERE key = ?", (POLICY_SELF_APPROVAL,)
+            ).fetchone()
+            before = json.loads(row["value"]) if row is not None else None
+            if before is not None and before.get("allowed") == bool(allowed):
+                return False
+            c.execute(
+                "INSERT INTO meta (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (POLICY_SELF_APPROVAL, value),
+            )
+            self.audit(
+                actor,
+                "policy.self-approval",
+                POLICY_SELF_APPROVAL,
+                "changed",
+                {
+                    "before": None if before is None else before.get("allowed"),
+                    "after": bool(allowed),
+                    "source": source,
+                    "audit_flag": "SELF_APPROVAL_ENABLED" if allowed else "",
+                },
+                conn=c,
+            )
+            return True
+
+    def self_approval_policy(self, conn: sqlite3.Connection | None = None) -> dict[str, Any]:
+        """The pinned policy; unpinned = refused (fail closed)."""
+
+        def read(c: sqlite3.Connection) -> dict[str, Any]:
+            row = c.execute(
+                "SELECT value FROM meta WHERE key = ?", (POLICY_SELF_APPROVAL,)
+            ).fetchone()
+            if row is None:
+                return {"allowed": False, "source": "unpinned (default: refused)"}
+            data = json.loads(row["value"])
+            return {"allowed": bool(data.get("allowed")), "source": str(data.get("source"))}
+
+        if conn is not None:
+            return read(conn)
+        with self.read() as c:
+            return read(c)
 
     # ------------------------------------------------------------------ plans
 
@@ -461,9 +523,21 @@ class JobStore:
         with self.tx() as c:
             if request_key is not None:
                 hit = c.execute(
-                    "SELECT plan_id FROM plans WHERE request_key = ?", (request_key,)
+                    "SELECT * FROM plans WHERE request_key = ?", (request_key,)
                 ).fetchone()
                 if hit is not None:
+                    prior = self._verified_plan(hit)
+                    same = (
+                        prior.creator == plan.creator
+                        and prior.environment == plan.environment
+                        and prior.targets == plan.targets
+                        and prior.is_remediation == plan.is_remediation
+                    )
+                    if not same:  # F11: a key never returns someone else's / another plan
+                        raise ReplayError(
+                            "idempotency key already used for a different request "
+                            "(creator, environment, targets or kind differ)"
+                        )
                     row = c.execute(
                         "SELECT * FROM jobs WHERE plan_id = ?", (hit["plan_id"],)
                     ).fetchone()
@@ -568,11 +642,13 @@ class JobStore:
         *,
         reason: str = "",
         ttl_s: float,
-        allow_self_approval: bool,
         correlation_id: str = "",
     ) -> Approval:
         """Bind an approval to one plan digest. Refusals are audited (outside the rolled-back
-        transaction); approving an expired plan also marks its job STALE."""
+        transaction); approving an expired plan also marks its job STALE.
+
+        Self-approval is decided by the DB-pinned policy (:meth:`self_approval_policy`),
+        never by the caller (F3)."""
         try:
             return self._approve(
                 plan_id,
@@ -580,7 +656,6 @@ class JobStore:
                 approver,
                 reason=reason,
                 ttl_s=ttl_s,
-                allow_self_approval=allow_self_approval,
                 correlation_id=correlation_id,
             )
         except StoreError as exc:
@@ -643,7 +718,6 @@ class JobStore:
         *,
         reason: str = "",
         ttl_s: float,
-        allow_self_approval: bool,
         correlation_id: str = "",
     ) -> Approval:
         now_dt = self.clock.now()
@@ -667,10 +741,11 @@ class JobStore:
                 failed = [f"{p.device}:{p.check}" for p in plan.prechecks if not p.passed]
                 raise refuse(f"plan prechecks failed {failed}; fix and re-plan")
             self_approved = approver == plan.creator
-            if self_approved and not allow_self_approval:
+            policy = self.self_approval_policy(c)
+            if self_approved and not policy["allowed"]:
                 raise refuse(
                     f"self-approval refused: {approver} created plan {plan_id} "
-                    "(only a profile with allow_self_approval permits it)"
+                    f"(server-pinned policy: {policy['source']})"
                 )
             expires = min(now_dt + timedelta(seconds=ttl_s), parse_iso(plan.expires_at))
             appr = Approval(
@@ -748,8 +823,10 @@ class JobStore:
                     "SELECT * FROM jobs WHERE idempotency_key = ?", (idempotency_key,)
                 ).fetchone()
                 if hit is not None:
-                    if hit["plan_id"] != plan_id:
-                        raise ReplayError("idempotency key already used for a different plan")
+                    if hit["plan_id"] != plan_id or hit["executed_by"] != actor:
+                        raise ReplayError(
+                            "idempotency key already used for a different plan or identity"
+                        )
                     return _job(hit)
             row = c.execute("SELECT * FROM plans WHERE plan_id = ?", (plan_id,)).fetchone()
             if row is None:
@@ -919,9 +996,20 @@ class JobStore:
             self._assert_lease(c, job_id, owner)
 
     def add_step(
-        self, job_id: str, step: str, status: str, device: str = "", **detail: Any
+        self,
+        job_id: str,
+        step: str,
+        status: str,
+        device: str = "",
+        *,
+        lease_owner: str | None = None,
+        **detail: Any,
     ) -> None:
+        """Append a step. Details are redacted here (store boundary, T18). With
+        ``lease_owner`` the insert happens only while that worker holds the lease."""
         with self.tx() as c:
+            if lease_owner is not None:
+                self._assert_lease(c, job_id, lease_owner)
             c.execute(
                 "INSERT INTO job_steps (job_id, at, device, step, status, detail_json) "
                 "VALUES (?,?,?,?,?,?)",
@@ -931,33 +1019,62 @@ class JobStore:
                     device,
                     step,
                     status,
-                    json.dumps(detail, sort_keys=True, default=str),
+                    json.dumps(redact_obj(detail), sort_keys=True, default=str),
                 ),
             )
 
-    def set_write_phase(self, job_id: str, phase: str, step: str) -> None:
-        """Persist the restart point BEFORE a write ('in-flight') and AFTER verification."""
+    def set_write_phase(
+        self, job_id: str, phase: str, step: str, *, lease_owner: str | None = None
+    ) -> None:
+        """Persist the restart point BEFORE a write ('in-flight') and AFTER verification.
+        With ``lease_owner`` it is refused (LeaseLostError) unless that worker holds the
+        lease, so a worker that lost its job cannot move the restart point."""
         if phase not in ("none", "in-flight", "verified"):
             raise ValueError(f"bad write phase {phase!r}")
         with self.tx() as c:
+            if lease_owner is not None:
+                self._assert_lease(c, job_id, lease_owner)
             c.execute(
                 "UPDATE jobs SET write_phase = ?, last_safe_step = ?, updated_at = ? "
                 "WHERE job_id = ?",
                 (phase, step, self.now(), job_id),
             )
 
-    def finish(self, job_id: str, result: dict[str, Any], evidence_path: str | None) -> None:
+    def finish(
+        self,
+        job_id: str,
+        result: dict[str, Any],
+        evidence_path: str | None,
+        *,
+        evidence_manifest_sha256: str | None = None,
+        lease_owner: str | None = None,
+    ) -> None:
+        """Record the result (redacted), evidence path and the bundle's manifest SHA-256
+        (F8: a re-hashed bundle no longer matches the DB), and clear the lease."""
         with self.tx() as c:
+            if lease_owner is not None:
+                self._assert_lease(c, job_id, lease_owner)
             c.execute(
-                "UPDATE jobs SET result_json = ?, evidence_path = ?, lease_owner = NULL, "
-                "lease_expires_at = NULL, updated_at = ? WHERE job_id = ?",
+                "UPDATE jobs SET result_json = ?, evidence_path = ?, "
+                "evidence_manifest_sha256 = COALESCE(?, evidence_manifest_sha256), "
+                "lease_owner = NULL, lease_expires_at = NULL, updated_at = ? WHERE job_id = ?",
                 (
-                    json.dumps(result, sort_keys=True, default=str),
+                    json.dumps(redact_obj(result), sort_keys=True, default=str),
                     evidence_path,
+                    evidence_manifest_sha256,
                     self.now(),
                     job_id,
                 ),
             )
+
+    def job_for_evidence(self, evidence_path: str) -> Job | None:
+        """The job whose evidence bundle is ``evidence_path`` (exact path match)."""
+        with self.read() as c:
+            row = c.execute(
+                "SELECT * FROM jobs WHERE evidence_path = ? ORDER BY updated_at DESC LIMIT 1",
+                (evidence_path,),
+            ).fetchone()
+        return _job(row) if row is not None else None
 
     def request_cancel(self, job_id: str, actor: str, correlation_id: str = "") -> Job:
         with self.tx() as c:
@@ -1296,6 +1413,15 @@ class JobStore:
                     "SELECT * FROM validation_runs WHERE idempotency_key = ?", (idempotency_key,)
                 ).fetchone()
                 if hit is not None:
+                    if (hit["suite"], hit["environment"], hit["requested_by"]) != (
+                        suite,
+                        environment,
+                        actor,
+                    ):
+                        raise ReplayError(
+                            "idempotency key already used for a different request "
+                            "(suite, environment or identity differ)"
+                        )
                     return dict(hit)
             run_id = new_id()
             c.execute(
@@ -1307,6 +1433,30 @@ class JobStore:
             return dict(
                 c.execute("SELECT * FROM validation_runs WHERE run_id = ?", (run_id,)).fetchone()
             )
+
+    def reap_validation_runs(self) -> list[str]:
+        """F17: runs left 'running' by a crashed worker (lease expired) end as 'error'.
+        Not re-queued: a run that crashed its worker must not crash the next one."""
+        now = self.now()
+        with self.tx() as c:
+            rows = c.execute(
+                "SELECT run_id FROM validation_runs WHERE state = 'running' "
+                "AND (lease_expires_at IS NULL OR lease_expires_at < ?)",
+                (now,),
+            ).fetchall()
+            ids = [r["run_id"] for r in rows]
+            for run_id in ids:
+                c.execute(
+                    "UPDATE validation_runs SET state = 'error', finished_at = ?, "
+                    "result_json = ?, lease_owner = NULL WHERE run_id = ?",
+                    (
+                        now,
+                        json.dumps({"error": "abandoned: worker lease expired while running"}),
+                        run_id,
+                    ),
+                )
+                self.audit("worker", "validation.reap", run_id, "error", conn=c)
+        return ids
 
     def claim_validation_run(self, worker_id: str, lease_s: float) -> dict[str, Any] | None:
         now = self.now()

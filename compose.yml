@@ -7,7 +7,8 @@
 # Hardening: images pinned by digest; no privileged mode, no host network, no
 # Docker socket (T8); all capabilities dropped; no-new-privileges; read-only
 # root filesystems with explicit data volumes / tmpfs; non-root users;
-# healthchecks; published ports bound to 127.0.0.1 only (the host LAN
+# healthchecks; memory and pid limits per service (the EVE-NG host shares its
+# 4 cores / 31 GiB with the lab); published ports bound to 127.0.0.1 only (the host LAN
 # 192.168.2.0/24 on pnet0 never sees them; reach Grafana via an SSH tunnel).
 # The polling exporter runs on the host and listens on the bridge gateway
 # 172.31.250.1 (inside the project Docker pool 172.31.0.0/16, T20).
@@ -29,6 +30,8 @@ services:
     # prom/prometheus:v3.16.0
     image: prom/prometheus@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
     user: "65534:65534"
+    mem_limit: 1536m
+    pids_limit: 256
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -56,6 +59,8 @@ services:
     # Runs as the operator's uid so it can read the 0600 webhook token file
     # and write its data dir (tmp/telemetry/alertmanager, git-ignored).
     user: "${NETOPS_UID:?run netops telemetry init-env}:${NETOPS_GID:?run netops telemetry init-env}"
+    mem_limit: 256m
+    pids_limit: 128
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
@@ -76,7 +81,11 @@ services:
     <<: *hardening
     # grafana/grafana:13.3.2 (OSS)
     image: grafana/grafana@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
-    user: "472:0"
+    # uid 472 = the image's grafana user; its default primary group is root (gid 0),
+    # so run with gid 472 instead (files it writes in grafana-data are owner-writable).
+    user: "472:472"
+    mem_limit: 768m   # observed ~250 MiB / ~140 pids idle (2026-11-29)
+    pids_limit: 512
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?run netops telemetry init-env}"

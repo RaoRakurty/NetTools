@@ -41,5 +41,14 @@ Unit tests: the transition table, fencing (stale token rejected), idempotency (d
 ## Addendum (hardening pass): recovery resolution
 A RECOVERY_REQUIRED job stays terminal. `netops recovery resolve` first runs read-only validation of the job's devices (services, running-vs-intended, BGP). Only if every check passes does it release the locks and record `recovery_resolved_by`/`recovery_resolution`. Otherwise `--force --reason` is required and audit-flagged `FORCED_RECOVERY_RESOLUTION`. `netops_jobs_recovery_required` counts only unresolved jobs.
 
+## Addendum (security review F1/F5/F13/F17, 2026-11-29): exception and lease semantics
+- **Unexpected exceptions.** The executor classifies every exception, not only `NetOps360Error`: if a write had begun (`touched` non-empty) the job ends **RECOVERY_REQUIRED** with its locks held as recovery holds (exit 5, never retried); before any write it ends **FAILED** and its locks are released. Locks are never released while the job is in a non-terminal state: if even the classification transition fails, the locks stay and the lease is cleared so restart classification (`write_phase`) decides.
+- **Worker survival.** Whatever still escapes the executor is caught by the worker: a job still APPROVED (for example a plan failing digest verification when the executor is built) goes STALE instead of being re-claimed forever; an executing job has its lease cleared for restart classification. The run loop continues after any error. Validation runs abandoned by a crashed worker end `error` and are not re-queued.
+- **Heartbeat.** A definitive refusal (another worker owns the lease) aborts at once; a transient DB error (e.g. SQLITE_BUSY) is retried until `worker_lease_s - worker_heartbeat_s` has passed since the last success.
+- **Lease guards.** `set_write_phase`, `add_step` and `finish` take `lease_owner` and refuse (LeaseLostError) unless that worker holds the lease, so a worker that lost its job cannot move the restart point.
+- **Evidence binding.** `finish` records the bundle's manifest SHA-256 on the job row (`evidence_manifest_sha256`, additive column migration).
+
+Tests: `test_executor.py::test_unexpected_exception_after_write_is_recovery_required_and_keeps_locks`, `::test_unexpected_exception_before_write_fails_and_releases_locks`; `test_worker.py::test_worker_survives_unexpected_exception_and_processes_next_job`, `::test_unstartable_job_goes_stale_instead_of_crash_looping`, `::test_escaped_exception_keeps_locks_and_hands_job_to_restart_classification`, `::test_heartbeat_*`, `::test_abandoned_validation_run_is_reaped_not_requeued`; `test_security_hardening.py::test_write_phase_steps_and_finish_are_lease_guarded`.
+
 ## Revisit triggers
 More than one worker host; multi-user concurrency; Postgres stretch.

@@ -20,6 +20,32 @@ Newest entry first. Each entry covers: current slice, completed work, test resul
 - **Next:** verify the security fixes, then the final regression (`make ci-local`, `make telemetry-check`, `make perf`, live validate, evidence verify).
 - **Needs the user:** same list as below, plus cancelling the leftover APPROVED empty job `f12d934c…`.
 
+## 2026-11-29 (night) — Security review fixes (F1–F19)
+
+- **Current slice:** hardening after the read-only security review (findings F1–F19 at 02f618a).
+- **Completed (uncommitted):**
+  - F1: the executor classifies every exception (write began → RECOVERY_REQUIRED with locks held; else FAILED); locks never released in a non-terminal state; the worker survives anything, poison jobs go STALE, abandoned validation runs end `error`.
+  - F2: per-device approved-diff binding before each device's first write plus an atomic re-check in the GCU/FRR apply steps.
+  - F3: DB-pinned self-approval policy (API/worker pin from their profile, audited), CLI identity = OS account.
+  - F5: pre-auth throttle and bounded authn audit; heartbeat tolerates transient DB errors.
+  - F6–F17, F19: code/config fixes. F4, F15, F18 and parts of F6/F19 recorded as USER-ACTION / ACCEPTED-RISK in `docs/threat_model.md` (finding map, T24–T38). ADR-0011/0012/0013 addenda.
+  - Integration tests honour `NETOPS360_LAB_ENV=full-gnmi`.
+- **Tests:** ruff + format clean; mypy clean; 951 unit, 47 contract, offline suite 983 passed; `generate --env all --check` up to date; `make telemetry-check` OK.
+- **Live (`full-gnmi`):**
+  - `lab validate` 50/50 (`20261129T120032Z-ac11d5bbc9f0`).
+  - API restarted the same way (lab profile, 172.31.250.1:8000, `--env full-gnmi`) on the new code.
+  - No-op change via API → worker: job `bb48ca34…` SUCCEEDED, 0 writes, manifest SHA recorded and cross-checked (`20261129T120204Z-bb48ca344c96430299c425d001002569`).
+  - Worker stopped again; no locks; no incidents opened.
+- **Behaviour changes:**
+  - `--actor` must equal the OS user.
+  - Self-approval follows the pinned policy, not the approving command's `--profile`.
+  - Bad-token clients get 429 after 20 failures.
+  - `/ready` is terse without a token.
+  - Viewers no longer see step details.
+  - Idempotency keys are per identity.
+  - Token files must be 0600 and owned by the API user.
+- **Next smallest step:** review and commit; at the next `make telemetry-up`, confirm Grafana starts as 472:472 with the new limits.
+
 ## 2026-11-29 (evening) — All slices A–H meet their gates
 
 - **Commits** on `feat/netops360-foundation` (local only):

@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from lab_env import full_topology_env
 from netops360.api.app import ApiContext, create_app
 from netops360.api.auth import create_token
 from netops360.cli.api import docker_clients
@@ -33,7 +34,7 @@ from netops360.validation.live import check_running_vs_intended
 from contract_fixtures import REPO_ROOT
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_lab, pytest.mark.change]
-ENV = "full"
+ENV = full_topology_env()  # full or a full-topology variant (e.g. full-gnmi)
 STALE_LINE = "ip prefix-list NETOPS-STALE-TEST seq 5 permit 192.0.2.0/24"
 
 

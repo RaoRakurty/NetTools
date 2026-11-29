@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from netops360.errors import CommandError, NetOps360Error
-from netops360.evidence.redact import redact
+from netops360.evidence.redact import redact, redact_obj
 from netops360.rendering.serialize import dump_json, sha256_hex
 from netops360.sonic.client import SonicClient
 
@@ -66,14 +66,16 @@ def take_backup(
         neighbors = {ip: n.as_dict() for ip, n in client.bgp_neighbors().items()}
     except NetOps360Error as exc:
         raise BackupError(f"{client.device}: backup read failed: {exc}") from exc
+    # On disk everything is redacted (T18/F7); the in-memory Backup keeps the raw
+    # running config for the running == backup verification after a rollback.
     files: dict[str, bytes] = {
-        "version.json": dump_json(version),
-        "config_db.running.json": dump_json(config_db),
+        "version.json": dump_json(redact_obj(version)),
+        "config_db.running.json": dump_json(redact_obj(config_db)),
         "frr.running.conf": redact(frr_running).encode(),
-        "bgp_state.json": dump_json({"summary": bgp, "neighbors": neighbors}),
+        "bgp_state.json": dump_json(redact_obj({"summary": bgp, "neighbors": neighbors})),
     }
     if startup is not None:
-        files["config_db.startup.json"] = dump_json(startup)
+        files["config_db.startup.json"] = dump_json(redact_obj(startup))
     if frr_saved is not None:
         files["frr.saved.conf"] = redact(frr_saved).encode()
     digests = {name: sha256_hex(data) for name, data in sorted(files.items())}
@@ -92,6 +94,9 @@ def take_backup(
 
 
 def load_backup(root: Path, plan_id: str, device: str) -> Backup:
+    """Read a backup back (digests verified). The files are redacted, so this is for
+    inspection and evidence, never a restore source (rollback uses the GCU checkpoint
+    and the in-memory backup taken by the same job)."""
     target = backup_dir(root, plan_id, device)
     try:
         meta = json.loads((target / "meta.json").read_text())

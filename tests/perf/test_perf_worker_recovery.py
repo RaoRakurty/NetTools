@@ -67,7 +67,7 @@ def _one_run(tmp: Path) -> dict[str, float]:
     fab = SimFabric()
     plan = sim_plan(fab, store)
     store.save_plan(plan)
-    store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600, allow_self_approval=False)
+    store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600)
     job_id = store.request_execute(plan.plan_id, "carol").job_id
     script = tmp / "child.py"
     script.write_text(

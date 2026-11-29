@@ -18,9 +18,31 @@ from netops360.transports.base import (
 )
 
 _READ_BINARIES = frozenset(
-    {"cat", "sonic-cfggen", "redis-cli", "ip", "ps", "which", "sha256sum", "ls", "ping"}
+    {"cat", "sonic-cfggen", "redis-cli", "ps", "which", "sha256sum", "ls", "ping"}
 )
 _READ_CONFIG_SUBCOMMANDS = frozenset({"list-checkpoints"})
+# iproute2: read only for these objects with no verb or a show/list/get verb (F13).
+# Any other option (e.g. -n <netns>, -batch <file>) makes the command a write.
+_IP_READ_FLAGS = frozenset(
+    {"-j", "-json", "-s", "-stats", "-4", "-6", "-o", "-oneline", "-d", "-details"}
+    | {"-br", "-brief", "-c", "-color", "-p", "-pretty"}
+)
+_IP_OBJECTS = frozenset(
+    {"addr", "address", "a", "link", "l", "route", "r", "neigh", "neighbor", "n", "rule"}
+)
+_IP_READ_VERBS = frozenset({"show", "list", "ls", "lst", "get"})
+
+
+def _ip_is_write(rest: list[str]) -> bool:
+    i = 0
+    while i < len(rest) and rest[i].startswith("-"):
+        if rest[i] not in _IP_READ_FLAGS:
+            return True
+        i += 1
+    if i >= len(rest) or rest[i] not in _IP_OBJECTS:
+        return True
+    verb = rest[i + 1] if i + 1 < len(rest) else None
+    return verb is not None and verb not in _IP_READ_VERBS
 
 
 def is_write(argv: Sequence[str]) -> bool:  # noqa: PLR0911
@@ -32,6 +54,8 @@ def is_write(argv: Sequence[str]) -> bool:  # noqa: PLR0911
             verbs = [a.upper() for a in rest if not a.startswith("-") and not a.isdigit()]
             return not verbs or verbs[0] not in ("HGETALL", "KEYS", "GET", "HGET", "SCAN")
         return False
+    if prog == "ip":
+        return _ip_is_write(rest)
     if prog == "supervisorctl":
         return rest[:1] != ["status"]
     if prog == "config":

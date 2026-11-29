@@ -34,7 +34,7 @@ def store(tmp_path: Path) -> JobStore:
 def queue(store: JobStore, plan: ChangePlan, faults: list[str] | None = None) -> str:
     store.save_plan(plan)
     if plan.approval_requirement != "none":
-        store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600, allow_self_approval=False)
+        store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600)
     return store.request_execute(
         plan.plan_id, "carol", options={"faults": faults} if faults else {}
     ).job_id
@@ -339,3 +339,156 @@ def test_leaf_redundancy_guard() -> None:
     fab.devices["leaf1"].sessions["10.0.0.6"].state = "Active"
     assert not leaf_redundancy_guard(ctx, "leaf1", "spine1")[0]
     assert not leaf_redundancy_guard(ctx, "spine1", "leaf1")[0]  # spine-side reset, same rule
+
+
+# ---------------------------------------------------------------- F1: unexpected exceptions
+
+
+@pytest.mark.failure
+def test_unexpected_exception_after_write_is_recovery_required_and_keeps_locks(
+    tmp_path: Path, store: JobStore
+) -> None:
+    """A non-NetOps360Error (here ValueError, as from compute_patch / json.loads) raised
+    after the first device write: RECOVERY_REQUIRED, exit-5 semantics, locks held."""
+    fab = SimFabric()
+    job_id = queue(store, sim_plan(fab, store))
+
+    def boom(argv: tuple[str, ...]) -> None:
+        if argv == ("vtysh", "-c", "write memory"):
+            raise ValueError("port Ethernet99 not present")
+
+    fab.block[("leaf1", "vtysh -c")] = boom
+    ex = run(tmp_path, store, fab, job_id)
+    assert ex.state is JobState.RECOVERY_REQUIRED
+    job = store.get_job(job_id)
+    assert job.state is JobState.RECOVERY_REQUIRED and job.lease_owner is None
+    assert "ValueError" in ex.result["recovery_reason"]
+    assert store.recovery_holds() == {"leaf1": job_id}  # locks kept, never released
+    assert all(fab.writes(d) == [] for d in ("leaf2", "leaf3", "spine1", "spine2"))
+    from netops360.jobs.states import EXIT_FOR_STATE
+
+    assert EXIT_FOR_STATE[job.state] == 5
+    # F8: the manifest hash is on the job row and the bundle verifies against it
+    assert job.evidence_manifest_sha256 and job.evidence_path
+    assert verify_bundle(Path(job.evidence_path), job.evidence_manifest_sha256) == []
+
+
+@pytest.mark.failure
+def test_unexpected_exception_before_write_fails_and_releases_locks(
+    tmp_path: Path, store: JobStore
+) -> None:
+    fab = SimFabric()
+    job_id = queue(store, sim_plan(fab, store))
+
+    def boom(argv: tuple[str, ...]) -> None:  # backup reads (before any write) blow up
+        raise ValueError("unparseable version file")
+
+    fab.block[("leaf1", "cat /etc/sonic/sonic_version.yml")] = boom
+    ex = run(tmp_path, store, fab, job_id)
+    assert ex.state is JobState.FAILED
+    assert "ValueError" in ex.result["error"] and "nothing written" in str(
+        store.transitions(job_id)[-1]["reason"]
+    )
+    assert ex.result["writes_issued"] == 0 and store.locks() == []
+    assert all(fab.writes(d) == [] for d in ALL)
+
+
+# ---------------------------------------------------------------- F2: per-device diff binding
+
+
+@pytest.mark.failure
+def test_live_state_shift_between_precheck_and_apply_is_stale_with_zero_writes(
+    tmp_path: Path, store: JobStore
+) -> None:
+    """Revalidation passes; the canary's live state then shifts before its first write.
+    The recomputed delta != the approved one -> STALE, nothing written anywhere."""
+    fab = SimFabric()
+    job_id = queue(store, sim_plan(fab, store))
+    snap = SIM_HOOKS.fabric_snapshot
+
+    def shift_after_revalidation(ctx: LiveContext, url: str | None = None) -> dict[str, Any]:
+        out = snap(ctx, url)  # called last in revalidation (pre_fabric)
+        fab.devices["leaf1"].apply_delta("ip prefix-list NETOPS-DRIFT seq 5 permit 192.0.2.0/24\n")
+        return out
+
+    hooks = dataclasses.replace(SIM_HOOKS, fabric_snapshot=shift_after_revalidation)
+    job = store.claim_job("w1", 30)
+    assert job is not None
+    ex = ChangeExecutor(
+        store,
+        settings_for(tmp_path),
+        job,
+        worker_id="w1",
+        gen_loader=lambda e: fab.gen,
+        transport_factory=fab.transport,
+        echo=lambda m: None,
+        sleep=lambda s: None,
+        hooks=hooks,
+        git=fake_git,
+    )
+    assert ex.run() is JobState.STALE
+    assert ex.result["approved_diff_mismatch"]["device"] == "leaf1"
+    assert ex.result["approved_diff_mismatch"]["what"] == "FRR delta"
+    assert ex.result["writes_issued"] == 0
+    assert all(fab.writes(d) == [] for d in ALL)
+    assert store.locks() == []
+    assert states(store, job_id)[-2:] == ["RUNNING", "STALE"]
+
+
+@pytest.mark.failure
+def test_drift_on_later_device_mid_job_never_writes_it_and_rolls_back(
+    tmp_path: Path, store: JobStore
+) -> None:
+    """leaf2 drifts while the canary (leaf1) is applied: leaf2 gets zero writes; leaf1
+    (already changed) is rolled back, since RUNNING -> STALE requires no write."""
+    fab = SimFabric()
+    job_id = queue(store, sim_plan(fab, store))
+
+    def drift(argv: tuple[str, ...]) -> None:
+        if argv == ("vtysh", "-c", "write memory"):
+            fab.devices["leaf2"].apply_delta(
+                "ip prefix-list NETOPS-DRIFT seq 5 permit 192.0.2.0/24\n"
+            )
+
+    fab.block[("leaf1", "vtysh -c")] = drift
+    ex = run(tmp_path, store, fab, job_id)
+    assert ex.state is JobState.ROLLED_BACK
+    assert ex.result["approved_diff_mismatch"]["device"] == "leaf2"
+    assert "approved diff" in ex.result["rollback_reason"]
+    assert fab.writes("leaf2") == []
+    assert not has_timers(fab, "leaf1")  # canary restored
+    assert ex.result["rollback"]["devices"] == ["leaf1"]
+
+
+@pytest.mark.failure
+def test_drift_between_check_and_apply_is_caught_by_the_apply_step(
+    tmp_path: Path, store: JobStore
+) -> None:
+    """Race window: the canary drifts right after its GCU checkpoint (after the pre-write
+    check). apply_frr recomputes, sees a delta != approved and writes nothing: no
+    vtysh -f on leaf1; checkpoint-only -> STALE."""
+    fab = SimFabric()
+    job_id = queue(store, sim_plan(fab, store))
+
+    def drift(argv: tuple[str, ...]) -> None:
+        if argv[:2] == ("config", "checkpoint"):
+            fab.devices["leaf1"].apply_delta(
+                "ip prefix-list NETOPS-DRIFT seq 5 permit 192.0.2.0/24\n"
+            )
+
+    fab.block[("leaf1", "config checkpoint")] = drift
+    ex = run(tmp_path, store, fab, job_id)
+    assert ex.state is JobState.STALE
+    assert not [c for c in fab.devices["leaf1"].log if c[:2] == ("vtysh", "-f")]
+    assert [c[:2] for c in fab.writes("leaf1")] == [("config", "checkpoint")]
+    assert all(fab.writes(d) == [] for d in ("leaf2", "leaf3", "spine1", "spine2"))
+    assert any("checkpoint" in x for x in ex.rec.meta["limitations"])
+    assert store.locks() == []
+
+
+def test_approved_diff_binding_is_recorded_on_success(tmp_path: Path, store: JobStore) -> None:
+    fab = SimFabric()
+    ex = run(tmp_path, store, fab, queue(store, sim_plan(fab, store)))
+    assert ex.state is JobState.SUCCEEDED
+    bound = [r for r in ex.rec.results if r["check"] == "approved-diff-binding"]
+    assert sorted(r["device"] for r in bound) == ALL and all(r["passed"] for r in bound)

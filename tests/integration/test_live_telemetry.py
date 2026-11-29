@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 from prometheus_client.parser import text_string_to_metric_families
 
+from lab_env import is_full_topology
 from netops360.errors import NetOps360Error
 from netops360.lab.generated import load_generated
 from netops360.lab.lifecycle import Lab, clab_runner
@@ -85,12 +86,12 @@ def test_exporter_polls_live_switches(
     live_metrics: dict[str, list[tuple[dict[str, str], float]]],
 ) -> None:
     up = {lbl["device"]: v for lbl, v in live_metrics["netops_device_up"]}
-    if ENV == "full":
+    if is_full_topology(ENV):
         assert set(up) == {"spine1", "spine2", "leaf1", "leaf2", "leaf3"}
     assert all(v == 1.0 for v in up.values()), up
     peers = live_metrics["netops_bgp_neighbor_up"]
     intended = [p for p in peers if p[0]["peer_device"] != "unexpected"]
-    if ENV == "full":
+    if is_full_topology(ENV):
         assert len(intended) == 12
     assert live_metrics["netops_interface_rx_bytes_total"]
     assert len(live_metrics["netops_telemetry_last_success_timestamp_seconds"]) == len(up)

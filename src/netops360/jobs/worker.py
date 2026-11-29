@@ -8,7 +8,11 @@
     - no write started            -> STALE (operator re-plans; nothing retried)
     - write in flight / rollback  -> RECOVERY_REQUIRED (locks held)
     - only verified writes        -> resume validation only
-* Also runs queued read-only validation runs (API ``POST /validation/runs``).
+* Also runs queued read-only validation runs (API ``POST /validation/runs``); runs a
+  crashed worker left 'running' end as 'error' (never re-queued).
+* Survives anything a job throws (ADR-0011 addendum): the executor classifies
+  unexpected exceptions itself; whatever still escapes (or a plan that fails digest
+  verification when the executor is built) is recorded and the loop continues.
 """
 
 from __future__ import annotations
@@ -28,7 +32,7 @@ from netops360.deployment.executor import ChangeExecutor, ExecHooks, GenLoader, 
 from netops360.errors import NetOps360Error
 from netops360.evidence.bundle import EvidenceRecorder
 from netops360.incidents.service import IncidentService, maintenance_guard, sync_job_transition
-from netops360.jobs.states import JobState
+from netops360.jobs.states import EXECUTING, JobState
 from netops360.jobs.store import Job, JobStore, LeaseLostError
 from netops360.lab.generated import GeneratedEnv, load_generated
 from netops360.lab.host_client import HostClient
@@ -74,25 +78,55 @@ def classify_orphan(job: Job) -> str:
 
 
 class _Heartbeat(threading.Thread):
-    def __init__(self, store: JobStore, settings: Settings, job_id: str, worker_id: str) -> None:
+    """Extends the job lease and its device locks.
+
+    A definitive refusal (the store says another worker owns the lease) sets ``lost``
+    at once. A transient error (e.g. SQLITE_BUSY while the DB is under load, F5) is
+    retried on the next tick for as long as the lease cannot have expired yet
+    (``worker_lease_s - worker_heartbeat_s`` since the last success); only then is the
+    lease treated as lost.
+    """
+
+    def __init__(
+        self,
+        store: JobStore,
+        settings: Settings,
+        job_id: str,
+        worker_id: str,
+        monotonic: Callable[[], float] = time.monotonic,
+    ) -> None:
         super().__init__(daemon=True, name=f"heartbeat-{job_id[:8]}")
         self.store, self.settings, self.job_id, self.worker_id = store, settings, job_id, worker_id
+        self.monotonic = monotonic
         self.stop = threading.Event()
         self.lost = threading.Event()
+        self.transient_errors = 0
+
+    def beat(self, last_ok: float) -> tuple[bool, float]:
+        """One heartbeat. Returns (keep going, time of the last success)."""
+        try:
+            ok = self.store.heartbeat(
+                self.job_id,
+                self.worker_id,
+                self.settings.worker_lease_s,
+                self.settings.lock_ttl_s,
+            )
+        except Exception:
+            self.transient_errors += 1
+            budget = self.settings.worker_lease_s - self.settings.worker_heartbeat_s
+            if self.monotonic() - last_ok < budget:
+                return True, last_ok
+            ok = False
+        if not ok:
+            self.lost.set()
+            return False, last_ok
+        return True, self.monotonic()
 
     def run(self) -> None:
+        last_ok = self.monotonic()
         while not self.stop.wait(self.settings.worker_heartbeat_s):
-            try:
-                ok = self.store.heartbeat(
-                    self.job_id,
-                    self.worker_id,
-                    self.settings.worker_lease_s,
-                    self.settings.lock_ttl_s,
-                )
-            except Exception:
-                ok = False
-            if not ok:
-                self.lost.set()
+            keep, last_ok = self.beat(last_ok)
+            if not keep:
                 return
 
 
@@ -280,7 +314,7 @@ class Worker:
                 )
             else:
                 dst, why = JobState.SUCCEEDED, "all devices complete; validation passed"
-        except NetOps360Error as exc:
+        except Exception as exc:  # writes may have happened: never guess
             dst, why = JobState.RECOVERY_REQUIRED, f"resume validation error: {exc}"
         st.transition(job.job_id, dst, w, why, lease_owner=w)
         if dst is JobState.RECOVERY_REQUIRED:
@@ -299,13 +333,64 @@ class Worker:
 
     # ------------------------------------------------------------------ main loop
 
-    def run_job(self, job: Job) -> JobState:
+    def run_job(self, job: Job) -> JobState | None:
+        """Execute one claimed job. Never raises (the worker keeps processing)."""
         hb = _Heartbeat(self.store, self.settings, job.job_id, self.worker_id)
         hb.start()
         try:
-            return self._executor(job, hb.lost).run()
+            try:
+                ex = self._executor(job, hb.lost)
+            except Exception as exc:  # F17: e.g. the plan fails digest verification
+                self._refuse_unstartable(job, exc)
+                return None
+            try:
+                return ex.run()
+            except Exception as exc:  # the executor classifies; this is the last resort
+                self._after_crash(job, exc)
+                return None
         finally:
             hb.stop.set()
+
+    def _refuse_unstartable(self, job: Job, exc: Exception) -> None:
+        """The executor could not even be built: nothing was locked or written. The job
+        goes STALE (re-plan) instead of being re-claimed forever (poison job)."""
+        reason = f"job could not start: {type(exc).__name__}: {exc}"
+        self.echo(f"job {job.job_id[:8]}: {reason}")
+        try:
+            self.store.transition(
+                job.job_id, JobState.STALE, self.worker_id, reason, lease_owner=self.worker_id
+            )
+            self.store.finish(
+                job.job_id,
+                {"final_state": str(JobState.STALE), "error": reason, "writes_issued": 0},
+                None,
+                lease_owner=self.worker_id,
+            )
+            self.store.audit(self.worker_id, "job.refused", job.job_id, "stale", {"reason": reason})
+        except Exception as inner:
+            self.echo(f"job {job.job_id[:8]}: could not record refusal: {inner}")
+
+    def _after_crash(self, job: Job, exc: Exception) -> None:
+        """Something escaped the executor (e.g. the store failed while finishing). Keep
+        the locks; a job still APPROVED (never started) goes STALE; an executing job has
+        its lease cleared so restart classification (write_phase) decides its fate."""
+        reason = f"worker caught {type(exc).__name__}: {exc}"
+        self.echo(f"job {job.job_id[:8]}: {reason}")
+        try:
+            now = self.store.get_job(job.job_id)
+            if now.state is JobState.APPROVED:
+                self._refuse_unstartable(now, exc)
+            elif now.state in EXECUTING:
+                self.store.finish(
+                    job.job_id,
+                    {"worker_error": reason, "state_at_error": str(now.state)},
+                    now.evidence_path,
+                )
+            self.store.audit(
+                self.worker_id, "job.worker-error", job.job_id, str(now.state), {"error": reason}
+            )
+        except Exception as inner:
+            self.echo(f"job {job.job_id[:8]}: could not record the error: {inner}")
 
     def run_validation_run(self, run: dict[str, Any]) -> str:
         run_id = str(run["run_id"])
@@ -345,9 +430,11 @@ class Worker:
                 "failed": [f"{r['check']}@{r['device']}" for r in rec.results if not r["passed"]],
             }
             self.store.finish_validation_run(run_id, state, summary, str(path))
-        except NetOps360Error as exc:
+        except Exception as exc:  # read-only run: any failure is an 'error' result
             state = "error"
-            self.store.finish_validation_run(run_id, state, {"error": str(exc)}, None)
+            self.store.finish_validation_run(
+                run_id, state, {"error": f"{type(exc).__name__}: {exc}"}, None
+            )
         self.echo(f"validation run {run_id[:8]}: {state}")
         return state
 
@@ -355,6 +442,8 @@ class Worker:
         self.recover_orphans()
         for job_id in self.store.expire_plans():
             self.echo(f"job {job_id[:8]}: plan expired before execution -> STALE")
+        for run_id in self.store.reap_validation_runs():
+            self.echo(f"validation run {run_id[:8]}: abandoned by a crashed worker -> error")
         job = self.store.claim_job(self.worker_id, self.settings.worker_lease_s)
         if job is not None:
             self.run_job(job)
@@ -371,8 +460,12 @@ class Worker:
         self.echo(f"worker {self.worker_id} started (db {self.store.path})")
         try:
             while not stop.is_set():
-                worked = self.run_once()
-                self.store.worker_heartbeat(self.worker_id)
+                try:
+                    worked = self.run_once()
+                    self.store.worker_heartbeat(self.worker_id)
+                except Exception as exc:  # e.g. the DB is briefly unavailable: keep going
+                    self.echo(f"worker loop error: {type(exc).__name__}: {exc}")
+                    worked = False
                 if not worked:
                     stop.wait(self.poll_s)
         finally:

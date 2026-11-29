@@ -38,7 +38,6 @@ def store(tmp_path: Path, clock: FakeClock) -> JobStore:
 
 def approve(store: JobStore, plan_id: str, digest: str, who: str = "bob", **kw: object) -> object:
     kw.setdefault("ttl_s", 600)
-    kw.setdefault("allow_self_approval", False)
     return store.approve(plan_id, digest, who, **kw)  # type: ignore[arg-type]
 
 
@@ -147,11 +146,15 @@ def test_self_approval_refused_by_default_and_flagged_when_allowed(store: JobSto
     store.save_plan(plan)
     with pytest.raises(ApprovalError, match="self-approval refused"):
         approve(store, plan.plan_id, plan.digest, who="alice")
-    a = approve(store, plan.plan_id, plan.digest, who="alice", allow_self_approval=True)
+    assert store.pin_self_approval_policy(True, "api", "api profile lab")
+    assert not store.pin_self_approval_policy(True, "api", "api profile lab")  # unchanged
+    a = approve(store, plan.plan_id, plan.digest, who="alice")
     assert a.self_approved  # type: ignore[attr-defined]
     ev = [e for e in store.audit_events(plan.plan_id) if e["action"] == "plan.approve"]
     assert ev[0]["outcome"] == "refused"
     assert ev[-1]["detail"]["audit_flag"] == "SELF_APPROVAL"
+    pol = [e for e in store.audit_events() if e["action"] == "policy.self-approval"]
+    assert len(pol) == 1 and pol[0]["detail"]["after"] is True
 
 
 def test_failed_prechecks_block_approval(store: JobStore) -> None:

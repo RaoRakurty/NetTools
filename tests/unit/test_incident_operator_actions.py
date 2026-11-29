@@ -88,6 +88,7 @@ def test_close_from_resolved(inc: IncidentStore) -> None:
 
 
 def test_cli_ack_and_close(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(change_cli, "os_user", lambda: "ops")  # CLI identity = OS user
     settings = settings_for(tmp_path)
     monkeypatch.setattr(change_cli, "settings_for", lambda profile: settings)
     import netops360.cli.incidents as inc_cli

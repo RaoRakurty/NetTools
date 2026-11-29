@@ -7,13 +7,22 @@ device state synchronously (no writes).
 
 Cross-cutting: bearer-token auth with roles, X-Request-ID correlation ids,
 request body size limit, structured errors, request metrics, audit log of every
-authn/authz decision and every state-changing call.
+authz decision and every state-changing call.
+
+Hardening (security review F5/F6/F7/F9/F10/F11/F16): authentication failures are
+throttled per client IP before any token check and audited at most once per client
+per window (in-memory counters + Prometheus metrics for the rest), so unauthenticated
+traffic cannot grow the append-only DB or starve the worker; ``/ready`` details need
+a token; viewers get job steps without details and every served diff/detail is
+redacted; idempotency keys are scoped to (identity, endpoint) and compared with the
+request; device command errors are not echoed to clients.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import re
 import threading
 import time
@@ -34,8 +43,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from netops360.api.auth import READ_ROLES, Principal, TokenFileError, TokenVerifier
 from netops360.config import Settings
-from netops360.errors import NetOps360Error
+from netops360.errors import CommandError, NetOps360Error, TransportError
 from netops360.evidence.bundle import EvidenceRecorder
+from netops360.evidence.redact import redact, redact_obj
 from netops360.incidents.models import AmWebhook, IncidentState
 from netops360.incidents.service import IncidentService, reconcile_all
 from netops360.incidents.store import IncidentStore
@@ -66,6 +76,10 @@ GenLoader = Callable[[str], GeneratedEnv]
 _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _KEY_RE = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
 _ID_RE = re.compile(r"^[0-9a-f]{32}$")
+log = logging.getLogger("netops360.api")
+# Roles that may see job step details and full results (viewers get a summary).
+DETAIL_ROLES = frozenset({"operator", "approver", "executor"})
+VIEWER_RESULT_KEYS = ("final_state", "writes_issued", "touched_devices", "evidence")
 
 
 # ---------------------------------------------------------------------------- models
@@ -163,10 +177,11 @@ class BodyLimitMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        self.limit = self.overrides.get(str(scope.get("path", "")), self.default_limit)
+        # Per-request local (F9): the middleware instance is shared by concurrent requests.
+        limit = self.overrides.get(str(scope.get("path", "")), self.default_limit)
         for k, v in scope.get("headers", []):
-            if k == b"content-length" and v.isdigit() and int(v) > self.limit:
-                await self._reject(scope, send)
+            if k == b"content-length" and v.isdigit() and int(v) > limit:
+                await self._reject(scope, send, limit)
                 return
         # Buffer the (small, bounded) body before the app sees it; abort past the limit.
         messages: list[Message] = []
@@ -177,8 +192,8 @@ class BodyLimitMiddleware:
             if msg["type"] != "http.request":
                 break
             seen += len(msg.get("body", b""))
-            if seen > self.limit:
-                await self._reject(scope, send)
+            if seen > limit:
+                await self._reject(scope, send, limit)
                 return
             if not msg.get("more_body", False):
                 break
@@ -192,12 +207,12 @@ class BodyLimitMiddleware:
 
         await self.app(scope, replayed, send)
 
-    async def _reject(self, scope: Scope, send: Send) -> None:
+    async def _reject(self, scope: Scope, send: Send, limit: int) -> None:
         if self.on_reject is not None:
             self.on_reject(str(scope.get("path", "")))
         rid = scope.get("state", {}).get("request_id", "")
         resp = JSONResponse(
-            _err_body("body_too_large", f"request body exceeds {self.limit} bytes", rid), 413
+            _err_body("body_too_large", f"request body exceeds {limit} bytes", rid), 413
         )
         await resp(scope, _empty, send)
 
@@ -351,6 +366,72 @@ class TokenBucket:
             return ok
 
 
+class AuthFailureGuard:
+    """Pre-auth throttle and bounded audit for authentication failures (F5).
+
+    * Each client IP has a token bucket that only failures drain. While it is empty the
+      client gets 429 before its token is even checked, and nothing touches the DB.
+    * Of the failures that are let through, at most one per client per ``window_s``
+      becomes an audit row; it carries the number suppressed since the previous row.
+    * State is bounded (``max_clients``; idle entries are evicted first).
+    """
+
+    def __init__(
+        self,
+        rate: float,
+        burst: int,
+        window_s: float,
+        *,
+        max_clients: int = 4096,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.rate, self.burst, self.window_s, self.clock = rate, float(burst), window_s, clock
+        self.max_clients = max_clients
+        self._bucket: dict[str, tuple[float, float]] = {}
+        self._window: dict[str, tuple[float, int]] = {}
+        self._lock = threading.Lock()
+
+    def _tokens(self, ip: str, now: float) -> float:
+        tokens, last = self._bucket.get(ip, (self.burst, now))
+        return min(self.burst, tokens + (now - last) * self.rate)
+
+    def throttled(self, ip: str) -> bool:
+        with self._lock:
+            return self._tokens(ip, self.clock()) < 1.0
+
+    def _evict(self, now: float) -> None:
+        if len(self._bucket) < self.max_clients:
+            return
+        idle = [k for k in self._bucket if self._tokens(k, now) >= self.burst]
+        for k in idle or sorted(self._bucket, key=lambda k: self._bucket[k][1])[:1]:
+            self._bucket.pop(k, None)
+            self._window.pop(k, None)
+
+    def failure(self, ip: str) -> int | None:
+        """Count one failure. Returns the suppressed count to put in an audit row now,
+        or None when this failure is only counted (a row was written this window)."""
+        with self._lock:
+            now = self.clock()
+            self._evict(now)
+            self._bucket[ip] = (max(0.0, self._tokens(ip, now) - 1.0), now)
+            start, suppressed = self._window.get(ip, (-1e18, 0))
+            if now - start >= self.window_s:
+                self._window[ip] = (now, 0)
+                return suppressed
+            self._window[ip] = (start, suppressed + 1)
+            return None
+
+
+def _client(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _bearer(authorization: str | None) -> str | None:
+    if authorization and authorization.lower().startswith("bearer "):
+        return authorization[7:].strip()
+    return None
+
+
 # ---------------------------------------------------------------------------- app
 
 
@@ -369,6 +450,11 @@ class ApiContext:
 
     def __post_init__(self) -> None:
         self.verifier = TokenVerifier(self.settings.token_file)
+        # F3: the server's profile pins the self-approval policy in the DB; every
+        # approval path (API, CLI) reads it from there, never from the request.
+        self.store.pin_self_approval_policy(
+            self.settings.allow_self_approval, "api", f"api profile {self.settings.profile}"
+        )
         self.incidents = IncidentService(
             self.store,
             self.settings,
@@ -425,6 +511,17 @@ def create_app(ctx: ApiContext) -> FastAPI:
     registry.register(IncidentMetrics(inc))
     webhook_path = "/api/v1/alerts/webhook"
     bucket = TokenBucket(ctx.settings.webhook_rate_per_s, ctx.settings.webhook_burst)
+    guard = AuthFailureGuard(
+        ctx.settings.api_auth_fail_rate_per_s,
+        ctx.settings.api_auth_fail_burst,
+        ctx.settings.api_auth_audit_window_s,
+    )
+    auth_failures = Counter(
+        "netops_api_auth_failures_total",
+        "Authentication failures (in memory; audit rows are rate-bounded)",
+        ["outcome"],
+        registry=registry,
+    )
 
     def body_rejected(path: str) -> None:
         if path == webhook_path:
@@ -476,34 +573,65 @@ def create_app(ctx: ApiContext) -> FastAPI:
     async def domain_error(request: Request, exc: NetOps360Error) -> JSONResponse:
         if isinstance(exc, StoreError):
             e = store_error(exc)
-            return JSONResponse(_err_body(e.code, e.message, rid(request)), e.status)
+            return JSONResponse(_err_body(e.code, redact(e.message), rid(request)), e.status)
+        if isinstance(exc, (CommandError, TransportError)):
+            # F16: argv and device stderr stay in the server log, not in the response.
+            log.warning("request %s: %s: %s", rid(request), type(exc).__name__, redact(str(exc)))
+            msg = f"{type(exc).__name__}: device command failed (details in the server log)"
+            return JSONResponse(_err_body("fail_closed", msg, rid(request)), 503)
         return JSONResponse(
-            _err_body("fail_closed", f"{type(exc).__name__}: {exc}", rid(request)), 503
+            _err_body("fail_closed", redact(f"{type(exc).__name__}: {exc}"), rid(request)), 503
         )
 
     # ------------------------------------------------------------------ auth
+
+    def authenticate(
+        request: Request,
+        authorization: str | None,
+        target: str,
+        on_failure: Callable[[int], None] | None = None,
+    ) -> Principal | None:
+        """Cheap rejection first (F5): a throttled client gets 429 with no token check
+        and no DB write; a failure is audited at most once per client per window."""
+        ip = _client(request)
+        if guard.throttled(ip):
+            auth_failures.labels("throttled").inc()
+            raise ApiError(429, "rate_limited", "too many failed authentications; retry later")
+        try:
+            principal = ctx.verifier.verify(_bearer(authorization))
+        except TokenFileError as exc:
+            log.error("token file unusable: %s", exc)
+            raise ApiError(503, "auth_unavailable", "authentication unavailable") from None
+        if principal is not None:
+            return principal
+        auth_failures.labels("denied").inc()
+        suppressed = guard.failure(ip)
+        if suppressed is not None:
+            if on_failure is not None:
+                on_failure(1 + suppressed)
+            store.audit(
+                "anonymous",
+                "api.authn",
+                target,
+                "denied",
+                {
+                    "method": request.method,
+                    "reason": "missing or invalid token",
+                    "client": ip,
+                    "suppressed_since_last_row": suppressed,
+                    "window_s": ctx.settings.api_auth_audit_window_s,
+                },
+                rid(request),
+            )
+        return None
 
     def require(*roles: str) -> Callable[..., Principal]:
         wanted = frozenset(roles)
 
         def dep(request: Request, authorization: str | None = Header(default=None)) -> Principal:
-            token = None
-            if authorization and authorization.lower().startswith("bearer "):
-                token = authorization[7:].strip()
-            try:
-                principal = ctx.verifier.verify(token)
-            except TokenFileError as exc:
-                raise ApiError(503, "auth_unavailable", str(exc)) from None
             target = request.url.path
+            principal = authenticate(request, authorization, target)
             if principal is None:
-                store.audit(
-                    "anonymous",
-                    "api.authn",
-                    target,
-                    "denied",
-                    {"method": request.method, "reason": "missing or invalid token"},
-                    rid(request),
-                )
                 raise ApiError(401, "unauthenticated", "missing or invalid bearer token")
             if not principal.has_any(wanted):
                 store.audit(
@@ -542,10 +670,14 @@ def create_app(ctx: ApiContext) -> FastAPI:
             raise ApiError(400, "invalid_id", f"invalid {what}")
         return value
 
-    def idem(key: str | None) -> str | None:
-        if key is not None and _KEY_RE.fullmatch(key) is None:
+    def idem(key: str | None, principal: Principal, endpoint: str) -> str | None:
+        """Validate an Idempotency-Key and scope it to (identity, endpoint) (F11): one
+        caller's key can never return another caller's plan/job/run."""
+        if key is None:
+            return None
+        if _KEY_RE.fullmatch(key) is None:
             raise ApiError(400, "invalid_idempotency_key", "Idempotency-Key: 8-128 [A-Za-z0-9._:-]")
-        return key
+        return f"{principal.identity}|{endpoint}|{key}"
 
     # ------------------------------------------------------------------ health
 
@@ -554,7 +686,9 @@ def create_app(ctx: ApiContext) -> FastAPI:
         return {"status": "ok"}
 
     @app.get("/ready")
-    def ready() -> JSONResponse:
+    def ready(request: Request, authorization: str | None = Header(default=None)) -> JSONResponse:
+        """Readiness. Unauthenticated callers get only ``{"ready": bool}`` (F6); the
+        check details (no exception text) need a valid token."""
         checks: dict[str, Any] = {}
         try:
             m = store.metrics_snapshot(ctx.settings.job_stuck_after_s)
@@ -563,23 +697,26 @@ def create_app(ctx: ApiContext) -> FastAPI:
                 round(time.time() - m["worker_heartbeat"], 1) if m["worker_heartbeat"] else None
             )
         except Exception as exc:
-            checks["job_store"] = f"error: {exc}"
+            checks["job_store"] = f"error: {type(exc).__name__}"
         try:
-            checks["tokens_configured"] = len(ctx.verifier.entries())
-        except TokenFileError as exc:
-            checks["tokens_configured"] = f"error: {exc}"
+            n_tokens = len(ctx.verifier.entries())
+            checks["tokens_configured"] = n_tokens > 0
+        except TokenFileError:
+            checks["tokens_configured"] = False
         try:
             ctx.gen()
             checks["generated_artifacts"] = "fresh"
-        except ApiError as exc:
-            checks["generated_artifacts"] = exc.message
+        except ApiError:
+            checks["generated_artifacts"] = "stale or invalid (fail closed)"
         ok = (
             checks["job_store"] == "ok"
-            and isinstance(checks["tokens_configured"], int)
-            and checks["tokens_configured"] > 0
+            and checks["tokens_configured"] is True
             and checks["generated_artifacts"] == "fresh"
         )
-        return JSONResponse({"ready": ok, "checks": checks}, 200 if ok else 503)
+        body: dict[str, Any] = {"ready": ok}
+        if authorization is not None and authenticate(request, authorization, "/ready"):
+            body["checks"] = checks
+        return JSONResponse(body, 200 if ok else 503)
 
     @app.get("/metrics")
     def metrics() -> Response:
@@ -685,7 +822,7 @@ def create_app(ctx: ApiContext) -> FastAPI:
         return {
             "environment": gen.env,
             "drifted": sorted(d for d, v in out.items() if v["drift"]),
-            "devices": out,
+            "devices": redact_obj(out),
         }
 
     # ------------------------------------------------------------------ plans
@@ -697,7 +834,7 @@ def create_app(ctx: ApiContext) -> FastAPI:
         principal: Principal = operator,
         idempotency_key: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        key = idem(idempotency_key)
+        key = idem(idempotency_key, principal, "plans")
         gen = ctx.gen(body.env)
         try:
             targets = resolve_targets(gen, body.targets)
@@ -719,7 +856,7 @@ def create_app(ctx: ApiContext) -> FastAPI:
         job = store.save_plan(plan, request_key=key, correlation_id=rid(request))
         saved = store.get_plan(str(job.plan_id))
         return {
-            "plan": saved.model_dump(mode="json"),
+            "plan": redact_obj(saved.model_dump(mode="json")),
             "job_id": job.job_id,
             "job_state": str(job.state),
         }
@@ -729,7 +866,7 @@ def create_app(ctx: ApiContext) -> FastAPI:
         plan = store.get_plan(check_id(plan_id, "plan id"))
         job = store.job_for_plan(plan.plan_id)
         return {
-            "plan": plan.model_dump(mode="json"),
+            "plan": redact_obj(plan.model_dump(mode="json")),
             "digest_verified": True,
             "job_id": job.job_id,
             "job_state": str(job.state),
@@ -746,7 +883,6 @@ def create_app(ctx: ApiContext) -> FastAPI:
             principal.identity,
             reason=body.reason,
             ttl_s=body.ttl_s or ctx.settings.approval_ttl_s,
-            allow_self_approval=ctx.settings.allow_self_approval,
             correlation_id=rid(request),
         )
         return {"approval": a.model_dump()}
@@ -762,7 +898,7 @@ def create_app(ctx: ApiContext) -> FastAPI:
         job = store.request_execute(
             check_id(plan_id, "plan id"),
             principal.identity,
-            idempotency_key=idem(idempotency_key),
+            idempotency_key=idem(idempotency_key, principal, "execute"),
             approval_id=body.approval_id if body else None,
             correlation_id=rid(request),
         )
@@ -775,13 +911,23 @@ def create_app(ctx: ApiContext) -> FastAPI:
     # ------------------------------------------------------------------ jobs
 
     @app.get("/api/v1/jobs/{job_id}")
-    def get_job(job_id: str, _: Principal = viewer) -> dict[str, Any]:
+    def get_job(job_id: str, principal: Principal = viewer) -> dict[str, Any]:
+        """Viewers get the job, its transitions and step names/statuses; step details
+        (patches, FRR deltas) and the full result need operator/approver/executor (F7)."""
         job = store.get_job(check_id(job_id, "job id"))
-        return {
-            "job": job.as_dict(),
-            "transitions": store.transitions(job.job_id),
-            "steps": store.steps(job.job_id),
-        }
+        steps = store.steps(job.job_id)
+        data = job.as_dict()
+        if principal.has_any(DETAIL_ROLES):
+            data["result"] = redact_obj(data.get("result"))
+            out_steps = [redact_obj(st) for st in steps]
+        else:
+            res = data.get("result") or {}
+            data["result"] = {k: res[k] for k in VIEWER_RESULT_KEYS if k in res} or None
+            out_steps = [
+                {k: st[k] for k in ("id", "at", "device", "step", "status") if k in st}
+                for st in steps
+            ]
+        return {"job": data, "transitions": store.transitions(job.job_id), "steps": out_steps}
 
     @app.get("/api/v1/locks")
     def list_locks(_: Principal = viewer) -> dict[str, Any]:
@@ -803,7 +949,7 @@ def create_app(ctx: ApiContext) -> FastAPI:
     ) -> dict[str, Any]:
         gen = ctx.gen(body.env)
         run = store.create_validation_run(
-            body.suite, gen.env, principal.identity, idem(idempotency_key)
+            body.suite, gen.env, principal.identity, idem(idempotency_key, principal, "validation")
         )
         return {"run_id": run["run_id"], "state": run["state"]}
 
@@ -817,23 +963,13 @@ def create_app(ctx: ApiContext) -> FastAPI:
         request: Request, authorization: str | None = Header(default=None)
     ) -> Principal:
         """ONLY the alert-ingest role (not even admin): Alertmanager's own token."""
-        token = None
-        if authorization and authorization.lower().startswith("bearer "):
-            token = authorization[7:].strip()
-        try:
-            principal = ctx.verifier.verify(token)
-        except TokenFileError as exc:
-            raise ApiError(503, "auth_unavailable", str(exc)) from None
+        principal = authenticate(
+            request,
+            authorization,
+            webhook_path,
+            on_failure=lambda n: inc.record_rejection("unauthenticated", amount=n),
+        )
         if principal is None:
-            inc.record_rejection("unauthenticated")
-            store.audit(
-                "anonymous",
-                "api.authn",
-                webhook_path,
-                "denied",
-                {"reason": "bad token"},
-                rid(request),
-            )
             raise ApiError(401, "unauthenticated", "missing or invalid bearer token")
         if "alert-ingest" not in principal.roles:
             inc.record_rejection("forbidden")
@@ -860,17 +996,25 @@ def create_app(ctx: ApiContext) -> FastAPI:
         raw = await request.body()
         try:
             payload = AmWebhook.model_validate(json.loads(raw))
+        except RecursionError:  # F10: deeply nested JSON is a client error, not a 500
+            inc.record_rejection("invalid_schema")
+            raise ApiError(422, "invalid_schema", "payload nested too deeply") from None
         except (ValueError, ValidationError) as exc:
             inc.record_rejection("invalid_schema")
             msg = str(exc).splitlines()[0][:300]
             raise ApiError(
                 422, "invalid_schema", f"not an Alertmanager v4 payload: {msg}"
             ) from None
+        # F10: keep a bounded prefix of the raw body (the SHA-256 covers all of it).
+        cap = ctx.settings.webhook_raw_body_store_bytes
+        stored = raw[:cap].decode("utf-8", errors="replace")
+        if len(raw) > cap:
+            stored += f"\n...[truncated: {len(raw)} bytes total, {cap} kept]"
         result = await run_in_threadpool(
             inc.ingest,
             payload,
             body_sha256=hashlib.sha256(raw).hexdigest(),
-            raw_body=raw.decode("utf-8", errors="replace"),
+            raw_body=stored,
             principal=principal.identity,
             source=source,
             domain_fn=svc.domain_fn(ctx.env),
@@ -943,7 +1087,7 @@ def create_app(ctx: ApiContext) -> FastAPI:
         p = svc.propose(
             check_id(incident_id, "incident id"),
             principal.identity,
-            request_key=idem(idempotency_key),
+            request_key=idem(idempotency_key, principal, "remediation-plan"),
         )
         body: dict[str, Any] = {
             "incident_id": p.incident_id,
@@ -960,7 +1104,7 @@ def create_app(ctx: ApiContext) -> FastAPI:
             return JSONResponse(body, 409)
         assert p.plan is not None and p.job is not None  # noqa: S101
         body.update(
-            plan=p.plan.model_dump(mode="json"),
+            plan=redact_obj(p.plan.model_dump(mode="json")),
             job_id=p.job.job_id,
             job_state=str(p.job.state),
             existing=p.existing,
@@ -989,7 +1133,6 @@ def create_app(ctx: ApiContext) -> FastAPI:
             principal.identity,
             reason=body.reason,
             ttl_s=body.ttl_s or ctx.settings.approval_ttl_s,
-            allow_self_approval=ctx.settings.allow_self_approval,
             correlation_id=rid(request),
         )
         inc.event(
@@ -1018,7 +1161,7 @@ def create_app(ctx: ApiContext) -> FastAPI:
         job = store.request_execute(
             plan_id,
             principal.identity,
-            idempotency_key=idem(idempotency_key),
+            idempotency_key=idem(idempotency_key, principal, "execute"),
             approval_id=body.approval_id if body else None,
             correlation_id=rid(request),
         )

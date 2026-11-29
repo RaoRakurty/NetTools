@@ -164,9 +164,23 @@ def test_tls_patch_matches_yang_constraints() -> None:
     assert patch[1]["value"] == {"netops360-collector": {"role": ["gnmi_readonly"]}}
 
 
+class _StagingMock(MockTransport):
+    """Unit-test fixture: answers the randomly named root-owned patch staging calls."""
+
+    def run(self, argv: Any, *, stdin: str | None = None, timeout: float = 30.0) -> Any:
+        a = tuple(argv)
+        patchy = any(
+            str(x).startswith(("/etc/sonic/gnmi/tls-patch-", "of=/etc/sonic/gnmi/tls-patch-"))
+            for x in a
+        )
+        if patchy:
+            self.add(a, (0, "Patch applied successfully." if "apply-patch" in a else ""))
+        return super().run(argv, stdin=stdin, timeout=timeout)
+
+
 def test_install_tls_sends_key_only_on_stdin() -> None:
     key = "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"
-    mock = MockTransport("vm1")
+    mock = _StagingMock("vm1")
     for argv in (
         ["sudo", "-n", "install", "-d", "-m", "0700", "/etc/sonic/gnmi"],
         ["sudo", "-n", "dd", f"of={REMOTE_KEY}", "status=none"],
@@ -175,17 +189,8 @@ def test_install_tls_sends_key_only_on_stdin() -> None:
         ["sudo", "-n", "chmod", "0644", "/etc/sonic/gnmi/server.cer"],
         ["sudo", "-n", "dd", "of=/etc/sonic/gnmi/ca.cer", "status=none"],
         ["sudo", "-n", "chmod", "0644", "/etc/sonic/gnmi/ca.cer"],
-        ["dd", "of=/tmp/netops360/gnmi-tls.patch.json", "status=none"],
     ):
         mock.add(argv, (0, ""))
-    mock.add(
-        ["sudo", "-n", "config", "apply-patch", "--dry-run", "/tmp/netops360/gnmi-tls.patch.json"],
-        (0, "Patch applied successfully."),
-    )
-    mock.add(
-        ["sudo", "-n", "config", "apply-patch", "/tmp/netops360/gnmi-tls.patch.json"],
-        (0, "Patch applied successfully."),
-    )
     summary = install_tls(
         mock, ca_pem="CA", cert_pem="CERT", key_pem=key, port=8080, client_cn="netops360-collector"
     )
@@ -198,6 +203,18 @@ def test_install_tls_sends_key_only_on_stdin() -> None:
     # dry run happens before the real apply
     idx = [i for i, (argv, _) in enumerate(mock.calls) if "apply-patch" in argv]
     assert "--dry-run" in mock.calls[idx[0]][0] and "--dry-run" not in mock.calls[idx[1]][0]
+    # F14: patch staged in the root-owned 0700 cert dir, random name, 0600, removed after
+    applies = [argv for argv, _ in mock.calls if "apply-patch" in argv]
+    path = applies[0][-1]
+    assert path.startswith("/etc/sonic/gnmi/tls-patch-") and path == applies[1][-1]
+    assert ("sudo", "-n", "chmod", "0600", path) in [a for a, _ in mock.calls]
+    assert mock.calls[-1][0] == ("sudo", "-n", "rm", "-f", path)
+    assert not any("/tmp/netops360" in " ".join(a) for a, _ in mock.calls)
+    other = _StagingMock("vm1")
+    for argv, _ in mock.calls[:7]:
+        other.add(list(argv), (0, ""))
+    install_tls(other, ca_pem="C", cert_pem="C", key_pem=key, port=8080, client_cn="x")
+    assert next(a for a, _ in other.calls if "apply-patch" in a)[-1] != path  # unpredictable
 
 
 # --------------------------------------------------------------------------- streaming

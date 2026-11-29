@@ -72,7 +72,7 @@ def api_serve(
 
 
 @token_app.command("create")
-def token_create(
+def token_create(  # noqa: PLR0917 (typer options)
     identity: Annotated[str, typer.Option("--identity")],
     roles: Annotated[str, typer.Option("--roles", help=f"comma-separated: {', '.join(ROLES)}")],
     token_file: Annotated[Path | None, typer.Option("--token-file")] = None,
@@ -84,13 +84,21 @@ def token_create(
             "e.g. Alertmanager's bind-mounted credentials_file) instead of printing it",
         ),
     ] = None,
+    expires_days: Annotated[
+        int | None, typer.Option("--expires-days", help="Token lifetime in days (default: none)")
+    ] = None,
     profile: ProfileOpt = None,
 ) -> None:
     """Create a token; prints it ONCE (only its SHA-256 is stored)."""
     settings = settings_for(profile)
     path = token_file or settings.token_file
     try:
-        token, entry = create_token(path, identity, [r.strip() for r in roles.split(",") if r])
+        token, entry = create_token(
+            path,
+            identity,
+            [r.strip() for r in roles.split(",") if r],
+            expires_days=expires_days,
+        )
     except TokenFileError as exc:
         _err(str(exc))
         raise typer.Exit(EXIT_USAGE) from None

@@ -53,7 +53,7 @@ def recovery_job(
 ) -> str:
     plan = make_plan(plan_id=plan_id, targets=list(targets))
     store.save_plan(plan)
-    store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600, allow_self_approval=False)
+    store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600)
     job_id = store.request_execute(plan.plan_id, "carol").job_id
     assert store.claim_job("w1", 30) is not None
     store.transition(job_id, JobState.ACQUIRING_LOCKS, "w1", lease_owner="w1")
@@ -84,7 +84,7 @@ def test_lock_view_classifies_held_expired_and_recovery(store: JobStore, clock: 
     held = recovery_job(store)
     plan = make_plan(plan_id="b" * 32, targets=["leaf2"])
     store.save_plan(plan)
-    store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600, allow_self_approval=False)
+    store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600)
     j2 = store.request_execute(plan.plan_id, "carol").job_id
     store.acquire_locks(j2, ["leaf2"], 60)
     rows = {r["device"]: r for r in store.lock_view()}
@@ -100,6 +100,7 @@ def test_cli_locks_list(
     monkeypatch: pytest.MonkeyPatch, store: JobStore, settings: Settings
 ) -> None:
     monkeypatch.setattr(change_cli, "settings_for", lambda profile: settings)
+    monkeypatch.setattr(change_cli, "os_user", lambda: "ops")  # CLI identity = OS user
     job = recovery_job(store)
     r = runner.invoke(app, ["locks", "list"])
     assert r.exit_code == 0, r.output
@@ -206,6 +207,7 @@ def test_cli_resolve_exit_codes(
     monkeypatch: pytest.MonkeyPatch, store: JobStore, settings: Settings
 ) -> None:
     monkeypatch.setattr(change_cli, "settings_for", lambda profile: settings)
+    monkeypatch.setattr(change_cli, "os_user", lambda: "ops")  # CLI identity = OS user
     job_id = recovery_job(store)
     results: dict[str, Any] = {"ok": False}
 
@@ -233,6 +235,7 @@ def test_cli_forced_resolution(
     monkeypatch: pytest.MonkeyPatch, store: JobStore, settings: Settings
 ) -> None:
     monkeypatch.setattr(change_cli, "settings_for", lambda profile: settings)
+    monkeypatch.setattr(change_cli, "os_user", lambda: "ops")  # CLI identity = OS user
     job_id = recovery_job(store)
     monkeypatch.setattr(
         change_cli,

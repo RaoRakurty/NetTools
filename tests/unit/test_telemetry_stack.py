@@ -42,6 +42,9 @@ def test_compose_has_no_docker_socket_or_privileges() -> None:
         assert "no-new-privileges:true" in svc.get("security_opt", []), name
         assert "healthcheck" in svc, name
         assert not str(svc.get("user", "")).startswith("0"), name
+        assert not str(svc.get("user", "")).endswith(":0"), f"{name} runs with gid 0"
+        assert svc.get("mem_limit"), f"{name} has no memory limit"
+        assert int(svc.get("pids_limit", 0)) > 0, f"{name} has no pid limit"
         assert "@sha256:" in svc["image"], f"{name} image not pinned by digest"
         for port in svc.get("ports", []):
             assert str(port).startswith("127.0.0.1:"), f"{name} publishes {port} beyond loopback"

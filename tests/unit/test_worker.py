@@ -74,7 +74,7 @@ def _orphan(
 ) -> str:
     plan = sim_plan(fab, store)
     store.save_plan(plan)
-    store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600, allow_self_approval=False)
+    store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600)
     job_id = store.request_execute(plan.plan_id, "carol").job_id
     store.claim_job("dead-worker", 30)
     for st in state_path:
@@ -132,7 +132,7 @@ def test_worker_runs_queued_job_end_to_end(tmp_path: Path) -> None:
     fab = SimFabric()
     plan = sim_plan(fab, store)
     store.save_plan(plan)
-    store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600, allow_self_approval=False)
+    store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600)
     job_id = store.request_execute(plan.plan_id, "carol").job_id
     assert _worker(tmp_path, store, fab).run_once()
     assert store.get_job(job_id).state is JobState.SUCCEEDED
@@ -180,7 +180,7 @@ def test_worker_killed_mid_write_becomes_recovery_required(tmp_path: Path) -> No
     fab = SimFabric()
     plan = sim_plan(fab, store)
     store.save_plan(plan)
-    store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600, allow_self_approval=False)
+    store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600)
     job_id = store.request_execute(plan.plan_id, "carol").job_id
     script = tmp_path / "child.py"
     script.write_text(CHILD.format(tests=str(TESTS_DIR), db=str(db), tmp=str(tmp_path)))
@@ -228,3 +228,138 @@ def test_worker_killed_mid_write_becomes_recovery_required(tmp_path: Path) -> No
     assert "write_phase=in-flight" in reasons[-1]
     # it is never retried: a new worker finds nothing to claim
     assert later.claim_job("survivor", 30) is None
+
+
+# ---------------------------------------------------------------- F1/F5/F17: worker survival
+
+
+def _queued(store: JobStore, fab: SimFabric, targets: list[str]) -> str:
+    plan = sim_plan(fab, store, targets=targets)
+    store.save_plan(plan)
+    store.approve(plan.plan_id, plan.digest, "bob", ttl_s=600)
+    return store.request_execute(plan.plan_id, "carol").job_id
+
+
+@pytest.mark.failure
+def test_worker_survives_unexpected_exception_and_processes_next_job(tmp_path: Path) -> None:
+    """A ValueError after the first write: the job ends RECOVERY_REQUIRED (locks held),
+    the worker does not die, and the next queued job (other devices) still runs."""
+    store = JobStore(tmp_path / "db", clock=FakeClock()).init()
+    fab = SimFabric()
+    first = _queued(store, fab, ["leaf1"])
+    second = _queued(store, fab, ["leaf2"])
+
+    def boom(argv: tuple[str, ...]) -> None:
+        if argv == ("vtysh", "-c", "write memory"):
+            raise ValueError("list-checkpoints printed non-JSON")
+
+    fab.block[("leaf1", "vtysh -c")] = boom
+    w = _worker(tmp_path, store, fab)
+    assert w.run_once() and w.run_once()
+    assert store.get_job(first).state is JobState.RECOVERY_REQUIRED
+    assert store.recovery_holds() == {"leaf1": first}
+    assert store.get_job(second).state is JobState.SUCCEEDED
+
+
+@pytest.mark.failure
+def test_unstartable_job_goes_stale_instead_of_crash_looping(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F17: the executor cannot even be built (e.g. the plan fails digest verification):
+    the job goes STALE with nothing locked or written; the worker continues."""
+    from netops360.jobs.store import TamperError
+
+    store = JobStore(tmp_path / "db", clock=FakeClock()).init()
+    fab = SimFabric()
+    bad = _queued(store, fab, ["leaf1"])
+    good = _queued(store, fab, ["leaf2"])
+    w = _worker(tmp_path, store, fab)
+    real = w._executor
+
+    def executor(job: Job, lost: object) -> object:
+        if job.job_id == bad:
+            raise TamperError("plan FAILED digest verification")
+        return real(job, lost)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(w, "_executor", executor)
+    assert w.run_once() and w.run_once()
+    job = store.get_job(bad)
+    assert job.state is JobState.STALE and job.lease_owner is None
+    assert "digest verification" in (job.result or {})["error"]
+    assert store.claim_job("w2", 30) is None  # never re-claimed
+    assert store.get_job(good).state is JobState.SUCCEEDED
+    assert fab.writes("leaf1") == []
+
+
+@pytest.mark.failure
+def test_escaped_exception_keeps_locks_and_hands_job_to_restart_classification(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = JobStore(tmp_path / "db", clock=FakeClock()).init()
+    fab = SimFabric()
+    job_id = _queued(store, fab, ["leaf1"])
+    w = _worker(tmp_path, store, fab)
+
+    class Crashing:
+        def run(self) -> None:
+            for st in (JobState.ACQUIRING_LOCKS, JobState.PRECHECKING, JobState.RUNNING):
+                store.transition(job_id, st, "w2", "", lease_owner="w2")
+            store.acquire_locks(job_id, ["leaf1"], 60)
+            store.set_write_phase(job_id, "in-flight", "x", lease_owner="w2")
+            raise RuntimeError("store exploded while finishing")
+
+    monkeypatch.setattr(w, "_executor", lambda job, lost: Crashing())
+    assert w.run_once()  # did not raise
+    job = store.get_job(job_id)
+    assert job.lease_owner is None and job.state is JobState.RUNNING
+    assert [lk["device"] for lk in store.locks()] == ["leaf1"]  # not released
+    assert store.orphaned_jobs()[0].job_id == job_id  # restart classification takes it
+    assert w.recover_orphans() == [(job_id, "recovery-required")]
+
+
+def test_heartbeat_tolerates_transient_errors_until_the_lease_could_expire(
+    tmp_path: Path,
+) -> None:
+    """F5: SQLITE_BUSY-style errors do not abort a job while the lease is still valid."""
+    from netops360.jobs.worker import _Heartbeat
+
+    t = [0.0]
+
+    class Flaky:
+        calls = 0
+
+        def heartbeat(self, *a: object) -> bool:
+            self.calls += 1
+            raise RuntimeError("database is locked")
+
+    settings = settings_for(tmp_path)  # lease 30 s, heartbeat 1 s
+    hb = _Heartbeat(Flaky(), settings, "j" * 32, "w", monotonic=lambda: t[0])  # type: ignore[arg-type]
+    keep, last = hb.beat(0.0)
+    assert keep and last == 0.0 and not hb.lost.is_set()
+    t[0] = 28.0
+    assert hb.beat(0.0)[0] and not hb.lost.is_set()
+    t[0] = 29.5  # past lease - heartbeat interval: give up before the lease expires
+    assert hb.beat(0.0) == (False, 0.0) and hb.lost.is_set()
+
+
+def test_heartbeat_definitive_loss_is_immediate(tmp_path: Path) -> None:
+    from netops360.jobs.worker import _Heartbeat
+
+    class Refused:
+        def heartbeat(self, *a: object) -> bool:
+            return False
+
+    hb = _Heartbeat(Refused(), settings_for(tmp_path), "j" * 32, "w", monotonic=lambda: 0.0)  # type: ignore[arg-type]
+    assert hb.beat(0.0)[0] is False and hb.lost.is_set()
+
+
+def test_abandoned_validation_run_is_reaped_not_requeued(tmp_path: Path) -> None:
+    clock = FakeClock()
+    store = JobStore(tmp_path / "db", clock=clock).init()
+    run = store.create_validation_run("full", "full", "alice")
+    assert store.claim_validation_run("dead", 30)
+    clock.advance(31)
+    assert store.reap_validation_runs() == [run["run_id"]]
+    got = store.get_validation_run(run["run_id"])
+    assert got["state"] == "error" and "abandoned" in got["result"]["error"]
+    assert store.claim_validation_run("w", 30) is None

@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from netops360.errors import EvidenceError
-from netops360.evidence.redact import redact, redact_argv
+from netops360.evidence.redact import redact, redact_argv, redact_obj
 from netops360.rendering.serialize import dump_json, sha256_hex
 from netops360.transports.base import CommandResult, TransportIdentity
 
@@ -147,9 +147,11 @@ class EvidenceRecorder:
         )
 
     def snapshot(self, phase: str, device: str, name: str, content: str | Any) -> None:
-        text = content if isinstance(content, str) else dump_json(content).decode()
         rel = f"snapshots/{_safe(phase)}/{_safe(device)}/{_safe(name)}"
-        self._snapshots[rel] = redact(text)
+        if isinstance(content, str):
+            self._snapshots[rel] = redact(content)
+        else:  # structured: redact per value so the JSON stays valid
+            self._snapshots[rel] = dump_json(redact_obj(content)).decode()
 
     def result(self, name: str, passed: bool, device: str = "", **detail: Any) -> bool:
         self.results.append({"check": name, "device": device, "passed": passed, "detail": detail})
@@ -175,11 +177,11 @@ class EvidenceRecorder:
             "operations.jsonl": "".join(
                 json.dumps(op, sort_keys=True) + "\n" for op in self._ops
             ).encode(),
-            "results.json": dump_json({"steps": self.steps, "checks": self.results}),
+            "results.json": dump_json(redact_obj({"steps": self.steps, "checks": self.results})),
         }
         for rel, text in self._snapshots.items():
             files[rel] = text.encode()
-        manifest = dict(self.meta)
+        manifest = redact_obj(dict(self.meta))
         manifest.update(
             finished_utc=_ts(finished),
             status=status,
@@ -213,11 +215,32 @@ class EvidenceRecorder:
         return target
 
 
-def verify_bundle(bundle: Path) -> list[str]:
-    """Recompute every hash. Returns problems; empty list means the bundle verifies."""
+def manifest_digest(bundle: Path) -> str:
+    """SHA-256 of the bundle's manifest.json (recorded in the job DB, F8)."""
+    return sha256_hex((bundle / MANIFEST).read_bytes())
+
+
+def verify_bundle(bundle: Path, expected_manifest_sha256: str | None = None) -> list[str]:
+    """Recompute every hash. Returns problems; empty list means the bundle verifies.
+
+    Symlinks anywhere in the bundle are refused (F8: the verifier never follows a link
+    out of the bundle). ``expected_manifest_sha256`` (from the job DB) makes a bundle
+    that was edited and re-hashed fail too."""
+    if bundle.is_symlink():
+        return [f"bundle path {bundle} is a symlink: refused"]
     manifest_path = bundle / MANIFEST
+    links = sorted(p.relative_to(bundle).as_posix() for p in bundle.rglob("*") if p.is_symlink())
+    if links:
+        return [f"symlink in bundle: {rel} (refused)" for rel in links]
     if not manifest_path.is_file():
         return [f"{MANIFEST} missing in {bundle}"]
+    if expected_manifest_sha256 is not None:
+        actual = sha256_hex(manifest_path.read_bytes())
+        if actual != expected_manifest_sha256:
+            return [
+                f"{MANIFEST} sha256 {actual} does not match the job record "
+                f"{expected_manifest_sha256}: bundle was modified after the job finished"
+            ]
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
