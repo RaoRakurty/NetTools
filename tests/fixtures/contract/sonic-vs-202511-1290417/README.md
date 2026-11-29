@@ -1,0 +1,37 @@
+# Contract fixtures: docker-sonic-vs 202511 build 1290417
+
+Captured 2026-11-29 from the running `netops360-minimal` Containerlab lab
+(Containerlab 0.83.0, kind `sonic-vs`) after `netops lab bootstrap`.
+
+| Field | Value |
+|---|---|
+| image | `docker-sonic-vs:202511` (image id `sha256:917ac32e2840…`) |
+| sonic_version.yml | branch `202511`, build_number `1290417`, commit_id `199608ef8`, asic_type `vs` |
+| FRR | 10.4.1, `frr defaults traditional` |
+| hosts | `alpine:3.22` (busybox `ip`, `ping`) |
+
+Files are raw command stdout, unmodified. Command per file:
+
+| File | Command (via `docker exec`) |
+|---|---|
+| sonic_version.yml | `cat /etc/sonic/sonic_version.yml` (leaf1) |
+| lanemap.{leaf1,spine1}.ini | `cat /usr/share/sonic/hwsku/lanemap.ini` |
+| config_db.leaf1.json | `sonic-cfggen -d --print-data` |
+| supervisorctl_status.leaf1.txt | `supervisorctl status` (exit status 3: some programs not running) |
+| frr_running_config.{leaf1,spine1}.txt | `vtysh -c 'show running-config'` |
+| bgp_summary.spine1.json | `vtysh -c 'show bgp ipv4 unicast summary json'` |
+| frr_route.leaf1.*.json | `vtysh -c 'show ip route <prefix> json'` (`absent` = 192.168.99.0/24) |
+| kernel_route.leaf1.*.json | `ip -j route show <prefix>` |
+| appl_db_route.leaf1.*.txt | `redis-cli -n 0 HGETALL ROUTE_TABLE:<key>` |
+| appl_db_port_table.leaf1.Ethernet0.txt | `redis-cli -n 0 HGETALL PORT_TABLE:Ethernet0` |
+| asic_db_route_keys.leaf1.txt | `redis-cli -n 1 KEYS 'ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*'` |
+| ip_j_addr.leaf1.json | `ip -j addr` |
+| sha256sum.leaf1.txt | `sha256sum /etc/sonic/config_db.json /etc/frr/frr.conf` |
+| ps_args.leaf1.txt | `ps -eo args` (no bgpcfgd/frrcfgd/gnmi) |
+| which_gnmi.leaf1.txt | `which gnmi_server telemetry` (empty stdout) + appended `rc=1` line |
+| host_ip_o_4_addr.host1.txt | `ip -o -4 addr` (alpine host1) |
+| host_ip_4_route.host1.txt | `ip -4 route` (alpine host1) |
+| host_ping_ok.host1.txt | `ping -c 3 -W 2 -I 192.168.10.10 192.168.20.10` |
+| host_ping_fail.host1.txt | same ping while leaf1 Ethernet0 was shut (bypass test), from evidence bundle 20261129T052248Z-f55fa1da3523 |
+
+Re-capture these when the pinned image changes and keep the old directory.

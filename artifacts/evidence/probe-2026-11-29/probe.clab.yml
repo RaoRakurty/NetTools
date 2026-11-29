@@ -1,0 +1,15 @@
+name: netops360-probe
+mgmt:
+  network: netops360-probe-mgmt
+  ipv4-subnet: 172.30.99.0/24
+topology:
+  nodes:
+    sa:
+      kind: sonic-vs
+      image: docker-sonic-vs:202511
+    sb:
+      kind: sonic-vs
+      image: docker-sonic-vs:202511
+  links:
+    - endpoints: ["sa:eth1", "sb:eth1"]
+    - endpoints: ["sa:eth2", "sb:eth3"]

@@ -1,0 +1,2 @@
+afc4a0a09cd7c90f1b316578496e90157147f1aef1b3713a0b184430e6d2b8c7  /etc/sonic/config_db.json
+dc99fe3594f3918ae98be571557bdbd4b01bf26372db114ddacb83256e5ef9fa  /etc/frr/frr.conf

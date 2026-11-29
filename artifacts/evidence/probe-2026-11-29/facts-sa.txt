@@ -1,0 +1,172 @@
+
+=== supervisor (running)
+buffermgrd coppmgrd fabricmgrd fdbsyncd fpmsyncd intfmgrd mgmtd natmgrd natsyncd nbrmgrd neighsyncd orchagent portmgrd portsyncd redis-server rsyslogd sflowmgrd staticd syncd teammgrd teamsyncd tunnelmgrd vlanmgrd vrfmgrd vxlanmgrd zebra 
+=== sonic_version.yml
+---
+build_version: ''
+asic_type: vs
+commit_id: '199608ef8'
+branch: '202511'
+release: 'none'
+build_date: Sat Nov 28 14:55:42 UTC 2026
+build_number: 1290417
+built_by: azureuser@91b76509c000000
+sonic_os_version: 13
+secure_boot_image: 'no'
+=== show version
+/bin/sh: 1: sudo: not found
+
+SONiC Software Version: SONiC.
+SONiC OS Version: 13
+Traceback (most recent call last):
+  File "/usr/local/bin/show", line 6, in <module>
+    sys.exit(cli())
+             ^^^^^
+  File "/usr/local/lib/python3.11/dist-packages/click/core.py", line 1161, in __call__
+    return self.main(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/dist-packages/click/core.py", line 1082, in main
+    rv = self.invoke(ctx)
+         ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/dist-packages/click/core.py", line 1697, in invoke
+=== routing mode / frr_mgmt
+buffer_model
+traditional
+hwsku
+Force10-S6000
+mac
+26:b9:51:8b:a6:b5
+switch_type
+switch
+=== CONFIG_DB keys
+     32 BREAKOUT_CFG
+     32 BUFFER_PG
+      3 BUFFER_POOL
+      3 BUFFER_PROFILE
+     96 BUFFER_QUEUE
+      1 CABLE_LENGTH
+      1 CONFIG_DB_INITIALIZED
+      1 DEVICE_METADATA
+      1 DSCP_TO_TC_MAP
+      8 FEATURE
+     92 LOGGER
+      1 MAP_PFC_PRIORITY_TO_QUEUE
+     32 PORT
+      1 PORT_QOS_MAP
+      2 SCHEDULER
+      1 TC_TO_PRIORITY_GROUP_MAP
+      1 TC_TO_QUEUE_MAP
+      1 WRED_PROFILE
+=== PORT names/aliases/lanes
+PORT|Ethernet0 fortyGigE0/0 lanes=25,26,27,28 admin=
+PORT|Ethernet4 fortyGigE0/4 lanes=29,30,31,32 admin=
+PORT|Ethernet8 fortyGigE0/8 lanes=33,34,35,36 admin=
+PORT|Ethernet12 fortyGigE0/12 lanes=37,38,39,40 admin=
+PORT|Ethernet16 fortyGigE0/16 lanes=45,46,47,48 admin=
+PORT|Ethernet20 fortyGigE0/20 lanes=41,42,43,44 admin=
+32
+=== kernel links
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+eth0@if19        UP             26:b9:51:8b:a6:b5 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+Ethernet0        DOWN           26:b9:51:8b:a6:b5 <BROADCAST,MULTICAST> 
+Ethernet4        DOWN           26:b9:51:8b:a6:b5 <BROADCAST,MULTICAST> 
+Ethernet24       DOWN           26:b9:51:8b:a6:b5 <BROADCAST,MULTICAST> 
+Ethernet28       DOWN           26:b9:51:8b:a6:b5 <BROADCAST,MULTICAST> 
+Ethernet36       DOWN           26:b9:51:8b:a6:b5 <BROADCAST,MULTICAST> 
+Ethernet32       DOWN           26:b9:51:8b:a6:b5 <BROADCAST,MULTICAST> 
+Ethernet40       DOWN           26:b9:51:8b:a6:b5 <BROADCAST,MULTICAST> 
+Ethernet44       DOWN           26:b9:51:8b:a6:b5 <BROADCAST,MULTICAST> 
+Ethernet8        DOWN           26:b9:51:8b:a6:b5 <BROADCAST,MULTICAST> 
+Ethernet12       DOWN           26:b9:51:8b:a6:b5 <BROADCAST,MULTICAST> 
+Ethernet20       DOWN           26:b9:51:8b:a6:b5 <BROADCAST,MULTICAST> 
+Ethernet16       DOWN           26:b9:51:8b:a6:b5 <BROADCAST,MULTICAST> 
+=== lanemap / vs port map
+BALANCED
+RDMA-CENTRIC
+TCP-CENTRIC
+buffer_ports_t0.j2
+buffer_ports_t1.j2
+buffers.json.j2
+buffers_defaults_def.j2
+buffers_defaults_t0.j2
+buffers_defaults_t1.j2
+fabriclanemap.ini
+hwsku.json
+lanemap.ini
+lanemap.ini.orig
+pai.profile
+pg_profile_lookup.ini
+port_config.ini
+port_config.ini.orig
+qos.json.j2
+sai.profile
+sai_mlnx.profile
+sai_vpp.profile
+td2-s6000-32x40G.config.bcm
+eth1:25,26,27,28
+eth2:29,30,31,32
+=== frr
+FRRouting 10.4.1 (sa) on Linux(6.7.5-eveng-6-ksm+).
+Copyright 1996-2005 Kunihiro Ishiguro, et al.
+Building configuration...
+
+Current configuration:
+!
+frr version 10.4.1
+frr defaults traditional
+hostname sa
+zebra nexthop-group keep 1
+fpm address 127.0.0.1
+no fpm use-next-hop-groups
+service integrated-vtysh-config
+!
+ip nht resolve-via-default
+!
+ipv6 nht resolve-via-default
+!
+end
+=== bgp daemons
+=== frr files
+total 36
+drwxr-x--- 2 frr  frr  4096 Nov 28 14:58 .
+drwxr-xr-x 1 root root 4096 Nov 29 04:52 ..
+-rw-r----- 1 frr  frr  4127 Nov 28 08:37 daemons
+-rw-r----- 1 frr  frr  8057 Nov 28 08:37 support_bundle_commands.conf
+-rw-r----- 1 frr  frr    32 Nov 28 08:37 vtysh.conf
+-rw-r--r-- 1 root root  104 Nov 28 08:12 zebra.conf
+=== tools
+config /usr/local/bin/config
+show /usr/local/bin/show
+sonic-cfggen /usr/local/bin/sonic-cfggen
+sonic-db-cli /usr/bin/sonic-db-cli
+redis-cli /usr/bin/redis-cli
+vtysh /usr/bin/vtysh
+gnmi_server MISSING
+telemetry MISSING
+=== GCU
+/usr/local/lib/python3.11/dist-packages/config/aaa.py:125: SyntaxWarning: "is" with a literal. Did you mean "=="?
+  if len(auth_protocol) is 0:
+Usage: config apply-patch [OPTIONS] PATCH_FILE_PATH
+
+  Apply given patch of updates to Config. A patch is a JsonPatch which follows
+Usage: config checkpoint [OPTIONS] CHECKPOINT_NAME
+
+  Take a checkpoint of the whole current config with the specified checkpoint
+Usage: config replace [OPTIONS] TARGET_FILE_PATH
+
+  Replace the whole config with the specified config. The config is replaced
+=== config save help
+Usage: config save [OPTIONS] [FILENAME]
+
+  Export current config DB to a file on disk.
+
+=== systemd?
+bash
+=== users
+asic_table.json
+config_db.json
+copp_cfg.json
+init_cfg.json
+port_breakout_config_db.json
+sonic_version.yml
+zero_profiles.json

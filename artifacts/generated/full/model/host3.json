@@ -1,0 +1,22 @@
+{
+  "asn": null,
+  "bgp_sessions": [],
+  "gateway": "192.168.30.1",
+  "interfaces": [
+    {
+      "address": "192.168.30.10/24",
+      "clab_iface": "eth1",
+      "link": "leaf3-host3",
+      "link_kind": "host",
+      "peer_device": "leaf3",
+      "peer_port": "Ethernet8",
+      "port": "eth1"
+    }
+  ],
+  "loopback": null,
+  "mgmt_ipv4": "172.30.100.33",
+  "name": "host3",
+  "originated_prefixes": [],
+  "role": "host",
+  "router_id": null
+}

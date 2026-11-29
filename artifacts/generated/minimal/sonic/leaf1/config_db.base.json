@@ -1,0 +1,26 @@
+{
+  "DEVICE_METADATA": {
+    "localhost": {
+      "bgp_asn": "65001",
+      "hostname": "leaf1"
+    }
+  },
+  "INTERFACE": {
+    "Ethernet0": {},
+    "Ethernet0|10.0.0.1/31": {},
+    "Ethernet8": {},
+    "Ethernet8|192.168.10.1/24": {}
+  },
+  "LOOPBACK_INTERFACE": {
+    "Loopback0": {},
+    "Loopback0|10.255.0.11/32": {}
+  },
+  "PORT": {
+    "Ethernet0": {
+      "admin_status": "up"
+    },
+    "Ethernet8": {
+      "admin_status": "up"
+    }
+  }
+}

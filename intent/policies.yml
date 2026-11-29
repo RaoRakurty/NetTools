@@ -1,0 +1,44 @@
+# Route policy intent (docs/project_spec.md "Routing policy requirements").
+# Policies are ordered first-match rule lists over named prefix sets.
+# Unknown references are validation errors. Unmatched routes are denied.
+schema_version: 1
+
+prefix_sets:
+  - name: LOOPBACKS
+    entries:
+      - { prefix: 10.255.0.0/24, ge: 32, le: 32 }
+  - name: HOST_SUBNETS
+    entries: # exact matches only
+      - { prefix: 192.168.10.0/24 }
+      - { prefix: 192.168.20.0/24 }
+      - { prefix: 192.168.30.0/24 }
+  - name: FABRIC_P2P
+    # Fabric /31s are connected on both ends and are not advertised.
+    entries:
+      - { prefix: 10.0.0.0/24, ge: 31, le: 32 }
+  - name: MGMT
+    entries:
+      - { prefix: 172.30.100.0/24, le: 32 }
+  - name: DEFAULT_ROUTE
+    entries:
+      - { prefix: 0.0.0.0/0 }
+
+policies:
+  - name: FABRIC-EXPORT
+    direction: export
+    default_action: deny
+    rules:
+      - { seq: 10, action: deny, match_prefix_set: MGMT }
+      - { seq: 20, action: deny, match_prefix_set: DEFAULT_ROUTE }
+      - { seq: 30, action: deny, match_prefix_set: FABRIC_P2P }
+      - { seq: 40, action: permit, match_prefix_set: LOOPBACKS }
+      - { seq: 50, action: permit, match_prefix_set: HOST_SUBNETS }
+  - name: FABRIC-IMPORT
+    direction: import
+    default_action: deny
+    rules:
+      - { seq: 10, action: deny, match_prefix_set: MGMT }
+      - { seq: 20, action: deny, match_prefix_set: DEFAULT_ROUTE }
+      - { seq: 30, action: deny, match_prefix_set: FABRIC_P2P }
+      - { seq: 40, action: permit, match_prefix_set: LOOPBACKS }
+      - { seq: 50, action: permit, match_prefix_set: HOST_SUBNETS }

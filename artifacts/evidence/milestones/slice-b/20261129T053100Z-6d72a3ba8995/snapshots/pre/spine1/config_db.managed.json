@@ -1,0 +1,8 @@
+{
+  "INTERFACE": {},
+  "LOOPBACK_INTERFACE": {},
+  "PORT": {
+    "Ethernet0": {},
+    "Ethernet4": {}
+  }
+}

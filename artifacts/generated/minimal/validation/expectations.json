@@ -1,0 +1,114 @@
+{
+  "bgp": {
+    "devices": {
+      "leaf1": {
+        "peers": [
+          {
+            "local_ip": "10.0.0.1",
+            "peer_asn": 65000,
+            "peer_device": "spine1",
+            "peer_ip": "10.0.0.0"
+          }
+        ],
+        "session_count": 1
+      },
+      "leaf2": {
+        "peers": [
+          {
+            "local_ip": "10.0.0.3",
+            "peer_asn": 65000,
+            "peer_device": "spine1",
+            "peer_ip": "10.0.0.2"
+          }
+        ],
+        "session_count": 1
+      },
+      "spine1": {
+        "peers": [
+          {
+            "local_ip": "10.0.0.0",
+            "peer_asn": 65001,
+            "peer_device": "leaf1",
+            "peer_ip": "10.0.0.1"
+          },
+          {
+            "local_ip": "10.0.0.2",
+            "peer_asn": 65002,
+            "peer_device": "leaf2",
+            "peer_ip": "10.0.0.3"
+          }
+        ],
+        "session_count": 2
+      }
+    },
+    "total_device_side_sessions": 4
+  },
+  "environment": "minimal",
+  "host_reachability": [
+    {
+      "dst": "host2",
+      "dst_ip": "192.168.20.10",
+      "src": "host1",
+      "src_ip": "192.168.10.10"
+    }
+  ],
+  "notes": [
+    "Expectations encode intent; they are not observations.",
+    "ecmp_paths assumes FRR installs equal eBGP paths learned from both spines (shared spine AS 65000 => identical AS paths); verified live in Slice C.",
+    "Reachability is tested from host data interfaces only (never via mgmt eth0)."
+  ],
+  "routes": {
+    "leaf1": [
+      {
+        "ecmp_paths": 1,
+        "next_hops": [
+          "10.0.0.0"
+        ],
+        "origin_device": "spine1",
+        "prefix": "10.255.0.1/32"
+      },
+      {
+        "ecmp_paths": 1,
+        "next_hops": [
+          "10.0.0.0"
+        ],
+        "origin_device": "leaf2",
+        "prefix": "10.255.0.12/32"
+      },
+      {
+        "ecmp_paths": 1,
+        "next_hops": [
+          "10.0.0.0"
+        ],
+        "origin_device": "leaf2",
+        "prefix": "192.168.20.0/24"
+      }
+    ],
+    "leaf2": [
+      {
+        "ecmp_paths": 1,
+        "next_hops": [
+          "10.0.0.2"
+        ],
+        "origin_device": "spine1",
+        "prefix": "10.255.0.1/32"
+      },
+      {
+        "ecmp_paths": 1,
+        "next_hops": [
+          "10.0.0.2"
+        ],
+        "origin_device": "leaf1",
+        "prefix": "10.255.0.11/32"
+      },
+      {
+        "ecmp_paths": 1,
+        "next_hops": [
+          "10.0.0.2"
+        ],
+        "origin_device": "leaf1",
+        "prefix": "192.168.10.0/24"
+      }
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "labels": {
+      "device": "leaf1",
+      "environment": "minimal",
+      "role": "leaf"
+    },
+    "targets": [
+      "172.30.100.21"
+    ]
+  },
+  {
+    "labels": {
+      "device": "leaf2",
+      "environment": "minimal",
+      "role": "leaf"
+    },
+    "targets": [
+      "172.30.100.22"
+    ]
+  },
+  {
+    "labels": {
+      "device": "spine1",
+      "environment": "minimal",
+      "role": "spine"
+    },
+    "targets": [
+      "172.30.100.11"
+    ]
+  }
+]

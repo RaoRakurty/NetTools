@@ -1,0 +1,4 @@
+PING 192.168.20.10 (192.168.20.10) from 192.168.10.10: 56 data bytes
+
+--- 192.168.20.10 ping statistics ---
+3 packets transmitted, 0 packets received, 100% packet loss

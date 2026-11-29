@@ -1,0 +1,88 @@
+
++ config loopback add Loopback0
+rc=0
++ config interface ip add Loopback0 10.255.0.11/32
+rc=0
++ config interface ip add Ethernet0 10.0.0.1/31
+rc=0
++ config interface ip add Ethernet4 10.0.0.3/31
+rc=0
++ config interface startup Ethernet0
+rc=0
++ config interface startup Ethernet4
+rc=0
+=== CONFIG_DB
+INTERFACE|Ethernet0|10.0.0.1/31
+INTERFACE|Ethernet4
+INTERFACE|Ethernet4|10.0.0.3/31
+INTERFACE|Ethernet0
+LOOPBACK_INTERFACE|Loopback0|10.255.0.11/32
+LOOPBACK_INTERFACE|Loopback0
+up
+=== APPL_DB
+INTF_TABLE:Ethernet4
+INTF_TABLE:Loopback0:10.255.0.11/32
+INTF_TABLE:Loopback0
+INTF_TABLE:Ethernet0:10.0.0.1/31
+INTF_TABLE:Ethernet0
+INTF_TABLE:Ethernet4:10.0.0.3/31
+oper_status	down
+admin_status	up
+=== STATE_DB
+INTERFACE_TABLE|Ethernet0
+INTERFACE_TABLE|Ethernet4
+INTERFACE_TABLE|Loopback0
+INTERFACE_TABLE|Ethernet4|10.0.0.3/31
+INTERFACE_TABLE|Loopback0|10.255.0.11/32
+INTERFACE_TABLE|Ethernet0|10.0.0.1/31
+=== kernel
+Ethernet0        UNKNOWN        10.0.0.1/31 fe80::24b9:51ff:fe8b:a6b5/64 
+Ethernet4        UNKNOWN        10.0.0.3/31 fe80::24b9:51ff:fe8b:a6b5/64 
+Loopback0        UNKNOWN        10.255.0.11/32 fe80::a438:6dff:feca:1863/64 
+=== idempotent re-add
++ config interface ip add Ethernet0 10.0.0.1/31
+rc=0
+======SB
++ config loopback add Loopback0
+rc=0
++ config interface ip add Loopback0 10.255.0.1/32
+rc=0
++ config interface ip add Ethernet0 10.0.0.0/31
+rc=0
++ config interface ip add Ethernet8 10.0.0.2/31
+rc=0
++ config interface startup Ethernet0
+rc=0
++ config interface startup Ethernet8
+rc=0
+=== CONFIG_DB
+INTERFACE|Ethernet8|10.0.0.2/31
+INTERFACE|Ethernet0
+INTERFACE|Ethernet8
+INTERFACE|Ethernet0|10.0.0.0/31
+LOOPBACK_INTERFACE|Loopback0
+LOOPBACK_INTERFACE|Loopback0|10.255.0.1/32
+up
+=== APPL_DB
+INTF_TABLE:Loopback0
+INTF_TABLE:Ethernet8:10.0.0.2/31
+INTF_TABLE:Loopback0:10.255.0.1/32
+INTF_TABLE:Ethernet0
+INTF_TABLE:Ethernet0:10.0.0.0/31
+INTF_TABLE:Ethernet8
+oper_status	up
+admin_status	up
+=== STATE_DB
+INTERFACE_TABLE|Ethernet0|10.0.0.0/31
+INTERFACE_TABLE|Ethernet0
+INTERFACE_TABLE|Loopback0
+INTERFACE_TABLE|Ethernet8
+INTERFACE_TABLE|Loopback0|10.255.0.1/32
+INTERFACE_TABLE|Ethernet8|10.0.0.2/31
+=== kernel
+Ethernet0        UNKNOWN        10.0.0.0/31 fe80::2829:57ff:fe60:8912/64 
+Ethernet8        UNKNOWN        10.0.0.2/31 fe80::2829:57ff:fe60:8912/64 
+Loopback0        UNKNOWN        10.255.0.1/32 fe80::f04c:84ff:fe77:ea1e/64 
+=== idempotent re-add
++ config interface ip add Ethernet0 10.0.0.0/31
+rc=0

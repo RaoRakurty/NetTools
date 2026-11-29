@@ -1,0 +1,62 @@
+
+=== supervisor bgpd/zebra/staticd now
+bgpd                             STOPPED   Not started
+zebra                            RUNNING   pid 487, uptime 0:04:43
+staticd                          RUNNING   pid 495, uptime 0:04:41
+=== supervisord conf for bgpd
+/etc/supervisor/conf.d/supervisord.conf:185:[program:bgpd]
+/etc/supervisor/conf.d/supervisord.conf-186-command=/usr/lib/frr/bgpd -A 127.0.0.1
+/etc/supervisor/conf.d/supervisord.conf-187-priority=14
+/etc/supervisor/conf.d/supervisord.conf-188-autostart=false
+/etc/supervisor/conf.d/supervisord.conf-189-autorestart=false
+/etc/supervisor/conf.d/supervisord.conf-190-stdout_logfile=NONE
+/etc/supervisor/conf.d/supervisord.conf-191-stdout_syslog=true
+/etc/supervisor/conf.d/supervisord.conf-192-stderr_logfile=NONE
+/etc/supervisor/conf.d/supervisord.conf-193-stderr_syslog=true
+=== cfgd binaries
+containercfgd
+hostcfgd
+ModuleNotFoundError: No module named 'bgpcfgd'
+=== frr daemons file
+bgpd=no
+bfdd=no
+=== start.sh bgp lines
+82:supervisorctl start rsyslogd
+98:supervisorctl start redis-server
+102:   supervisorctl start redis-chassis
+131:    supervisorctl start gbsyncd
+132:    supervisorctl start gearsyncd
+135:supervisorctl start syncd
+137:supervisorctl start portsyncd
+139:supervisorctl start orchagent
+141:supervisorctl start coppmgrd
+143:supervisorctl start neighsyncd
+145:supervisorctl start fdbsyncd
+147:supervisorctl start teamsyncd
+149:supervisorctl start fpmsyncd
+151:supervisorctl start teammgrd
+153:supervisorctl start vrfmgrd
+155:supervisorctl start portmgrd
+157:supervisorctl start intfmgrd
+159:supervisorctl start vlanmgrd
+161:supervisorctl start zebra
+163:supervisorctl start mgmtd
+165:supervisorctl start staticd
+167:supervisorctl start buffermgrd
+169:supervisorctl start nbrmgrd
+171:supervisorctl start vxlanmgrd
+173:supervisorctl start sflowmgrd
+175:supervisorctl start natmgrd
+177:supervisorctl start natsyncd
+179:supervisorctl start tunnelmgrd
+181:supervisorctl start fabricmgrd
+183:supervisorctl start rebootbackend
+=== frr templates present?
+ls: cannot access '/usr/share/sonic/templates/bgpd': No such file or directory
+=== try start bgpd
+bgpd: started
+bgpd                             RUNNING   pid 988, uptime 0:00:04
+% BGP instance not found
+=== bgpd log tail
+imfile-state:3152527:f1d0dec997e97ff6
+supervisord.log

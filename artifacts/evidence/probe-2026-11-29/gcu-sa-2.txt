@@ -1,0 +1,66 @@
+
+=== dry-run
+Patch Applier: localhost: validating all JsonPatch operations are permitted on the specified fields
+Patch Applier: localhost: validating target config does not have empty tables,
+                            since they do not show up in ConfigDb.
+Patch Applier: localhost: sorting patch updates.
+=== apply
+Patch Applier: localhost getting current config db.
+Patch Applier: localhost: simulating the target full config after applying the patch.
+Patch Applier: localhost: validating all JsonPatch operations are permitted on the specified fields
+Patch Applier: localhost: validating target config does not have empty tables,
+                            since they do not show up in ConfigDb.
+Patch Applier: localhost: sorting patch updates.
+
+real	0m1.498s
+user	0m1.275s
+sys	0m0.216s
+=== CONFIG_DB
+
+
+=== APPL_DB INTF
+
+=== kernel
+Ethernet0        DOWN           
+Ethernet4        DOWN           
+Ethernet24       DOWN           
+Ethernet28       DOWN           
+Ethernet36       DOWN           
+Ethernet32       DOWN           
+Ethernet40       DOWN           
+Ethernet44       DOWN           
+Ethernet8        DOWN           
+Ethernet12       DOWN           
+Ethernet20       DOWN           
+Ethernet16       DOWN           
+Ethernet52       DOWN           
+Ethernet48       DOWN           
+Ethernet56       DOWN           
+Ethernet60       DOWN           
+Ethernet68       DOWN           
+Ethernet64       DOWN           
+Ethernet72       DOWN           
+Ethernet76       DOWN           
+Ethernet104      DOWN           
+Ethernet108      DOWN           
+Ethernet116      DOWN           
+Ethernet112      DOWN           
+Ethernet124      DOWN           
+Ethernet120      DOWN           
+Ethernet84       DOWN           
+Ethernet80       DOWN           
+Ethernet88       DOWN           
+Ethernet92       DOWN           
+Ethernet100      DOWN           
+Ethernet96       DOWN           
+=== checkpoint
+Config Rollbacker: Config checkpoint completed.
+Checkpoint created successfully.
+    "netops-probe"
+]
+=== save
+Running command: /usr/local/bin/sonic-cfggen -d --print-data > /etc/sonic/config_db.json
+saved INTERFACE []
+orchagent                        RUNNING   pid 139, uptime 0:06:03
+syncd                            RUNNING   pid 112, uptime 0:06:05
+intfmgrd                         RUNNING   pid 461, uptime 0:05:51

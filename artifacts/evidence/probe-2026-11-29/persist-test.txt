@@ -1,0 +1,31 @@
+
+=== APPL_DB route keys
+ROUTE_TABLE:10.255.0.1
+ROUTE_TABLE:10.255.0.11
+protocol
+bgp
+nexthop
+10.0.0.0,10.0.0.2
+ifname
+Ethernet0,Ethernet4
+weight
+1,1
+=== save
+Running command: /usr/local/bin/sonic-cfggen -d --print-data > /etc/sonic/config_db.json
+Integrated configuration saved to /etc/frr/frr.conf
+[OK]
+-rw-r----- 1 frr frr 875 Nov 29 05:01 /etc/frr/frr.conf
+38ec742188e8cea29f92aa14009a4e55ec306595a4179e035445564090fd8250  /etc/sonic/config_db.json
+c86361b3cd842855083e85a16923921d4f06468ff6d5e69652f0ee2597da307b  /etc/frr/frr.conf
+=== restart
+--- bgpd: unix:///var/run/supervisor.sock refused connection
+Could not connect to Redis at 127.0.0.1:6379: Connection refused
+Could not connect to Redis at 127.0.0.1:6379: Connection refused
+Could not connect to Redis at 127.0.0.1:6379: Connection refused
+--- CONFIG_DB INTERFACE keys: 0  LOOPBACK: 0  switch_type: 
+--- frr.conf present: /etc/frr/frr.conf
+Exiting: failed to connect to any daemons.
+=== start bgpd + vtysh -b
+unix:///var/run/supervisor.sock refused connection
+Exiting: failed to connect to any daemons.
+Exiting: failed to connect to any daemons.

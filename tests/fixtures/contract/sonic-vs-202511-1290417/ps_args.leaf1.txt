@@ -1,0 +1,31 @@
+COMMAND
+/bin/bash
+/usr/bin/python3 /usr/local/bin/supervisord
+/usr/sbin/rsyslogd -n
+/usr/bin/redis-server 127.0.0.1:6379
+/usr/bin/syncd -u -s -B null -l -p /usr/share/sonic/hwsku/sai.profile
+/usr/bin/portsyncd
+/usr/bin/orchagent -d /var/log/swss -b 8192 -s -m c2:78:dc:85:f6:8c
+/usr/bin/coppmgrd
+/usr/bin/neighsyncd
+/usr/bin/fdbsyncd
+/usr/bin/teamsyncd
+/usr/bin/fpmsyncd
+/usr/bin/teammgrd
+/usr/bin/vrfmgrd
+/usr/bin/portmgrd
+/usr/bin/intfmgrd
+/usr/bin/vlanmgrd
+/usr/lib/frr/zebra -A 127.0.0.1 -s 90000000 -M dplane_fpm_sonic --asic-offload=notify_on_offload
+/usr/lib/frr/mgmtd -A 127.0.0.1
+/usr/lib/frr/staticd -A 127.0.0.1
+/usr/bin/buffermgrd -l /usr/share/sonic/hwsku/pg_profile_lookup.ini
+/usr/bin/nbrmgrd
+/usr/bin/vxlanmgrd
+/usr/bin/sflowmgrd
+/usr/bin/natmgrd
+/usr/bin/natsyncd
+/usr/bin/tunnelmgrd
+/usr/bin/fabricmgrd
+/usr/lib/frr/bgpd -A 127.0.0.1
+ps -eo args
