@@ -21,7 +21,7 @@ from netops360.sonic.apply import (
 from netops360.sonic.client import SonicClient
 from netops360.transports.mock import MockTransport
 
-from contract_fixtures import GENERATED_MINIMAL, fixture_text
+from contract_fixtures import GENERATED_MINIMAL, candidate_frr_as_of_capture, fixture_text
 
 pytestmark = [pytest.mark.unit, pytest.mark.offline]
 
@@ -111,7 +111,7 @@ def test_normalize_removes_switch_type() -> None:
 
 
 def test_frr_noop_and_apply() -> None:
-    cand = (GENERATED_MINIMAL / "sonic" / "leaf1" / "frr.conf").read_text()
+    cand = candidate_frr_as_of_capture("leaf1")
     running = fixture_text("frr_running_config.leaf1.txt")
     m = MockTransport("leaf1", {RUNCFG: (0, running)})
     assert apply_frr(SonicClient(m), cand, "r").status == NOOP

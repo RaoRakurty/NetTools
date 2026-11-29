@@ -19,3 +19,4 @@ Status values: Proposed → Accepted → Superseded by NNNN. An ADR whose decisi
 | [0012](0012-approval-binding.md) | Approval-binding model (plan digest, single-use, revalidate → STALE) | Proposed |
 | [0013](0013-api-authentication.md) | API authentication (hashed bearer tokens, scoped roles) | Proposed |
 | 0014 | CI runner trust boundary | Not started (Slice H) |
+| [0015](0015-bgp-timers.md) | Fabric BGP timers 3/9 for failure detection | Accepted |

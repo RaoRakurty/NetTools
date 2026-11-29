@@ -90,6 +90,9 @@ def render_frr_lines(dev: DeviceModel, policies: PolicyIntent) -> list[str]:
 
     sessions = sorted(dev.bgp_sessions, key=lambda s: int(s.peer_ip))
     lines += [f"router bgp {dev.asn}", f" bgp router-id {dev.router_id}"]
+    if dev.bgp_timers is not None:
+        keepalive, hold = dev.bgp_timers
+        lines.append(f" timers bgp {keepalive} {hold}")
     for s in sessions:
         lines += [
             f" neighbor {s.peer_ip} remote-as {s.peer_asn}",

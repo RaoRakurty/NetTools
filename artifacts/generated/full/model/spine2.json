@@ -35,6 +35,10 @@
       "peer_ip": "10.0.0.11"
     }
   ],
+  "bgp_timers": [
+    3,
+    9
+  ],
   "gateway": null,
   "interfaces": [
     {
