@@ -14,7 +14,7 @@ STANDARD_LIMITATIONS = (
     "virtual switch: no line-rate, QoS/PFC/ECN, optics or platform telemetry claims",
     "SONiC show commands unusable on this image (no sudo); structured sources used instead",
     "docker restart of a sonic-vs node kills it (supervisord not restarted, links lost); "
-    "recovery = containerlab redeploy + re-apply intent; restart not tested in Slice B",
+    "recovery = `netops lab redeploy-node` (single-node recreate + bootstrap + validate)",
     "gNMI/telemetry service absent on docker-sonic-vs",
 )
 

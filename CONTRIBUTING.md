@@ -26,7 +26,7 @@ Never edit `uv.lock` by hand. To change dependencies, edit `pyproject.toml`, run
 | `make typecheck` | `mypy --strict` on `src/` |
 | `make test-unit`, `make test-contract`, `make test` | pytest by marker / all |
 | `make intent-validate`, `make generate` | validate intent / render `artifacts/generated/` |
-| `make lab-up-minimal`, `make lab-health`, `make validate`, `make lab-down` | live lab. `validate` is **disruptive but restoring** |
+| `make lab-up-minimal`, `make lab-health`, `make validate LAB_ENV=<env>`, `make lab-down LAB_ENV=<env>` | live lab. `validate` is **disruptive but restoring**. `validate` and `lab-down` refuse unless `LAB_ENV` is given explicitly (the default `full` lab is never torn down or disrupted by accident) |
 | `make evidence-verify` | verify an evidence bundle's hashes |
 
 The CI jobs run the same commands (`.github/workflows/ci.yml`). The helpers in

@@ -21,6 +21,19 @@ route:
   group_wait: 15s
   group_interval: 1m
   repeat_interval: 4h
+  routes:
+    # Dead man's switch (rule Watchdog, always firing). Swallowed here on purpose:
+    # it must never open an incident. Its presence in Alertmanager proves the
+    # Prometheus -> Alertmanager path; an external checker would alert on absence.
+    - matchers: [alertname = Watchdog]
+      receiver: "null"
+      repeat_interval: 5m
+    # "An incident is old" is a reminder for a human, not a new failure domain:
+    # sending it to the incident webhook would create an incident that stays open
+    # while the alert fires and so keeps it firing. No integration is configured
+    # (single-engineer lab, no paging); it is visible in Alertmanager and Grafana.
+    - matchers: [alertname = NetOpsIncidentOpenTooLong]
+      receiver: operator-attention
 
 inhibit_rules:
   # An unreachable device explains its BGP/interface/service/validation/drift
@@ -48,3 +61,5 @@ receivers:
           authorization:
             type: Bearer
             credentials_file: /etc/alertmanager/secrets/alertmanager_webhook_token
+  - name: "null"
+  - name: operator-attention

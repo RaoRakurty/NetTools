@@ -196,6 +196,12 @@ step() {
   printf "[%02d/25] %s    (%s)\n" "$N" "$STEP_TITLE" "$(date -u +%H:%M:%SZ)"
   echo "=============================================================================="
 }
+# collect_bundles FILE: every evidence bundle path printed by a netops command. The CLI
+# prints one consistent "evidence bundle: <path>" line; the older "evidence: <path>"
+# form (jobs show before the hardening pass) is still accepted.
+collect_bundles() {
+  grep -oE "(^|[[:space:]])evidence( bundle)?: [^ {][^ ]*" "$1" | awk '{print $NF}' || true
+}
 expect() { echo "EXPECTED: $*"; }
 note() { echo "-- $*"; }
 # run CMD...: echo, execute, keep output in $WORK/last.out, record failure (does not abort)
@@ -205,7 +211,7 @@ run() {
   local rc=${PIPESTATUS[0]}
   echo "[exit $rc]"
   if ((rc != 0)); then STEP_STATUS=fail; fi
-  grep -o "evidence bundle: [^ ]*" "$WORK/last.out" | awk '{print $3}' >>"$WORK/bundles.txt" || true
+  collect_bundles "$WORK/last.out" >>"$WORK/bundles.txt"
   return "$rc"
 }
 # run_expect_fail CMD...: a refusal is the expected outcome
@@ -603,8 +609,8 @@ if [[ "$DISRUPTIVE" == "1" ]]; then
   echo "-- waiting for the drill to finish (restore -> RESOLVED -> CLOSED)"
   wait "$DRILL_PID"; drc=$?
   cat "$WORK/drill.out"
-  grep -o "evidence bundle: [^ ]*" "$WORK/drill.out" | awk '{print $3}' >>"$WORK/bundles.txt" || true
-  DRILL_BUNDLE="$(grep -o "evidence bundle: [^ ]*" "$WORK/drill.out" | tail -1 | awk '{print $3}')"
+  collect_bundles "$WORK/drill.out" >>"$WORK/bundles.txt"
+  DRILL_BUNDLE="$(collect_bundles "$WORK/drill.out" | tail -1)"
   echo "[drill exit $drc]"
   ((drc == 0)) || STEP_STATUS=fail
   [[ -n "$DRILL_BUNDLE" ]] && helper excerpt "$DRILL_BUNDLE"

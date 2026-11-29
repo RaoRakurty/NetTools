@@ -37,4 +37,19 @@ run "${prom_mounts[@]}" --entrypoint /bin/promtool "$prom" \
 run -v "$PWD/telemetry/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro" \
     -v "$work/secrets:/etc/alertmanager/secrets:ro" \
     --entrypoint /bin/amtool "$am" check-config /etc/alertmanager/alertmanager.yml
+# Routing contract: the Watchdog dead man's switch and the incident-age reminder
+# must never reach the incident webhook; network alerts must.
+route_test() {
+    local want=$1; shift
+    local got
+    got=$(run -v "$PWD/telemetry/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro" \
+        --entrypoint /bin/amtool "$am" config routes test \
+        --config.file=/etc/alertmanager/alertmanager.yml "$@")
+    [[ "$got" == "$want" ]] || { echo "route for $*: got '$got', want '$want'" >&2; exit 1; }
+    echo "route $* -> $got"
+}
+route_test null alertname=Watchdog severity=none
+route_test operator-attention alertname=NetOpsIncidentOpenTooLong severity=warning
+route_test netops360-api alertname=NetOpsWorkerDown severity=warning
+route_test netops360-api alertname=NetOpsBgpNeighborDown device=leaf1 severity=critical
 echo "telemetry config checks: OK"

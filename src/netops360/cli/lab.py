@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -19,6 +20,7 @@ from netops360.evidence.bundle import EvidenceRecorder, verify_bundle
 from netops360.lab.bootstrap import run_bootstrap
 from netops360.lab.generated import GeneratedEnv, load_generated
 from netops360.lab.lifecycle import Lab, check_host_resources, clab_runner, read_host_resources
+from netops360.lab.redeploy import RedeployHooks, RedeployUsageError, execute, prepare
 from netops360.lab.session import make_clients, new_recorder
 from netops360.scenarios.framework import authorize
 from netops360.scenarios.runner import run_scenario
@@ -27,6 +29,7 @@ from netops360.validation.live import ASIC_LIMITATION, LiveContext, bgp_establis
 from netops360.validation.suite import run_validation
 
 EXIT_FAILED = 1
+EXIT_USAGE = 2
 EXIT_LAB = 4
 EXIT_RECOVERY = 5
 
@@ -179,6 +182,85 @@ def lab_bootstrap(
         return run_bootstrap(gen, switches, hosts, rec, echo=typer.echo)
 
     _recorded_run(gen, evidence_dir, "lab-bootstrap", body)
+
+
+def _held_locks(profile: str | None) -> Mapping[str, str]:
+    """Unexpired device locks and recovery holds from the job store (read-only)."""
+    from netops360.clock import parse_iso  # noqa: PLC0415
+    from netops360.config import load_settings  # noqa: PLC0415
+    from netops360.jobs.store import JobStore  # noqa: PLC0415
+
+    db = load_settings(profile=profile).db
+    if not db.is_file():
+        return {}
+    now = datetime.now(UTC)
+    held: dict[str, str] = {}
+    for row in JobStore(db).locks():
+        if row.get("recovery_hold"):
+            held[row["device"]] = f"recovery hold by job {row['holder_job_id']}"
+        elif parse_iso(str(row["expires_at"])) > now:
+            held[row["device"]] = f"locked by job {row['holder_job_id']} until {row['expires_at']}"
+    return held
+
+
+@lab_app.command("redeploy-node")
+def lab_redeploy_node(  # noqa: PLR0917 (typer options)
+    env: Annotated[str, typer.Option("--env", help="Environment name (required).")],
+    node: Annotated[str, typer.Option("--node", help="SONiC switch to recreate (required).")],
+    disruptive: Annotated[
+        bool,
+        typer.Option(
+            "--i-understand-this-is-disruptive",
+            help="Authorize recreating the node's container (also NETOPS360_ALLOW_FAULTS=1).",
+        ),
+    ] = False,
+    profile: Annotated[
+        str | None, typer.Option("--profile", help="Profile (job store for the lock check).")
+    ] = None,
+    intent_dir: IntentDir = Path("intent"),
+    generated_dir: GenDir = Path("artifacts/generated"),
+    evidence_dir: EvidenceDir = Path("artifacts/evidence"),
+) -> None:
+    """DISRUPTIVE: recreate ONE SONiC switch container, bootstrap it, validate the lab.
+
+    Uses a Containerlab single-node reconcile (links to running peers are kept),
+    previewed with --dry-run and refused unless it recreates exactly NODE. Hosts are
+    refused. Exit 2 unknown/host node, 4 unauthorized or precondition failed,
+    1 bootstrap/validation failed, 5 RECOVERY_REQUIRED.
+    """
+    try:
+        how = authorize(disruptive)
+    except AuthorizationError as exc:
+        _err(f"FAIL CLOSED: {exc}")
+        raise typer.Exit(EXIT_LAB) from None
+    gen = _load(intent_dir, generated_dir, env)
+    lab = Lab(Path.cwd(), env, clab_runner)
+
+    def bootstrap(device: str, rec: EvidenceRecorder) -> bool:
+        switches, _ = make_clients(gen, rec)
+        return run_bootstrap(gen, {device: switches[device]}, {}, rec, echo=typer.echo)
+
+    def validate(rec: EvidenceRecorder) -> bool:
+        switches, hosts = make_clients(gen, rec)
+        rec.limitation(ASIC_LIMITATION)
+        return run_validation(LiveContext(gen, switches, hosts, rec), echo=typer.echo, bypass=False)
+
+    hooks = RedeployHooks(bootstrap, validate, lambda: _held_locks(profile))
+    try:  # refuse before anything changes (the reconcile preview is a --dry-run)
+        prepared = prepare(lab, gen, node, hooks)
+    except RedeployUsageError as exc:
+        _err(f"usage: {exc}")
+        raise typer.Exit(EXIT_USAGE) from None
+    except NetOps360Error as exc:
+        _err(f"FAIL CLOSED: {exc}")
+        raise typer.Exit(EXIT_LAB) from None
+    typer.echo(f"authorized by {how}; redeploying {node} in {lab.name}")
+
+    def body(rec: EvidenceRecorder) -> bool:
+        rec.set("targets", [node])
+        return execute(lab, prepared, rec, hooks, authorized_by=how, echo=typer.echo)
+
+    _recorded_run(gen, evidence_dir, f"lab-redeploy-node-{node}", body)
 
 
 @lab_app.command("validate")

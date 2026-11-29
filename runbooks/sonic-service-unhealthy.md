@@ -40,18 +40,33 @@ curl -s -G 127.0.0.1:9090/api/v1/query --data-urlencode 'query=netops_device_up'
 
 | Observation | Meaning | Next step |
 |---|---|---|
-| Container not `running` in `lab status` | Node is dead (often after a `docker restart`/host event) | Redeploy: [lab-startup-failure](lab-startup-failure.md) recovery A |
-| Container running, `supervisorctl status` errors | supervisord gone; same as a dead node | Redeploy |
+| One switch dead (container not `running`, or running but `supervisorctl status` errors: supervisord gone, typically after a `docker restart`), every other node running | Single node lost | Recovery 2a: `netops lab redeploy-node` |
+| Several nodes dead, or a host container dead | More than one node lost | Full redeploy: [lab-startup-failure](lab-startup-failure.md) recovery A |
 | Only `bgpd` not RUNNING on a freshly deployed node | Bootstrap has not run | `netops lab bootstrap --env <env>` |
-| `orchagent`, `syncd` or `redis-server` FATAL/EXITED | Control-plane pipeline broken; APPL_DB to ASIC_DB programming cannot be trusted | Redeploy the lab; do not restart single daemons by hand |
-| One non-pipeline daemon EXITED, fabric validation otherwise passes | Degraded but forwarding | Capture evidence; schedule a redeploy in a maintenance window |
+| `orchagent`, `syncd` or `redis-server` FATAL/EXITED on one switch | Control-plane pipeline broken; APPL_DB to ASIC_DB programming cannot be trusted | Recovery 2a (redeploy that node); do not restart single daemons by hand |
+| One non-pipeline daemon EXITED, fabric validation otherwise passes | Degraded but forwarding | Capture evidence; recovery 2a in a maintenance window |
 | Services all RUNNING but alert still firing | Exporter view stale or its read failed | [stale-telemetry](stale-telemetry.md) |
 | Several devices at once | Host problem (load, memory, Docker) | `make doctor`; stop changes; see escalation |
 
 ## Recovery
 
 1. Freeze change activity on the device: do not approve or execute plans that target it. Optionally declare a window so remediation is not proposed: `netops maintenance add --devices leaf1 --duration 3600 --reason "service recovery"`.
-2. Dead node or broken pipeline: full redeploy, then bootstrap (the supported path; restarting the container kills it, ADR-0008):
+2. Dead node or broken pipeline. Restarting the container kills it (ADR-0008); the node is recreated instead.
+
+   **2a. One switch** (every other node running, no job holds the device):
+
+   ```bash
+   netops jobs list                       # nothing executing against the node
+   netops lab redeploy-node --env full --node leaf1 --i-understand-this-is-disruptive
+   ```
+
+   What it does (`lab/redeploy.py`, `lab/lifecycle.py`), failing closed (exit 4) before any change if generated artifacts are stale, another node is not running, the device has a lock or recovery hold, or the host is busy:
+   - Containerlab 0.83 rejects `deploy --node-filter` on a deployed lab ("Node filter is not supported when reconciling deployed lab"). The command uses a single-node **reconcile** instead: it adds a `NETOPS360_REDEPLOY_GENERATION` env value for that node to the runtime copy `tmp/lab/<env>/topology.clab.yml` (the generated tree is untouched), previews with `containerlab deploy --dry-run -f json`, and proceeds only if the plan is "recreate exactly this node". Containerlab parks the node's dataplane interfaces and restores them on the new container, so links to the running peers and hosts are kept.
+   - Then `containerlab deploy` (the only disruptive step), the readiness gate, bootstrap of **that node only** (GCU + FRR, persist, verify), and the non-disruptive full validation suite. One evidence bundle (`lab-redeploy-node-<node>`) with the plan, timings and every command.
+   - Exit codes: 0 validated, 1 bootstrap/validation failed, 2 unknown node or a host (hosts are refused; redeploy the lab), 4 refused, 5 the reconcile itself failed (node state unknown: full redeploy).
+   - Measured on `leaf3` of the full lab (`artifacts/evidence/20261129T094331Z-119da17048ab`): container recreated in 2.1 s, bootstrapped at 60.6 s, validation 50/50 at 85.3 s; the peers were not restarted, `netops_config_drift` stayed 0 afterwards and the follow-up plan was empty. Expect a short `NetOpsSonicServiceDown{service="bgpd"}` (and its incident) while the new container boots; it resolves and the incident closes by itself. Declare a maintenance window first so no remediation is proposed.
+
+   **2b. Anything else** (several nodes, a host, `redeploy-node` refused or exited 5): full redeploy, then bootstrap:
 
    ```bash
    netops lab down --env full
@@ -76,5 +91,5 @@ Manually running `supervisorctl restart <program>` inside a switch is not a plat
 
 - `supervisorctl status` output and `docker logs --tail 200` of the node, captured before the redeploy destroys them.
 - `netops snapshot create --env full` if the other nodes are healthy (it needs every node running).
-- Bootstrap and validation bundles after recovery; `netops evidence verify <bundle>`.
+- Bootstrap and validation bundles after recovery (`redeploy-node` writes one bundle covering plan, recreate, bootstrap and validation); `netops evidence verify <bundle>`.
 - The incident record if one was opened: `netops incidents show <id> --json`.

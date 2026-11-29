@@ -40,5 +40,8 @@ The spec prefers a validated incremental mechanism and checkpoint/rollback where
 ## Verification evidence
 `artifacts/evidence/probe-2026-11-29/` (gcu*.txt, cli.txt, persist-test.txt). Upstream: see `docs/research_sources.md` §4a.
 
+## Addendum (hardening pass): single-node recovery
+`netops lab redeploy-node --node X` recreates one dead sonic-vs node. Containerlab 0.83 refuses `deploy --node-filter` on a running lab, so the tool sets a per-node env value in the runtime topology copy, previews with `deploy --dry-run` (which must recreate only that node), deploys, then bootstraps and validates only that node. Live on leaf3: recreated in 2.1 s, back to 50/50 and drift 0 in 85.3 s total.
+
 ## Revisit triggers
 Upstream fixes the VS `switch_type`; `-i` disappears; we move to sonic-vm; FRR gains frr-reload in the image.

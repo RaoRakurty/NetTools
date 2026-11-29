@@ -110,23 +110,13 @@ def _db_counts(db: Path) -> tuple[int, Counter[str], Counter[str]]:
     return int(incidents), outcomes, deliveries
 
 
-# KNOWN DEFECT (found by this test, 2026-11-29): with concurrent deliveries, two
-# webhook requests can run reconcile_all() on the same incident at once; one moves
-# it OPEN -> RESOLVED -> CLOSED, the other then attempts RESOLVED and raises
-# IncidentTransitionError (CLOSED -> RESOLVED), which reconcile_all does not catch,
-# so that delivery gets HTTP 500 although its alerts were already committed. The
-# transition guard keeps the data correct (counts below stay exact); Alertmanager
-# would retry and the retry is a harmless replay. Fix belongs in
-# incidents/service.py (catch the transition error / re-check under the tx).
-CONCURRENT_RACE = pytest.mark.xfail(
-    reason="known defect: concurrent reconcile_all race returns 500 (see comment)",
-    strict=False,
-)
+# Concurrent deliveries reconcile the same incidents at once. Found by this test
+# (2026-11-29): reconcile used to read state outside its transaction and returned
+# HTTP 500 (CLOSED -> RESOLVED). Fixed: reconcile decides and transitions inside one
+# BEGIN IMMEDIATE transaction (incidents/service.py); a loser is an idempotent no-op.
 
 
-@pytest.mark.parametrize(
-    "in_flight", [1, pytest.param(32, marks=CONCURRENT_RACE)], ids=["serial", "concurrent32"]
-)
+@pytest.mark.parametrize("in_flight", [1, 32], ids=["serial", "concurrent32"])
 def test_alert_burst_dedup_is_exact(in_flight: int, tmp_path: Path, recorder: Recorder) -> None:
     stats = LatencyStats()
     per_phase: dict[str, float] = {}

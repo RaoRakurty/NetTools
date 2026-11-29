@@ -32,5 +32,10 @@ Alerts must never execute configuration directly. Remediation must be narrow, ap
 - **Measured** (`milestones/slice-g/`): alert firing about 50 s after the fault (rule `for:` plus scrape and group timing), incident about 65 s, plan about 89 s, closure 177–215 s with a human approval in the loop.
 - FRR drift detection is slower (ConfigDrift `for: 2m`).
 
+## Addendum (hardening pass): operator actions and reconcile race
+- `netops incidents ack` and `netops incidents close --reason` exist, plus operator-role API equivalents. Close is allowed only from RESOLVED or ESCALATED, and is audited `MANUAL_INCIDENT_CLOSE`.
+- Webhook reconcile now does read, decide and transition inside one `BEGIN IMMEDIATE` transaction. The perf suite had found 5–8% HTTP 500s under 32 concurrent deliveries, caused by a lost-race `CLOSED → RESOLVED` transition.
+- `NetOpsIncidentOpenTooLong` routes to an `operator-attention` receiver, not the webhook, so it can't open an incident that keeps itself firing.
+
 ## Revisit triggers
 More actions proposed; auto-execute requested; BFD or hardware making LINK_FAILURE distinguishable more precisely.

@@ -7,8 +7,13 @@ SHELL := /bin/bash
 UV ?= $(shell command -v uv 2>/dev/null || echo $(HOME)/.local/bin/uv)
 RUN := $(UV) run --locked
 ENV ?= all
-LAB_ENV ?= minimal
-SCENARIO_ENV ?= full
+# The full fabric is the normally running lab. Every live target defaults to it
+# (PLAN_ENV, TELEMETRY_ENV and SCENARIO_ENV follow LAB_ENV unless set). Targets
+# that destroy or disrupt (lab-down, validate) refuse the implicit default and
+# need LAB_ENV on the command line or in the environment.
+LAB_ENV ?= full
+PROFILE ?= lab
+SCENARIO_ENV ?= $(LAB_ENV)
 NAME ?=
 PARAMS ?=
 BUNDLE ?=
@@ -21,10 +26,12 @@ help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
 	@echo
-	@echo "Variables: ENV=minimal|full|all (default all)"
-	@echo "           LAB_ENV=minimal|full for lab-status/lab-health/lab-down/validate (default"
-	@echo "             minimal, the cheaper lab; use LAB_ENV=full for the Slice C fabric)"
-	@echo "           NAME=<scenario> PARAMS=\"k=v k=v\" SCENARIO_ENV=full (scenario target)"
+	@echo "Variables: ENV=minimal|full|all (default all) for intent-validate/generate"
+	@echo "           LAB_ENV=minimal|full for every live target (default full, the normally"
+	@echo "             running lab); lab-down and validate require LAB_ENV explicitly"
+	@echo "           PROFILE=lab (default) for plan/approve/worker/api/incident targets"
+	@echo "           NAME=<scenario> PARAMS=\"k=v k=v\" SCENARIO_ENV=\$$LAB_ENV (scenario target)"
+	@echo "           NODE=<switch> (lab-redeploy-node)"
 	@echo "           BUNDLE=<evidence dir> (evidence-verify; default newest), UV=$(UV)"
 	@echo "Disruptive targets: validate (shuts uplinks, always restores: bypass test),"
 	@echo "           scenario (refuses unless NETOPS360_ALLOW_FAULTS=1 is set)"
@@ -65,14 +72,25 @@ lab-status: ## Show lab containers (LAB_ENV)
 lab-health: ## Read-only services + BGP health (LAB_ENV)
 	$(RUN) netops lab health --env $(LAB_ENV)
 
-lab-down: ## Destroy this project's lab only (LAB_ENV)
+# Destructive/disruptive targets must not act on the implicit default lab.
+# Expanded with the recipe, so it also refuses under `make -n` (nothing runs).
+require_explicit_lab_env = $(if $(filter command% environment%,$(origin LAB_ENV)),,$(error \
+	make $@: set LAB_ENV=minimal|full explicitly (destructive/disruptive target)))
+
+lab-down: ## Destroy this project's lab only (LAB_ENV, required explicitly)
+	$(require_explicit_lab_env)
 	$(RUN) netops lab down --env $(LAB_ENV)
+
+lab-redeploy-node: ## DISRUPTIVE: recreate one SONiC switch NODE in LAB_ENV, bootstrap it, validate
+	@test -n "$(NODE)" || { echo "usage: make lab-redeploy-node NODE=leaf3 [LAB_ENV=full]" >&2; exit 2; }
+	$(RUN) netops lab redeploy-node --env $(LAB_ENV) --node $(NODE) --profile $(PROFILE) --i-understand-this-is-disruptive
 
 lab-up: ## Deploy the FULL lab (2 spines, 3 leaves, 3 hosts) and bootstrap it to intent
 	$(RUN) netops lab up --env full
 	$(RUN) netops lab bootstrap --env full
 
-validate: ## Live suite + evidence, then live pytest (LAB_ENV). DISRUPTIVE but restoring: --with-faults
+validate: ## Live suite + evidence, then live pytest (LAB_ENV required). DISRUPTIVE but restoring: --with-faults
+	$(require_explicit_lab_env)
 	$(RUN) netops lab validate --env $(LAB_ENV) --with-faults
 	NETOPS360_LAB_ENV=$(LAB_ENV) $(RUN) pytest -m requires_lab
 
@@ -105,13 +123,12 @@ define not_implemented
 endef
 
 .PHONY: test-contract lab-up-minimal lab-status lab-health lab-down validate evidence-verify \
-	lab-up scenario scenario-list test-integration test-failure plan snapshot validate-pre validate-post api-up \
+	lab-up lab-redeploy-node scenario scenario-list test-integration test-failure plan snapshot validate-pre validate-post api-up \
 	api-down worker-up worker-down ansible-check ansible-site telemetry-up telemetry-down telemetry-status demo perf
 
 # ------------------------------------------------------------------ change pipeline (Slice D)
-PLAN_ENV ?= full
+PLAN_ENV ?= $(LAB_ENV)
 TARGET ?= all
-PROFILE ?= lab
 PLAN ?=
 SNAPSHOT ?=
 LISTEN ?= 127.0.0.1:8000
@@ -123,14 +140,14 @@ test-integration: ## Live integration tests (needs the full lab; API+worker star
 test-failure: ## Failure-mode tests (offline simulations + live drills when the lab is up)
 	$(RUN) pytest -m failure
 plan: ## Build an immutable ChangePlan (PLAN_ENV, TARGET=all|leaf1,...; reads only)
-	$(RUN) netops plan --env $(PLAN_ENV) --target $(TARGET)
+	$(RUN) netops plan --env $(PLAN_ENV) --target $(TARGET) --profile $(PROFILE)
 snapshot: ## Read-only fabric snapshot for later change validation (PLAN_ENV)
-	$(RUN) netops snapshot create --env $(PLAN_ENV)
+	$(RUN) netops snapshot create --env $(PLAN_ENV) --profile $(PROFILE)
 validate-pre: ## Before a change: snapshot + full non-disruptive suite (PLAN_ENV)
-	$(RUN) netops snapshot create --env $(PLAN_ENV)
-	$(RUN) netops validate --suite full --env $(PLAN_ENV)
+	$(RUN) netops snapshot create --env $(PLAN_ENV) --profile $(PROFILE)
+	$(RUN) netops validate --suite full --env $(PLAN_ENV) --profile $(PROFILE)
 validate-post: ## After a change: full suite + before/after comparison (SNAPSHOT=, PLAN=)
-	$(RUN) netops validate --suite change --env $(PLAN_ENV) $(if $(SNAPSHOT),--before $(SNAPSHOT)) $(if $(PLAN),--plan $(PLAN))
+	$(RUN) netops validate --suite change --env $(PLAN_ENV) --profile $(PROFILE) $(if $(SNAPSHOT),--before $(SNAPSHOT)) $(if $(PLAN),--plan $(PLAN))
 api-up: ## Start the API (LISTEN=127.0.0.1:8000; 172.31.250.1:8000 for Prometheus), PROFILE
 	PROFILE=$(PROFILE) LISTEN=$(LISTEN) ENV=$(PLAN_ENV) scripts/netops-ctl.sh start api
 api-down: ## Stop the API
@@ -145,7 +162,7 @@ ansible-check: ## Ansible: precheck + plan + canary in check mode (no writes)
 	$(ANSIBLE) ansible/playbooks/deploy_canary.yml --check --diff
 ansible-site: ## Ansible: full pipeline (deploys only approved per-host plans via the worker)
 	$(ANSIBLE) ansible/playbooks/site.yml
-TELEMETRY_ENV ?= full
+TELEMETRY_ENV ?= $(LAB_ENV)
 telemetry-up: ## Monitoring stack (compose, 127.0.0.1-bound) + host polling exporter (TELEMETRY_ENV)
 	$(RUN) netops telemetry init-env
 	docker compose up -d --wait
@@ -190,14 +207,13 @@ GNMI_ENV ?= full-gnmi
 GNMI_DEVICE ?= leaf3
 
 # --- Incidents / remediation (Slice G) ---
-PROFILE ?= lab
 .PHONY: incidents remediation-plan drill-config-drift test-incidents-live alertmanager-token
 incidents: ## List incidents (PROFILE)
 	$(RUN) netops incidents list --profile $(PROFILE)
 remediation-plan: ## Propose a remediation plan: INCIDENT=<id>
 	$(RUN) netops remediation plan $(INCIDENT) --profile $(PROFILE)
 drill-config-drift: ## Slice G hand-off drill (needs API+worker; NETOPS360_ALLOW_FAULTS=1; disruptive)
-	NETOPS360_PROFILE=$(PROFILE) $(RUN) netops scenario run config-drift-port --env full --param leaf=leaf1 --param spine=spine1
+	NETOPS360_PROFILE=$(PROFILE) $(RUN) netops scenario run config-drift-port --env $(LAB_ENV) --param leaf=leaf1 --param spine=spine1
 test-incidents-live: ## Live Slice G end-to-end tests (disruptive)
 	NETOPS360_LAB_ENV=full $(RUN) pytest -m integration tests/integration/test_live_incidents.py
 alertmanager-token: ## (Re)create the alert-ingest token in place (git-ignored)

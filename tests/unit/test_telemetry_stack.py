@@ -85,6 +85,9 @@ def test_spec_alerts_exist_with_for_and_severity() -> None:
     }
     assert required <= set(alerts)
     for name, rule in alerts.items():
+        if name == "Watchdog":  # dead man's switch: always firing, severity none
+            assert rule["expr"] == "vector(1)" and rule["labels"]["severity"] == "none"
+            continue
         assert "for" in rule, name
         assert rule["labels"]["severity"] in {"critical", "warning"}, name
     # Slice D made the job alerts real: no pending markers remain.
@@ -151,3 +154,25 @@ def test_dashboards_show_gaps_and_no_data_honestly() -> None:
 def test_datasource_uid_is_stable() -> None:
     ds = yaml.safe_load((REPO_ROOT / "grafana/provisioning/datasources/prometheus.yml").read_text())
     assert ds["datasources"][0]["uid"] == "netops-prometheus"
+
+
+def test_hardening_alerts_and_meta_routing() -> None:
+    alerts = _alerts()
+    assert {
+        "NetOpsWorkerDown",
+        "NetOpsJobStoreDown",
+        "NetOpsWebhookRejectionsHigh",
+        "NetOpsIncidentOpenTooLong",
+        "Watchdog",
+    } <= set(alerts)
+    # an intentionally stopped, idle worker must not page: gated on expected/crash
+    expr = alerts["NetOpsWorkerDown"]["expr"]
+    assert "netops_worker_expected == 1" in expr
+    assert "3 * netops_worker_heartbeat_interval_seconds" in expr
+    assert alerts["NetOpsWorkerDown"]["labels"]["severity"] == "warning"
+    am = yaml.safe_load((REPO_ROOT / "telemetry/alertmanager/alertmanager.yml").read_text())
+    routes = {tuple(r["matchers"]): r["receiver"] for r in am["route"]["routes"]}
+    assert routes[("alertname = Watchdog",)] == "null"
+    assert routes[("alertname = NetOpsIncidentOpenTooLong",)] == "operator-attention"
+    null = next(r for r in am["receivers"] if r["name"] == "null")
+    assert set(null) == {"name"}  # no integration: never reaches the incident webhook

@@ -75,29 +75,63 @@ def create_token(path: Path, identity: str, roles: list[str]) -> tuple[str, dict
     }
     entries = load_tokens(path)
     entries.append(entry)
+    _write_tokens(path, entries)
+    return token, entry
+
+
+def _write_tokens(path: Path, entries: list[dict[str, Any]]) -> None:
+    """Atomic replace (new inode), 0600 file in a 0700 directory."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.parent.chmod(0o700)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(entries, indent=1, sort_keys=True))
     tmp.chmod(0o600)
     tmp.replace(path)
-    return token, entry
+
+
+# Fields that may be shown. Never the hash (or, obviously, the token itself).
+PUBLIC_TOKEN_FIELDS = ("id", "identity", "roles", "created_at")
+
+
+def list_tokens(path: Path) -> list[dict[str, Any]]:
+    """Token metadata only: id, identity, roles, created_at. Never hashes."""
+    return [
+        {k: e.get(k) for k in PUBLIC_TOKEN_FIELDS}
+        for e in sorted(load_tokens(path), key=lambda e: str(e.get("created_at", "")))
+    ]
+
+
+def revoke_token(path: Path, token_id: str) -> dict[str, Any]:
+    """Remove the entry with ``token_id``; returns its public metadata. The running API
+    reloads the file on change, so the token stops working at its next request."""
+    if re.fullmatch(r"[0-9a-f]{1,64}", token_id) is None:
+        raise TokenFileError(f"invalid token id {token_id!r}")
+    entries = load_tokens(path)
+    keep = [e for e in entries if str(e.get("id", "")) != token_id]
+    gone = [e for e in entries if str(e.get("id", "")) == token_id]
+    if not gone:
+        raise TokenFileError(f"no token with id {token_id} in {path}")
+    _write_tokens(path, keep)
+    return {k: gone[0].get(k) for k in PUBLIC_TOKEN_FIELDS}
 
 
 class TokenVerifier:
     def __init__(self, path: Path) -> None:
         self.path = path
-        self._mtime: float | None = None
+        self._mtime: tuple[int, int, int] | None = None
         self._entries: list[dict[str, Any]] = []
 
     def entries(self) -> list[dict[str, Any]]:
         try:
-            mtime = self.path.stat().st_mtime
+            st = self.path.stat()
         except OSError:
             self._entries, self._mtime = [], None
             return []
-        if mtime != self._mtime:
-            self._entries, self._mtime = load_tokens(self.path), mtime
+        # mtime alone can miss a rewrite within the timestamp granularity; the atomic
+        # replace used by create/revoke always changes the inode.
+        key = (st.st_mtime_ns, st.st_ino, st.st_size)
+        if key != self._mtime:
+            self._entries, self._mtime = load_tokens(self.path), key
         return self._entries
 
     def verify(self, token: str | None) -> Principal | None:

@@ -30,7 +30,15 @@ TELEMETRY_ALERTS = frozenset(
         "NetOpsMonitoringTargetDown",
     }
 )
-AUTOMATION_ALERTS = frozenset({"NetOpsJobStuck", "NetOpsRecoveryRequired"})
+AUTOMATION_ALERTS = frozenset(
+    {
+        "NetOpsJobStuck",
+        "NetOpsRecoveryRequired",
+        "NetOpsWorkerDown",
+        "NetOpsJobStoreDown",
+        "NetOpsWebhookRejectionsHigh",
+    }
+)
 LINK_ALERTS = frozenset(
     {"NetOpsInterfaceDownUnexpected", "NetOpsInterfaceErrors", "NetOpsBgpNeighborDown"}
 )

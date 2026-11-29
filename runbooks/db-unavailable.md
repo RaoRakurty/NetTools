@@ -13,6 +13,8 @@ The SQLite state store (`tmp/state/netops360.db`, WAL mode; path from `config/pr
 
 Fail-closed behaviour to rely on: a worker that cannot heartbeat loses its lease and stops before its next write; nothing can be approved or queued; device locks cannot be acquired.
 
+Alerts added in the hardening pass: `NetOpsJobStoreDown` (`netops_job_store_up == 0`), possibly `NetOpsMonitoringTargetDown` for the API.
+
 ## Safe diagnostics
 
 ```bash

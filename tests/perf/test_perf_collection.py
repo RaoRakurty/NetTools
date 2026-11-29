@@ -78,6 +78,9 @@ def test_bounded_concurrent_collection(switches: int, recorder: Recorder) -> Non
         upper = total / workers + longest + SLACK_S + 0.05 * total / workers
         assert lower * 0.98 <= cycle <= upper, (cycle, lower, upper)
         cmds = [commands_per_device(t) for t in targets]
+        # measured, not just derived: reads issued == constant per device (batched
+        # PORT_TABLE read), independent of port count (492-port spines at 500)
+        assert gauge.calls == sum(cmds), (gauge.calls, sum(cmds))
         recorder.add(
             "collection",
             switches,
@@ -127,9 +130,11 @@ def test_per_device_timeout_is_honoured(switches: int, recorder: Recorder) -> No
         assert state.errors_total[(name, "timeout")] == 1
     fast = [s for s in snaps if s.device not in slow]
     # A switch whose OWN read count needs more than half the budget at this latency
-    # (the 492-port spines of the 500-switch fabric issue ~500 reads) may legitimately
-    # hit the deadline; it must then stop at the budget like the slow ones. Every
-    # other switch must complete despite its slow neighbours.
+    # may legitimately hit the deadline; it must then stop at the budget like the
+    # slow ones. Since the PORT_TABLE read is batched (one exec per device), the
+    # read count is constant, so no switch is "wide" any more (the 492-port spines
+    # of the 500-switch fabric used to issue ~500 reads). Every other switch must
+    # complete despite its slow neighbours.
     wide = {t.name for t in targets if commands_per_device(t) * FAST_LATENCY_S > timeout_s / 2}
     for s in fast:
         if s.device in wide and not s.complete:

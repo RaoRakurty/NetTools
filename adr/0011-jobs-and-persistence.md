@@ -38,5 +38,8 @@ One worker means writes are serialized lab-wide. That's acceptable and simpler t
 ## Verification evidence (to collect)
 Unit tests: the transition table, fencing (stale token rejected), idempotency (duplicate key returns the same job), restart classification. Failure tests: worker killed mid-job, lock expiry. Live: one plan executed through the worker against the lab.
 
+## Addendum (hardening pass): recovery resolution
+A RECOVERY_REQUIRED job stays terminal. `netops recovery resolve` first runs read-only validation of the job's devices (services, running-vs-intended, BGP). Only if every check passes does it release the locks and record `recovery_resolved_by`/`recovery_resolution`. Otherwise `--force --reason` is required and audit-flagged `FORCED_RECOVERY_RESOLUTION`. `netops_jobs_recovery_required` counts only unresolved jobs.
+
 ## Revisit triggers
 More than one worker host; multi-user concurrency; Postgres stretch.

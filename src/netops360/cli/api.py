@@ -1,4 +1,4 @@
-"""``netops api serve`` and ``netops api token create`` (ADR-0013)."""
+"""``netops api serve`` and ``netops api token create|list|revoke`` (ADR-0013)."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from typing import Annotated
 
 import typer
 
-from netops360.api.auth import ROLES, TokenFileError, create_token
-from netops360.cli.change import ProfileOpt, settings_for, store_for
+from netops360.api.auth import ROLES, TokenFileError, create_token, list_tokens, revoke_token
+from netops360.cli.change import ActorOpt, ProfileOpt, actor_of, settings_for, store_for
 from netops360.cli.lab import _err
 from netops360.lab.generated import GeneratedEnv, load_generated
 from netops360.lab.host_client import HostClient
@@ -109,3 +109,52 @@ def token_create(
         return
     typer.echo(f"stored hash only in {path}; the token is shown once:")
     typer.echo(token)
+
+
+@token_app.command("list")
+def token_list(
+    token_file: Annotated[Path | None, typer.Option("--token-file")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+    profile: ProfileOpt = None,
+) -> None:
+    """List tokens: id, identity, roles, created. Never prints hashes or tokens."""
+    import json  # noqa: PLC0415
+
+    settings = settings_for(profile)
+    path = token_file or settings.token_file
+    try:
+        rows = list_tokens(path)
+    except TokenFileError as exc:
+        _err(str(exc))
+        raise typer.Exit(EXIT_USAGE) from None
+    if as_json:
+        typer.echo(json.dumps(rows, indent=1, sort_keys=True))
+        return
+    typer.echo(f"{'ID':<14} {'IDENTITY':<24} {'CREATED':<28} ROLES")
+    for r in rows:
+        typer.echo(
+            f"{r['id']!s:<14} {r['identity']!s:<24} {r['created_at'] or '-'!s:<28} "
+            f"{','.join(r['roles'] or [])}"
+        )
+    typer.echo(f"{len(rows)} token(s) in {path}")
+
+
+@token_app.command("revoke")
+def token_revoke(
+    token_id: Annotated[str, typer.Argument(help="Token id from 'netops api token list'")],
+    token_file: Annotated[Path | None, typer.Option("--token-file")] = None,
+    actor: ActorOpt = None,
+    profile: ProfileOpt = None,
+) -> None:
+    """Revoke (delete) a token by id. The running API stops accepting it at the next
+    request (it reloads the token file on change). Audited."""
+    settings = settings_for(profile)
+    path = token_file or settings.token_file
+    who = actor_of(actor)
+    try:
+        entry = revoke_token(path, token_id)
+    except TokenFileError as exc:
+        _err(str(exc))
+        raise typer.Exit(EXIT_USAGE) from None
+    store_for(settings).audit(who, "api.token.revoke", token_id, "ok", entry)
+    typer.echo(f"revoked token {entry['id']} identity {entry['identity']} roles {entry['roles']}")

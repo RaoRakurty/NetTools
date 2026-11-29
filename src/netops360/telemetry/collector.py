@@ -35,6 +35,7 @@ from netops360.telemetry.reads import (
     IfCounters,
     SelectedRoute,
     read_link_stats,
+    read_port_status,
     read_route_table,
     route_counts,
 )
@@ -219,11 +220,16 @@ def collect_device(
         validation["services"] = all(services.values())
 
         def ports() -> dict[str, PortStatus]:
-            out = {}
-            for p in target.ports:
-                st = client.port_oper_status(p)
-                out[p] = PortStatus(st["admin_status"] == "up", st["oper_status"] == "up")
-            return out
+            # One redis-cli exec for all ports when the transport takes stdin
+            # (docker exec does); per-port HGETALL otherwise. Same values.
+            if client.transport.capabilities.stdin:
+                status = read_port_status(client.transport, target.ports)
+            else:
+                status = {p: client.port_oper_status(p) for p in target.ports}
+            return {
+                p: PortStatus(status[p]["admin_status"] == "up", status[p]["oper_status"] == "up")
+                for p in target.ports
+            }
 
         if stage("ports", ports):
             validation["interfaces"] = all(

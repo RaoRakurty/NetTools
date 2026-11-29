@@ -185,7 +185,7 @@ flowchart LR
 ```mermaid
 flowchart LR
   SW["SONiC switches"] -- "docker exec (read-only)<br/>vtysh json · redis-cli · ip -j -s link" --> EXP["Exporter<br/>poll 15 s, bounded concurrency"]
-  EXP -- "/metrics" --> PROM["Prometheus<br/>18 rules"]
+  EXP -- "/metrics" --> PROM["Prometheus<br/>23 rules (19 alerts + Watchdog dead-man switch)"]
   API["API /metrics<br/>jobs · locks · webhook"] --> PROM
   PROM --> GRAF["Grafana<br/>5 dashboards (stable UIDs)"]
   PROM -- alerts --> AM["Alertmanager<br/>group · dedup · inhibit"]

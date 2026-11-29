@@ -17,7 +17,7 @@ Pipeline (ADR-0016): Alertmanager webhook → dedup → incident per failure dom
 - Incident state `AWAITING_APPROVAL` / `REMEDIATION_PROPOSED`: a plan exists and waits for you.
 - Incident state `ESCALATED`: refused cause, failed diagnosis, plan could not be built, or the remediation job ended in a failed state.
 - Incident stuck in `OPEN`: the worker is not running (it performs auto-diagnosis; see [worker-crash](worker-crash.md)).
-- `netops_incidents_open{state=...}` shows the same; no alert rule exists on incident age.
+- `netops_incidents_open{state=...}` shows the same. `NetOpsIncidentOpenTooLong` (warning) fires when the oldest incident not yet CLOSED is older than 30 minutes (`netops_incident_oldest_open_created_timestamp_seconds`). It goes to Alertmanager's `operator-attention` receiver, not the incident webhook, so it never opens an incident of its own; see it in Alertmanager (`127.0.0.1:9093`) or Grafana.
 
 Measured lab timings (`milestones/slice-g/20261129T080526Z-41d6f33d7170`): alert firing 50.6 s after the fault, incident 65.7 s, plan proposed 89.1 s, RESOLVED at 215.3 s with a human approval in the loop.
 
@@ -75,7 +75,22 @@ Approver policy: under the `default` profile self-approval is refused, so the pl
 
 B. **Decline**: do nothing; the plan expires and its job goes STALE. If the plan was created but never queued and all member alerts resolve, the pending job is cancelled automatically. Record why you declined in the change or incident log.
 
-C. **Escalated incident**: fix the cause through the matching runbook. When every member alert has resolved, the incident moves to CLOSED by itself. If you fixed something and want automation to re-evaluate before that, run `netops incidents diagnose <incident_id>`. There is no command to close, acknowledge or assign an incident by hand.
+C. **Escalated incident**: first take ownership, then fix the cause through the matching runbook:
+
+```bash
+netops incidents ack <incident_id> --note "looking at leaf3"   # API: POST /api/v1/incidents/<id>/ack (operator)
+```
+
+`ack` records `acked_by`/`acked_at`, an `acknowledged` event and an `incident.ack` audit event. It is not a state change, a second ack keeps the first owner, and a CLOSED incident cannot be acknowledged (exit 4).
+
+When every member alert has resolved, the incident moves to CLOSED by itself. If you fixed something and want automation to re-evaluate before that, run `netops incidents diagnose <incident_id>`. If the incident must be closed by hand (for example an alert that will not resolve on its own after a verified manual recovery):
+
+```bash
+netops incidents close <incident_id> --reason "leaf3 redeployed; validation 50/50 bundle <id>"
+# API: POST /api/v1/incidents/<id>/close {"reason": "..."} (operator)
+```
+
+Manual close is allowed **only from `RESOLVED` or `ESCALATED`**. Any other state (a plan awaiting approval, a remediation in flight) is refused with exit 4 / HTTP 409: decline or finish the remediation first. `--reason` is mandatory. The transition reason is `manual close: <reason>`, with a `manual-close` event and an `incident.close` audit event flagged `MANUAL_INCIDENT_CLOSE` (it records how many member alerts were still firing). Closing does not silence Alertmanager. If a member alert is still firing, the command warns, and a new episode of that alert opens a new incident. There is no command to assign an incident.
 
 D. **Escalation path for people**: this lab has a single engineer and no paging integration (Alertmanager's only receiver is the NetOps360 webhook). Hand-off is manual: capture the evidence below and inform the lab owner. `UNVERIFIED`: any on-call or ticketing process.
 
@@ -84,12 +99,13 @@ D. **Escalation path for people**: this lab has a single engineer and no paging 
 - The plan diff is not exactly the bounded action for the diagnosed cause.
 - The same incident domain reopens after a successful remediation (something keeps re-creating the drift: a second writer).
 - The remediation job ends `ROLLED_BACK`, `FAILED` or `RECOVERY_REQUIRED`.
+- You are asked to close an incident by hand while its member alerts are still firing and nobody can explain why.
 - You are asked to enable `remediation_auto_execute` to save time. That is a policy change (ADR-0016 revisit trigger), not an operational step.
 - Both members of a redundant pair are involved.
 
 ## Evidence
 
-- `netops incidents show <incident_id> --json` (alerts, append-only transitions, diagnoses with their bundle paths, timings, closure evidence).
+- `netops incidents show <incident_id> --json` (alerts, append-only transitions, events including `acknowledged`/`manual-close`, `acked_by`, diagnoses with their bundle paths, timings, closure evidence).
 - The diagnosis bundle, the remediation plan (`netops plans show`), the approval line, and the job bundle (`netops jobs show <job_id> --steps`).
 - `netops evidence verify <bundle>` for each bundle.
 - Reference drills: `artifacts/evidence/milestones/slice-g/README.md` (config-drift-port, frr-drift, link-carrier-loss escalation).
