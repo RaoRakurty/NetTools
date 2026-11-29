@@ -73,7 +73,8 @@ Disruptive actions (fault scenarios, bypass tests, live drills) refuse to run wi
    - no BGP config daemon in the image;
    - the image's own YANG rejecting its default config;
    - the hold-timer blackhole.
-4. [docs/threat_model.md](docs/threat_model.md), then [docs/demo.md](docs/demo.md).
+4. [docs/cicd.md](docs/cicd.md): Git, GitHub, pull requests, CI/CD and how they chain together, with the first real runs.
+5. [docs/threat_model.md](docs/threat_model.md), then [docs/demo.md](docs/demo.md).
 
 ## License
 
