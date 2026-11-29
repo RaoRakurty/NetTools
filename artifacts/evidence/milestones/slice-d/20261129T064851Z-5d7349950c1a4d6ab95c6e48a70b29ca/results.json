@@ -1,0 +1,29 @@
+{
+  "checks": [],
+  "steps": [
+    {
+      "detail": {
+        "reason": "targets ['leaf1', 'leaf2', 'leaf3', 'spine1', 'spine2']"
+      },
+      "device": "",
+      "status": "APPROVED->ACQUIRING_LOCKS",
+      "step": "transition"
+    },
+    {
+      "detail": {
+        "reason": "locks held, fencing tokens {'leaf1': 6, 'leaf2': 7, 'leaf3': 8, 'spine1': 9, 'spine2': 10}"
+      },
+      "device": "",
+      "status": "ACQUIRING_LOCKS->PRECHECKING",
+      "step": "transition"
+    },
+    {
+      "detail": {
+        "reason": "device state changed since plan on ['leaf2']"
+      },
+      "device": "",
+      "status": "PRECHECKING->STALE",
+      "step": "transition"
+    }
+  ]
+}

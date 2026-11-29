@@ -28,6 +28,14 @@ Option 2, declared in intent (`bgp.timers`) and validated:
 - Keepalive traffic is negligible at this scale.
 - Under heavy host CPU contention a 9 s hold could flap. The exporter's BGP metrics and alerts would show that, and the timers can be relaxed in intent.
 
+## Measured result (2026-11-29, after deployment via the Slice D pipeline)
+| Scenario | Spine detection, before → after | Worst blackhole, before → after |
+|---|---|---|
+| leaf3/spine2 | 160.6 s → 8.15 s | 159.9 s → 7.07 s |
+| leaf1/spine1 | 125.6 s → 9.56 s | none → none |
+
+All 12 views negotiated hold 9000 ms, and each reset re-established in about 2.1 s (`milestones/slice-d/20261129T065544Z-*`, `milestones/slice-c-timers/`).
+
 ## Verification evidence
 - Offline: `tests/unit/test_bgp_timers.py` (schema, rendering on every switch, differ add/noop/remove).
 - Live: the Slice D deployment evidence plus uplink-failure re-measurement (`artifacts/evidence/milestones/slice-c-timers/`).

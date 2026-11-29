@@ -1,6 +1,6 @@
 # ADR-0011: Job execution architecture and persistence store
 
-- **Status:** Proposed (Slice D)
+- **Status:** Accepted (Slice D, 2026-11-29: SQLite WAL store with append-only triggers, leases, fencing; SIGKILL-mid-write test → RECOVERY_REQUIRED; live drills in `milestones/slice-d/`)
 - **Date:** 2026-11-29
 
 ## Context

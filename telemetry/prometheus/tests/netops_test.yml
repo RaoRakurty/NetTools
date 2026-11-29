@@ -109,3 +109,41 @@ tests:
         exp_samples:
           - labels: '{device="leaf1",interface="Ethernet0"}'
             value: 4133.333333333333
+
+  # Slice D: durable job metrics from the API.
+  - interval: 15s
+    input_series:
+      - series: 'netops_jobs_recovery_required{job="netops-api",instance="172.31.250.1:8000"}'
+        values: "0 0 1 1 1 0"
+      - series: 'netops_jobs_stuck{job="netops-api",instance="172.31.250.1:8000"}'
+        values: "0+0x2 1+0x30"
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: NetOpsRecoveryRequired
+        exp_alerts: []
+      - eval_time: 30s
+        alertname: NetOpsRecoveryRequired
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: netops-api
+              instance: 172.31.250.1:8000
+            exp_annotations:
+              summary: "1 job(s) in RECOVERY_REQUIRED"
+              description: "A write's postconditions were not met; operator recovery needed (never retried automatically). Resolve with 'netops recovery resolve <job>'."
+      - eval_time: 75s
+        alertname: NetOpsRecoveryRequired
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: NetOpsJobStuck
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: NetOpsJobStuck
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: netops-api
+              instance: 172.31.250.1:8000
+            exp_annotations:
+              summary: "1 NetOps360 job(s) stuck"
+              description: "Jobs exceeded their lease/heartbeat without progressing."

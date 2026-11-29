@@ -29,9 +29,13 @@ def _git(_: Path) -> dict[str, Any]:
 
 def _bundle(tmp_path: Path) -> Path:
     rec = EvidenceRecorder(
-        tmp_path, environment="minimal", operation="test", clock=_fixed_clock,
-        run_id="r1", git=_git,
-    )  # fmt: skip
+        tmp_path,
+        environment="minimal",
+        operation="test",
+        clock=_fixed_clock,
+        run_id="r1",
+        git=_git,
+    )
     ident = TransportIdentity("mock", "leaf1", "mock-leaf1")
     rec.record_command(ident, CommandResult(("cat", "/etc/x"), 0, "password hunter2\n", ""))
     rec.snapshot("pre", "leaf1", "frr.running.conf", "router bgp 65001\n")
@@ -56,9 +60,11 @@ def test_bundle_layout_and_verify_ok(tmp_path: Path) -> None:
     assert "virtual switch: no ASIC hashing claims" in manifest["limitations"]
     paths = {f["path"] for f in manifest["files"]}
     assert paths == {
-        "operations.jsonl", "results.json",
-        "snapshots/pre/leaf1/frr.running.conf", "snapshots/post/leaf1/state.json",
-    }  # fmt: skip
+        "operations.jsonl",
+        "results.json",
+        "snapshots/pre/leaf1/frr.running.conf",
+        "snapshots/post/leaf1/state.json",
+    }
     ops = (b / "operations.jsonl").read_text()
     assert "hunter2" not in ops and REDACTED in ops
     assert not list(tmp_path.glob(".*staging*"))
@@ -135,5 +141,8 @@ def test_redact_leaves_normal_output_alone() -> None:
 
 def test_redact_argv() -> None:
     assert redact_argv(["tool", "--password", "x", "plain"]) == [
-        "tool", "--password", REDACTED, "plain",
-    ]  # fmt: skip
+        "tool",
+        "--password",
+        REDACTED,
+        "plain",
+    ]

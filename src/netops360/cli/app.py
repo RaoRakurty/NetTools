@@ -14,7 +14,9 @@ from typing import Annotated
 
 import typer
 
+from netops360.cli import change as change_mod
 from netops360.cli import doctor as doctor_mod
+from netops360.cli.api import api_app
 from netops360.cli.lab import evidence_app, lab_app
 from netops360.cli.scenario import scenario_app
 from netops360.cli.telemetry import telemetry_app
@@ -35,6 +37,17 @@ app.add_typer(lab_app, name="lab")
 app.add_typer(evidence_app, name="evidence")
 app.add_typer(scenario_app, name="scenario")
 app.add_typer(telemetry_app, name="telemetry")
+app.add_typer(change_mod.change_app, name="plans")
+app.add_typer(change_mod.jobs_app, name="jobs")
+app.add_typer(change_mod.worker_app, name="worker")
+app.add_typer(change_mod.snapshot_app, name="snapshot")
+app.add_typer(change_mod.recovery_app, name="recovery")
+app.add_typer(api_app, name="api")
+app.command("plan")(change_mod.plan_cmd)
+app.command("diff")(change_mod.diff_cmd)
+app.command("approve")(change_mod.approve_cmd)
+app.command("execute")(change_mod.execute_cmd)
+app.command("validate")(change_mod.validate_cmd)
 
 IntentDir = Annotated[Path, typer.Option("--intent-dir", help="Intent tree root.")]
 EnvOpt = Annotated[str, typer.Option("--env", help="Environment name, or 'all'.")]

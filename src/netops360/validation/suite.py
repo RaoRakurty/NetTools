@@ -55,11 +55,18 @@ def run_validation(
     echo: Echo = print,
     bypass: bool = True,
     isolation: Callable[[str], bool] | None = None,
+    intended_scope: set[str] | None = None,
+    extra: Callable[[str], list[CheckResult]] | None = None,
+    snapshot_phases: tuple[str, str] = ("pre", "post"),
 ) -> bool:
     """Run every live check. ``bypass`` runs the management-bypass negative test: the
     single-uplink shut (minimal env) or, where every leaf is dual-homed (full env), the
     ``fabric-isolation`` scenario via ``isolation(leaf)`` -- only when the caller was
-    authorized for faults (``--with-faults``); otherwise it is reported as NOT RUN."""
+    authorized for faults (``--with-faults``); otherwise it is reported as NOT RUN.
+
+    ``intended_scope``: switches whose running state must equal intent (default: all).
+    Change jobs pass their targets (or none after a rollback); ``extra(device)`` adds
+    per-switch checks (e.g. running-vs-backup, negotiated BGP hold time)."""
     gen = ctx.gen
     results: list[CheckResult] = []
 
@@ -75,12 +82,12 @@ def run_validation(
         if rec_ is not None:
             rec_.meta["sonic_build"][name] = ident.detail
             rec_.snapshot(
-                "pre",
+                snapshot_phases[0],
                 name,
                 "config_db.managed.json",
                 managed_view(c.config_db(), used_ports(gen.candidate_config_db(name))),
             )
-            rec_.snapshot("pre", name, "frr.running.conf", c.frr_running_config())
+            rec_.snapshot(snapshot_phases[0], name, "frr.running.conf", c.frr_running_config())
         rec(ident)
         rec(check_interface_mapping(c, dev))
         rec(check_services(c))
@@ -91,8 +98,11 @@ def run_validation(
             routes = gen.expectations["routes"].get(name, [])
             rec(wait_for(ctx, lambda c=c, routes=routes: check_routes(c, routes), 60))  # type: ignore[misc]
             rec(wait_for(ctx, lambda c=c, routes=routes: check_ecmp_asic(c, routes), 30))  # type: ignore[misc]
-        rec(check_running_vs_intended(c, gen))
+        if intended_scope is None or name in intended_scope:
+            rec(check_running_vs_intended(c, gen))
         rec(check_saved_vs_running(c))
+        for r in extra(name) if extra is not None else []:
+            rec(r)
     for name, h in sorted(ctx.hosts.items()):
         rec(check_host_config(h, gen.devices[name], gen.mgmt_subnet))
     for pair in gen.expectations["host_reachability"]:  # every ordered pair (both directions)
@@ -129,9 +139,12 @@ def run_validation(
     if rec_ is not None:
         for name, c in sorted(ctx.switches.items()):
             rec_.snapshot(
-                "post", name, "bgp_summary.json", {ip: vars(p) for ip, p in c.bgp_summary().items()}
+                snapshot_phases[1],
+                name,
+                "bgp_summary.json",
+                {ip: vars(p) for ip, p in c.bgp_summary().items()},
             )
-            rec_.snapshot("post", name, "frr.running.conf", c.frr_running_config())
+            rec_.snapshot(snapshot_phases[1], name, "frr.running.conf", c.frr_running_config())
     passed = all(r.passed for r in results)
     echo(f"{sum(r.passed for r in results)}/{len(results)} checks passed")
     return passed

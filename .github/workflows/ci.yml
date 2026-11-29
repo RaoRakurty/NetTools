@@ -1,0 +1,183 @@
+# NetOps360 PR CI (Slice H; threat model T5, T6).
+#
+# Trust model: this workflow runs UNTRUSTED code (any pull request) on ephemeral
+# GitHub-hosted runners. It therefore:
+#   - triggers on `pull_request` only (never `pull_request_target`), so fork PRs
+#     get a read-only token and no repository secrets;
+#   - uses no repository secrets at all; the automatic GITHUB_TOKEN is read-only
+#     (top-level `permissions: contents: read`; a job may only add *read* scopes);
+#   - never touches the lab. Live checks run only in live-lab.yml on a separate,
+#     protected self-hosted runner, at an exact approved commit.
+# Every third-party action is pinned by full commit SHA (tag in the comment);
+# Dependabot (github-actions ecosystem) proposes bumps.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never cancel main runs
+
+env:
+  UV_VERSION: "0.13.10"
+  UV_PYTHON_DOWNLOADS: automatic
+  FORCE_COLOR: "1"
+
+jobs:
+  lint:
+    name: lint (ruff)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - run: uv run --locked ruff check src tests
+      - run: uv run --locked ruff format --check src tests
+
+  typecheck:
+    name: typecheck (mypy --strict)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - run: uv run --locked mypy
+
+  test:
+    name: tests (unit, contract, offline)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      # No lab here: requires_lab/requires_gnmi tests are not selected, and if
+      # one were, it skips explicitly (never falls back to mocks).
+      - run: uv run --locked pytest -m "unit or contract or offline"
+
+  generate:
+    name: intent validation + deterministic generation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - run: uv run --locked netops intent validate --env all
+      # Exit 3 = committed artifacts/generated/ differs from a fresh render.
+      - run: uv run --locked netops generate --env all --check
+
+  dependency-audit:
+    name: dependency audit (pip-audit, frozen lock)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: scripts/ci/pip-audit.sh
+
+  secret-scan:
+    name: secret scan (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks-action lists the PR's commits via the API
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # scan the full history of the PR range
+          persist-credentials: false
+      # Personal-account repos need no GITLEAKS_LICENSE (org repos would; that
+      # secret is deliberately not wired here -- PR CI uses no secrets).
+      # The token is the automatic, read-only GITHUB_TOKEN.
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+
+  telemetry-config:
+    name: promtool + amtool config checks (pinned images)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Images are pulled by the digests pinned in compose.yml.
+      - run: scripts/ci/telemetry-check.sh
+
+  workflow-lint:
+    name: workflow lint (actionlint, zizmor)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: false
+      # actionlint binary is checksum-verified against its release checksums file.
+      - run: scripts/ci/workflow-lint.sh
+
+  sbom:
+    name: SBOM (CycloneDX, runtime deps)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: scripts/ci/sbom.sh sbom/netops360-python.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-python
+          path: sbom/netops360-python.cdx.json
+          if-no-files-found: error
+          retention-days: 30

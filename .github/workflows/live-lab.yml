@@ -1,0 +1,126 @@
+# NetOps360 live lab validation (Slice H; threat model T5, T9).
+#
+# TRUST SEPARATION
+#   PR CI (ci.yml, codeql.yml): untrusted code, ephemeral GitHub-hosted runners,
+#     read-only token, no secrets, never touches the lab.
+#   This workflow: trusted operation on the lab host. It
+#     - is `workflow_dispatch` ONLY (needs write access to the repo to start;
+#       never triggered by pull requests, pushes or forks);
+#     - runs on a dedicated self-hosted runner labelled `netops360-lab` that no
+#       other workflow may target (enforced by tests/unit/test_ci_policy.py);
+#     - is gated by the `lab` deployment environment (required reviewers);
+#     - runs only the exact commit the operator typed (input sha == github.sha ==
+#       checked-out HEAD) and only an allowlisted target (minimal|full).
+#
+# OWNER SETUP (GitHub settings; cannot be expressed in this file):
+#   1. Settings > Environments > New environment `lab`:
+#        - Required reviewers: the owner (and "Prevent self-review" if >1 maintainer).
+#        - Deployment branches and tags: "Selected branches" -> `main` (protected).
+#          This matters: workflow_dispatch runs the workflow file FROM THE CHOSEN
+#          REF, so a branch could edit this file to drop the gates. The
+#          environment branch rule + reviewer approval is the real control.
+#        - No environment secrets are needed (the lab is local to the runner).
+#   2. Register the runner on the lab host only, with labels
+#      `self-hosted,netops360-lab`, ideally `--ephemeral` (one job per
+#      registration), as a non-root user in groups docker + clab_admins, in a
+#      runner group restricted to this repository and this workflow.
+#   3. Settings > Actions > General: "Require approval for all external
+#      contributors" for fork PR workflows; keep the repo's default GITHUB_TOKEN
+#      permission at read-only.
+#   4. uv must be installed for the runner user (~/.local/bin/uv); the Makefile
+#      finds it. No setup-* action runs on the lab host.
+#
+# DISRUPTION: the default mode is read-only (lab health + live suite with
+# --no-bypass + live pytest excluding the bypass test). `make validate` is
+# disruptive-but-restoring (it shuts uplinks for the bypass/fabric-isolation
+# test), so it runs only when `disruptive: true` is explicitly chosen.
+name: live-lab
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Exact 40-hex commit SHA to validate (must equal the commit the run is dispatched at)
+        required: true
+        type: string
+      target:
+        description: Lab environment (allowlist)
+        required: true
+        type: choice
+        options: [minimal, full]
+        default: minimal
+      disruptive:
+        description: Also run `make validate` (disruptive but restoring; shuts uplinks)
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One lab, one run at a time; never cancel a run mid-change.
+concurrency:
+  group: live-lab
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: live validate (${{ inputs.target }})
+    runs-on: [self-hosted, netops360-lab] # zizmor: ignore[self-hosted-runner] -- by design: dispatch-only, protected env, exact SHA
+    environment: lab
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      INPUT_SHA: ${{ inputs.sha }}
+      INPUT_TARGET: ${{ inputs.target }}
+      INPUT_DISRUPTIVE: ${{ inputs.disruptive }}
+      LAB_ENV: ${{ inputs.target }}
+    steps:
+      - name: Gate (sha format + exact match, target allowlist)
+        # Runs before checkout, so no repository code executes if it fails.
+        # Inline on purpose: scripts/ci/live-lab-gate.sh repeats it post-checkout.
+        run: |
+          [[ "$INPUT_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be 40-hex"; exit 1; }
+          [[ "$INPUT_SHA" == "$GITHUB_SHA" ]] || { echo "::error::sha $INPUT_SHA != dispatched $GITHUB_SHA"; exit 1; }
+          case "$INPUT_TARGET" in minimal|full) ;; *) echo "::error::target not allowlisted"; exit 1 ;; esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          clean: true
+      - name: Verify checkout is the approved commit
+        run: scripts/ci/live-lab-gate.sh --verify-checkout
+      - name: Start marker for evidence collection
+        run: |
+          mkdir -p artifacts/evidence
+          touch "$RUNNER_TEMP/evidence-start"
+      - name: Offline gate on the lab host
+        run: |
+          make setup
+          make intent-validate
+          uv_bin=$(command -v uv || echo "$HOME/.local/bin/uv")
+          "$uv_bin" run --locked netops generate --env all --check
+      - name: Lab health (read-only)
+        run: make lab-health LAB_ENV="$LAB_ENV"
+      - name: Live suite, read-only (no bypass test, no faults)
+        env:
+          NETOPS360_ALLOW_FAULTS: "0"
+          NETOPS360_LAB_ENV: ${{ inputs.target }}
+        run: |
+          uv_bin=$(command -v uv || echo "$HOME/.local/bin/uv")
+          "$uv_bin" run --locked netops lab validate --env "$LAB_ENV" --no-bypass
+          "$uv_bin" run --locked pytest -m requires_lab -k "not bypass"
+      - name: make validate (DISRUPTIVE but restoring; opt-in)
+        if: inputs.disruptive
+        run: make validate LAB_ENV="$LAB_ENV"
+      - name: Collect + verify evidence bundles
+        if: always()
+        run: scripts/ci/collect-evidence.sh "$RUNNER_TEMP/evidence-start" "$RUNNER_TEMP/evidence-upload"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-${{ inputs.target }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/evidence-upload/
+          if-no-files-found: warn
+          retention-days: 30

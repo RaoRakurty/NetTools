@@ -15,8 +15,8 @@ Status values: Proposed → Accepted → Superseded by NNNN. An ADR whose decisi
 | [0008](0008-config-apply-rollback-semantics.md) | Config apply / rollback semantics (GCU + compensating FRR) | Accepted |
 | [0009](0009-transport-abstraction.md) | Transport abstraction (docker exec; SSH deferred) | Accepted |
 | [0010](0010-telemetry-collection-modes.md) | Telemetry collection modes (host polling exporter; gNMI blocked on sonic-vs) | Accepted |
-| [0011](0011-jobs-and-persistence.md) | Job execution architecture and persistence store (SQLite WAL + worker, fencing) | Proposed |
-| [0012](0012-approval-binding.md) | Approval-binding model (plan digest, single-use, revalidate → STALE) | Proposed |
-| [0013](0013-api-authentication.md) | API authentication (hashed bearer tokens, scoped roles) | Proposed |
-| 0014 | CI runner trust boundary | Not started (Slice H) |
+| [0011](0011-jobs-and-persistence.md) | Job execution architecture and persistence store (SQLite WAL + worker, fencing) | Accepted |
+| [0012](0012-approval-binding.md) | Approval-binding model (plan digest, single-use, revalidate → STALE) | Accepted |
+| [0013](0013-api-authentication.md) | API authentication (hashed bearer tokens, scoped roles) | Accepted |
+| [0014](0014-ci-runner-trust-boundary.md) | CI runner trust boundary | Accepted (not yet exercised on GitHub) |
 | [0015](0015-bgp-timers.md) | Fabric BGP timers 3/9 for failure detection | Accepted |

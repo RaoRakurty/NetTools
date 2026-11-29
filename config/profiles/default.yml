@@ -1,0 +1,18 @@
+# NetOps360 runtime profile: default (fail-closed). Select with --profile or
+# NETOPS360_PROFILE. Paths are relative to the repository root.
+profile: default
+db_path: tmp/state/netops360.db
+backups_dir: backups
+evidence_dir: artifacts/evidence
+plan_expiry_s: 1800          # ADR-0012: plans are short-lived
+approval_ttl_s: 1800         # capped at the plan's expiry
+allow_self_approval: false   # ADR-0012: refused by default
+worker_lease_s: 30
+worker_heartbeat_s: 5
+lock_ttl_s: 120              # renewed by the worker heartbeat
+job_stuck_after_s: 900
+leaf_batch_size: 2           # spines are always one per batch
+backup_retention: 20         # newest N plan backup directories kept
+api_body_limit_bytes: 65536
+api_token_file: secrets/api_tokens.json
+telemetry_exporter_url: http://172.31.250.1:9180/metrics

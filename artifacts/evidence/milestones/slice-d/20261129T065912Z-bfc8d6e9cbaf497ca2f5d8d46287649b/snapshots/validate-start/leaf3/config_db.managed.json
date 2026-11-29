@@ -1,0 +1,25 @@
+{
+  "INTERFACE": {
+    "Ethernet0": {},
+    "Ethernet0|10.0.0.5/31": {},
+    "Ethernet4": {},
+    "Ethernet4|10.0.0.11/31": {},
+    "Ethernet8": {},
+    "Ethernet8|192.168.30.1/24": {}
+  },
+  "LOOPBACK_INTERFACE": {
+    "Loopback0": {},
+    "Loopback0|10.255.0.13/32": {}
+  },
+  "PORT": {
+    "Ethernet0": {
+      "admin_status": "up"
+    },
+    "Ethernet4": {
+      "admin_status": "up"
+    },
+    "Ethernet8": {
+      "admin_status": "up"
+    }
+  }
+}

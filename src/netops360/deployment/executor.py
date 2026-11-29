@@ -1,0 +1,781 @@
+"""Change-job executor: revalidate -> fenced canary/batch apply -> validate -> evidence.
+
+Runs only inside the worker (``netops worker run``). Lifecycle per ADR-0008/0011/0012::
+
+    APPROVED -> ACQUIRING_LOCKS (sorted, fenced) -> PRECHECKING (revalidate plan
+    bindings + prechecks; any mismatch -> STALE, nothing written) -> RUNNING
+    (stage by stage, op by op; cancel/lease checked between ops; every write
+    fenced) -> VALIDATING (full non-disruptive suite + before/after change
+    comparison) -> SUCCEEDED
+
+    failed postcheck / stage gate / validation / cancel-after-write
+        -> ROLLBACK_REQUIRED -> ROLLING_BACK (reverse order: GCU rollback to the
+           plan checkpoint, FRR compensating delta, session re-resets, persist)
+        -> validation -> ROLLED_BACK
+    unmet write postcondition / uncertain write / failed rollback
+        -> RECOVERY_REQUIRED (device locks held; exit 5; never retried)
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from netops360.config import Settings
+from netops360.deployment import checks
+from netops360.deployment.backup import Backup, BackupError, prune_backups, take_backup
+from netops360.deployment.faults import Faults, authorize_faults, parse_faults
+from netops360.deployment.fencing import FencedTransport
+from netops360.deployment.sessions import SessionResetRefusedError, reset_session
+from netops360.errors import (
+    AuthorizationError,
+    NetOps360Error,
+    RecoveryRequiredError,
+    TransportError,
+)
+from netops360.evidence.bundle import EvidenceRecorder, git_info
+from netops360.jobs.states import JobState
+from netops360.jobs.store import Job, JobStore, LeaseLostError, LockLostError, LockUnavailableError
+from netops360.lab.generated import GeneratedEnv
+from netops360.lab.host_client import HostClient
+from netops360.planning.builder import expected_hold_ms
+from netops360.planning.models import ChangePlan, Operation, precheck_digest
+from netops360.planning.prechecks import device_prechecks
+from netops360.planning.snapshot import combined_digest, snapshot_digests
+from netops360.sonic import apply as sonic_apply
+from netops360.sonic.apply import StepOutcome
+from netops360.sonic.client import SonicClient
+from netops360.sonic.configdb import used_ports
+from netops360.transports.base import (
+    DEFAULT_TIMEOUT_S,
+    CommandResult,
+    RecordingTransport,
+    Transport,
+    TransportCapabilities,
+    TransportIdentity,
+)
+from netops360.validation.change import compare, fabric_snapshot
+from netops360.validation.live import CheckResult, LiveContext
+from netops360.validation.suite import run_validation
+
+Echo = Callable[[str], None]
+TransportFactory = Callable[[GeneratedEnv, str], Transport]
+GenLoader = Callable[[str], GeneratedEnv]
+
+WRITE_KINDS = frozenset({"checkpoint", "gcu-apply", "frr-apply", "bgp-session-reset", "persist"})
+
+
+class NeedRollback(NetOps360Error):
+    """Something failed after writes started; roll back the touched devices."""
+
+
+class StaleError(NetOps360Error):
+    pass
+
+
+class _DropFrrWrites:
+    """Fault hook: silently drops ``vtysh -f`` (simulates a write that never landed)."""
+
+    def __init__(self, inner: Transport) -> None:
+        self._inner = inner
+        self.dropped: list[tuple[str, ...]] = []
+
+    @property
+    def identity(self) -> TransportIdentity:
+        return self._inner.identity
+
+    @property
+    def capabilities(self) -> TransportCapabilities:
+        return self._inner.capabilities
+
+    def run(
+        self, argv: Any, *, stdin: str | None = None, timeout: float = DEFAULT_TIMEOUT_S
+    ) -> CommandResult:
+        args = tuple(str(a) for a in argv)
+        if args[:2] == ("vtysh", "-f"):
+            self.dropped.append(args)
+            return CommandResult(args, 0, "", "", 0.0)
+        return self._inner.run(argv, stdin=stdin, timeout=timeout)
+
+
+@dataclass(frozen=True)
+class ExecHooks:
+    """Live check implementations used by the executor (overridable in offline tests)."""
+
+    prechecks: Callable[..., tuple[list[Any], dict[str, Any]]] = device_prechecks
+    device_postcheck: Callable[..., list[CheckResult]] = checks.device_postcheck
+    stage_gate: Callable[[LiveContext], list[CheckResult]] = checks.stage_gate
+    fabric_snapshot: Callable[..., dict[str, Any]] = fabric_snapshot
+    suite: Callable[..., bool] = run_validation
+    leaf_guard: Callable[..., tuple[bool, dict[str, Any]]] = checks.leaf_redundancy_guard
+
+
+@dataclass
+class DeviceProgress:
+    backup: Backup | None = None
+    checkpoint: str | None = None
+    resets: list[str] = field(default_factory=list)  # peer IPs reset during apply
+    complete: bool = False
+
+
+class ChangeExecutor:
+    def __init__(
+        self,
+        store: JobStore,
+        settings: Settings,
+        job: Job,
+        *,
+        worker_id: str,
+        gen_loader: GenLoader,
+        transport_factory: TransportFactory,
+        echo: Echo = print,
+        sleep: Callable[[float], None] = time.sleep,
+        monotonic: Callable[[], float] = time.monotonic,
+        lease_lost: threading.Event | None = None,
+        git: Callable[[Path], dict[str, Any]] = git_info,
+        hooks: ExecHooks | None = None,
+    ) -> None:
+        self.store = store
+        self.settings = settings
+        self.job = job
+        self.worker_id = worker_id
+        self.gen_loader = gen_loader
+        self.tf = transport_factory
+        self.echo = echo
+        self.sleep = sleep
+        self.monotonic = monotonic
+        self.lease_lost = lease_lost or threading.Event()
+        self.git = git
+        self.hooks = hooks or ExecHooks()
+        self.plan: ChangePlan = store.get_plan(str(job.plan_id))
+        self.gen: GeneratedEnv
+        self.switches: dict[str, SonicClient] = {}
+        self.tokens: dict[str, int] = {}
+        self.progress: dict[str, DeviceProgress] = {}
+        self.touched: list[str] = []  # devices where a write started, in order
+        self.fenced: dict[str, FencedTransport] = {}
+        self.faults: Faults = parse_faults(list(job.options.get("faults", [])))
+        self.state = job.state
+        self.result: dict[str, Any] = {
+            "plan_id": self.plan.plan_id,
+            "plan_digest": self.plan.digest,
+        }
+        self.rec = EvidenceRecorder(
+            settings.evidence,
+            environment=self.plan.environment,
+            operation="change-execute",
+            repo=settings.repo,
+            clock=store.clock.now,
+            run_id=job.job_id,
+            git=git,
+        )
+
+    # ------------------------------------------------------------------ helpers
+
+    def say(self, msg: str) -> None:
+        self.echo(f"[job {self.job.job_id[:8]}] {msg}")
+
+    def move(self, dst: JobState, reason: str = "") -> None:
+        self.store.transition(
+            self.job.job_id, dst, self.worker_id, reason, lease_owner=self.worker_id
+        )
+        self.rec.step(
+            {
+                "device": "",
+                "step": "transition",
+                "status": f"{self.state}->{dst}",
+                "detail": {"reason": reason},
+            }
+        )
+        self.say(f"{self.state} -> {dst} {reason}")
+        self.state = dst
+
+    def check_lease(self) -> None:
+        if self.lease_lost.is_set():
+            raise LeaseLostError("heartbeat lost the job lease")
+        self.store.assert_lease(self.job.job_id, self.worker_id)
+
+    def cancel_requested(self) -> bool:
+        return self.store.get_job(self.job.job_id).cancel_requested
+
+    def step(self, outcome: StepOutcome) -> None:
+        d = outcome.as_dict()
+        self.rec.step(d)
+        self.store.add_step(
+            self.job.job_id,
+            outcome.step,
+            outcome.status,
+            outcome.device,
+            detail=outcome.detail,
+            warnings=outcome.warnings,
+        )
+        warn = f" WARN {outcome.warnings}" if outcome.warnings else ""
+        self.say(f"{outcome.device}: {outcome.step}: {outcome.status}{warn}")
+
+    def record_checks(self, results: list[CheckResult]) -> bool:
+        ok = True
+        for r in results:
+            self.rec.result(r.name, r.passed, r.device, **r.detail)
+            ok &= r.passed
+            if not r.passed:
+                self.say(f"FAIL {r.name} {r.device}")
+        return ok
+
+    def fence(self, device: str) -> Callable[[], None]:
+        def check() -> None:
+            self.check_lease()
+            token = self.tokens.get(device)
+            if token is None:
+                raise LockLostError(f"no lock held on {device}")
+            self.store.check_fence(device, self.job.job_id, token)
+
+        return check
+
+    def build_clients(
+        self, gen: GeneratedEnv
+    ) -> tuple[dict[str, SonicClient], dict[str, HostClient]]:
+        switches: dict[str, SonicClient] = {}
+        for d in gen.switches():
+            inner = RecordingTransport(self.tf(gen, d.name), self.rec.record_command)
+            ft = FencedTransport(inner, self.fence(d.name))
+            self.fenced[d.name] = ft
+            switches[d.name] = SonicClient(ft, sleep=self.sleep, clock=self.monotonic)
+        hosts = {
+            d.name: HostClient(RecordingTransport(self.tf(gen, d.name), self.rec.record_command))
+            for d in gen.hosts()
+        }
+        return switches, hosts
+
+    @property
+    def writes_issued(self) -> int:
+        return sum(t.writes for t in self.fenced.values())
+
+    # ------------------------------------------------------------------ main
+
+    def run(self) -> JobState:
+        plan = self.plan
+        self.rec.set(
+            "job",
+            {
+                "job_id": self.job.job_id,
+                "executed_by": self.job.executed_by,
+                "options": self.job.options,
+            },
+        )
+        self.rec.set(
+            "plan",
+            {
+                "plan_id": plan.plan_id,
+                "digest": plan.digest,
+                "risk": plan.risk,
+                "targets": plan.targets,
+                "creator": plan.creator,
+                "stages": [s.model_dump() for s in plan.stages],
+            },
+        )
+        self.rec.snapshot("plan", "fabric", "plan.json", plan.model_dump(mode="json"))
+        if self.job.approval_id:
+            self.rec.set("approvals", [self.store.get_approval(self.job.approval_id).model_dump()])
+        self.rec.set("faults_requested", list(self.job.options.get("faults", [])))
+        self.rec.set("intent_sha256", plan.intent_sha256)
+        self.rec.set("generated_manifest_sha256", plan.generated_manifest_sha256)
+        self.rec.set("targets", plan.targets)
+        try:
+            self._run()
+        except LeaseLostError as exc:
+            # Another worker owns the job now (or will classify it). Write nothing more.
+            self.say(f"LEASE LOST: {exc}; stopping without further writes")
+            self.result["lease_lost"] = str(exc)
+            self.rec.limitation(f"worker lost lease: {exc}")
+        finally:
+            self.result["final_state"] = str(self.state)
+            self.result["writes_issued"] = self.writes_issued
+            self.result["touched_devices"] = self.touched
+            self.record_post_digests()
+            if self.state not in (JobState.RECOVERY_REQUIRED,) and "lease_lost" not in self.result:
+                self.store.release_locks(self.job.job_id)
+            self.rec.set("result", self.result)
+            path = self.rec.finalize(str(self.state).lower())
+            self.result["evidence"] = str(path)
+            if "lease_lost" not in self.result:
+                self.store.finish(self.job.job_id, self.result, str(path))
+            self.store.audit(
+                self.worker_id,
+                "job.finish",
+                self.job.job_id,
+                str(self.state),
+                {"evidence": str(path), "writes_issued": self.writes_issued},
+            )
+            self.say(f"evidence bundle: {path}")
+        return self.state
+
+    def _run(self) -> None:
+        plan = self.plan
+        self.move(JobState.ACQUIRING_LOCKS, f"targets {plan.targets}")
+        try:
+            authorize_faults(self.faults)
+        except AuthorizationError as exc:
+            self.result["error"] = str(exc)
+            self.move(JobState.FAILED, str(exc))
+            return
+        try:
+            self.tokens = self.store.acquire_locks(
+                self.job.job_id, plan.targets, self.settings.lock_ttl_s
+            )
+        except LockUnavailableError as exc:
+            self.result["error"] = str(exc)
+            self.move(JobState.FAILED, f"lock unavailable: {exc}")
+            return
+        self.rec.set("locks", {"fencing_tokens": self.tokens, "holder_job_id": self.job.job_id})
+        self.move(JobState.PRECHECKING, f"locks held, fencing tokens {self.tokens}")
+        try:
+            gen, switches, hosts, pre_fabric = self.revalidate()
+        except StaleError as exc:
+            self.result["stale_reasons"] = str(exc)
+            self.result["writes_issued_before_stale"] = self.writes_issued
+            self.move(JobState.STALE, str(exc))
+            return
+        except LeaseLostError:
+            raise
+        except NetOps360Error as exc:
+            self.result["error"] = f"revalidation failed: {type(exc).__name__}: {exc}"
+            self.move(JobState.FAILED, self.result["error"] + " (nothing written)")
+            return
+        self.gen = gen
+        ctx = LiveContext(gen, switches, hosts, self.rec, sleep=self.sleep, clock=self.monotonic)
+        self.ctx = ctx
+        try:
+            self.move(JobState.RUNNING, f"{len(plan.operations)} operations")
+            self.run_stages(ctx)
+            self.move(JobState.VALIDATING, "all stages complete")
+            if not self.post_validate(ctx, pre_fabric):
+                raise NeedRollback("post-change validation failed")
+            self.move(JobState.SUCCEEDED, f"writes issued: {self.writes_issued}")
+            self.cleanup_checkpoints(ctx)
+        except NeedRollback as exc:
+            if not self.touched:
+                self.result["error"] = str(exc)
+                cancel = "cancel" in str(exc) and self.state is JobState.RUNNING
+                terminal = JobState.CANCELLED if cancel else JobState.FAILED
+                self.move(terminal, f"{exc} (no device was written)")
+                return
+            self.result["rollback_reason"] = str(exc)
+            self.move(JobState.ROLLBACK_REQUIRED, str(exc))
+            try:
+                self.move(JobState.ROLLING_BACK, f"devices {list(reversed(self.touched))}")
+                self.rollback(ctx)
+                self.move(JobState.ROLLED_BACK, "rollback validated")
+                self.cleanup_checkpoints(ctx)
+            except (RecoveryRequiredError, NetOps360Error) as rexc:
+                if isinstance(rexc, LeaseLostError):
+                    raise
+                self.recovery_required(f"rollback failed: {type(rexc).__name__}: {rexc}")
+        except RecoveryRequiredError as exc:
+            self.recovery_required(str(exc))
+        except LeaseLostError:
+            raise
+        except (TransportError, LockLostError) as exc:
+            if self.touched:
+                self.recovery_required(f"uncertain state after {type(exc).__name__}: {exc}")
+            else:
+                self.result["error"] = str(exc)
+                self.move(JobState.FAILED, f"{type(exc).__name__}: {exc} (nothing written)")
+        except NetOps360Error as exc:
+            # Unexpected read/command failure: never guess. Written -> recovery; else failed.
+            if self.touched:
+                self.recovery_required(f"unexpected {type(exc).__name__} after writes: {exc}")
+            else:
+                self.result["error"] = str(exc)
+                self.move(JobState.FAILED, f"{type(exc).__name__}: {exc} (nothing written)")
+
+    def record_post_digests(self) -> None:
+        """Re-read every target's state digest at the end (proves what changed / not)."""
+        if not self.switches:
+            return
+        try:
+            post, _ = snapshot_digests(self.gen, self.switches, self.plan.targets)
+        except NetOps360Error as exc:
+            self.rec.limitation(f"post-state digests unavailable: {exc}")
+            return
+        pre = self.plan.device_snapshot_digests
+        self.result["state_digests"] = {
+            d: {"plan": pre.get(d), "end": v, "changed": pre.get(d) != v} for d, v in post.items()
+        }
+        self.result["devices_unchanged"] = sorted(d for d, v in post.items() if pre.get(d) == v)
+
+    def recovery_required(self, reason: str) -> None:
+        self.result["recovery_reason"] = reason
+        self.rec.result("recovery-required", False, "", reason=reason)
+        self.move(JobState.RECOVERY_REQUIRED, reason)
+        self.store.hold_for_recovery(self.job.job_id, self.touched or self.plan.targets)
+        self.say(
+            "RECOVERY_REQUIRED: device locks held; inspect evidence, recover, then "
+            f"'netops recovery resolve {self.job.job_id}'"
+        )
+
+    # ------------------------------------------------------------------ revalidation
+
+    def revalidate(
+        self,
+    ) -> tuple[GeneratedEnv, dict[str, SonicClient], dict[str, HostClient], dict[str, Any]]:
+        """ADR-0012 step list. Raises StaleError (nothing written) on any mismatch."""
+        plan = self.plan
+        reasons: list[str] = []
+        checks_out: dict[str, Any] = {}
+        if plan.expires_at <= self.store.now():
+            reasons.append(f"plan expired at {plan.expires_at}")
+        try:
+            gen = self.gen_loader(plan.environment)
+        except NetOps360Error as exc:
+            raise StaleError(f"intent/generated artifacts changed or invalid: {exc}") from None
+        git_meta = self.git(self.settings.repo)
+        now_vals = {
+            "git_sha": str(git_meta.get("revision", "unknown")),
+            "git_dirty": git_meta.get("dirty"),
+            "intent_sha256": gen.intent_sha256,
+            "generated_manifest_sha256": gen.manifest_sha256,
+        }
+        for key, val in now_vals.items():
+            checks_out[key] = {"plan": getattr(plan, key), "now": val}
+            if getattr(plan, key) != val:
+                reasons.append(f"{key} changed: {getattr(plan, key)} -> {val}")
+        switch_names = sorted(d.name for d in gen.switches())
+        missing = sorted(set(plan.targets) - set(switch_names))
+        if missing:
+            reasons.append(f"targets no longer in environment: {missing}")
+        switches, hosts = self.build_clients(gen)
+        self.gen, self.switches = gen, switches
+        if not missing:
+            digests, states = snapshot_digests(gen, switches, plan.targets)
+            combined = combined_digest(digests)
+            checks_out["current_state_snapshot_digest"] = {
+                "plan": plan.current_state_snapshot_digest,
+                "now": combined,
+                "per_device": {
+                    d: {"plan": plan.device_snapshot_digests.get(d), "now": v}
+                    for d, v in digests.items()
+                },
+            }
+            if combined != plan.current_state_snapshot_digest:
+                changed = [
+                    d for d, v in digests.items() if plan.device_snapshot_digests.get(d) != v
+                ]
+                reasons.append(f"device state changed since plan on {changed}")
+            pre: list[Any] = []
+            details: dict[str, Any] = {}
+            for t in plan.targets:
+                res, det = self.hooks.prechecks(
+                    gen,
+                    switches[t],
+                    frr_text=states[t].frr_text,
+                    recovery_holds={
+                        d: j for d, j in self.store.recovery_holds().items() if j != self.job.job_id
+                    },
+                )
+                pre += res
+                details[t] = det
+            pdig = precheck_digest(pre)
+            checks_out["precheck_result_digest"] = {
+                "plan": plan.precheck_result_digest,
+                "now": pdig,
+            }
+            failed = [f"{p.device}:{p.check}" for p in pre if not p.passed]
+            checks_out["prechecks_failed_now"] = failed
+            if pdig != plan.precheck_result_digest:
+                reasons.append(f"precheck results changed since plan (failing now: {failed})")
+            self.rec.snapshot("pre", "fabric", "prechecks.json", details)
+            for t in plan.targets:
+                self.rec.snapshot("pre", t, "snapshot.json", states[t].snapshot(gen))
+        self.rec.set("preconditions", checks_out)
+        self.result["revalidation"] = checks_out
+        if reasons:
+            self.say("STALE: " + "; ".join(reasons))
+            raise StaleError("; ".join(reasons))
+        self.say("revalidation OK: git/intent/manifest/targets/state/prechecks unchanged")
+        ctx = LiveContext(gen, switches, hosts, self.rec, sleep=self.sleep, clock=self.monotonic)
+        pre_fabric = self.hooks.fabric_snapshot(ctx, self.settings.telemetry_exporter_url)
+        self.rec.snapshot("pre", "fabric", "fabric_state.json", pre_fabric)
+        return gen, switches, hosts, pre_fabric
+
+    # ------------------------------------------------------------------ apply
+
+    def between_ops(self) -> None:
+        self.check_lease()
+        if self.cancel_requested():
+            raise NeedRollback("cancel requested by operator")
+
+    def run_stages(self, ctx: LiveContext) -> None:
+        for stage in self.plan.stages:
+            self.say(f"stage {stage.name}: {stage.devices}")
+            for op in [o for o in self.plan.operations if o.stage == stage.name]:
+                self.between_ops()
+                self.run_op(ctx, op)
+            self.store.add_step(self.job.job_id, f"stage-complete:{stage.name}", "ok")
+
+    def run_op(self, ctx: LiveContext, op: Operation) -> None:
+        dev = op.device
+        prog = self.progress.setdefault(dev, DeviceProgress()) if dev else DeviceProgress()
+        c = ctx.switches[dev] if dev else None
+        step = f"{op.seq}:{op.kind}:{dev}"
+        if op.kind in WRITE_KINDS:
+            if prog.backup is None:
+                raise NeedRollback(f"{dev}: no backup before write (fail closed)")
+            if dev not in self.touched:
+                self.touched.append(dev)
+            self.store.set_write_phase(self.job.job_id, "in-flight", step)
+        if op.kind == "backup":
+            assert c is not None  # noqa: S101
+            try:
+                prog.backup = take_backup(
+                    c,
+                    self.settings.backups,
+                    plan_id=self.plan.plan_id,
+                    job_id=self.job.job_id,
+                    meta={
+                        "intent_sha256": self.plan.intent_sha256,
+                        "generated_manifest_sha256": self.plan.generated_manifest_sha256,
+                        "taken_at": self.store.now(),
+                    },
+                )
+            except BackupError as exc:
+                raise NeedRollback(str(exc)) from exc
+            self.step(
+                StepOutcome(
+                    dev,
+                    "backup",
+                    "ok",
+                    {"path": str(prog.backup.path), "digests": prog.backup.digests},
+                )
+            )
+            return
+        if op.kind == "checkpoint":
+            assert c is not None  # noqa: S101
+            name = str(op.detail["name"])
+            self.step(sonic_apply.take_checkpoint(c, name))
+            prog.checkpoint = name
+        elif op.kind == "gcu-apply":
+            assert c is not None  # noqa: S101
+            self.step(
+                sonic_apply.apply_config_db(
+                    c,
+                    self.gen.candidate_config_db(dev),
+                    self.job.job_id,
+                    checkpoint=prog.checkpoint,
+                )
+            )
+        elif op.kind == "frr-apply":
+            assert c is not None  # noqa: S101
+            self.step(sonic_apply.apply_frr(c, self.gen.candidate_frr(dev), self.job.job_id))
+        elif op.kind == "bgp-session-reset":
+            assert c is not None  # noqa: S101
+            peer_ip, peer_dev = str(op.detail["peer_ip"]), str(op.detail["peer_device"])
+            want = expected_hold_ms(self.gen, dev, peer_dev)
+            now_n = c.bgp_neighbors().get(peer_ip)
+            if now_n is not None and now_n.state == "Established" and now_n.hold_ms == want:
+                # Idempotent: already renegotiated (e.g. reset from the other end earlier).
+                self.step(
+                    StepOutcome(
+                        dev,
+                        f"bgp-session-reset:{peer_ip}",
+                        "noop",
+                        {"reason": f"negotiated hold already {want} ms"},
+                    )
+                )
+                self.store.set_write_phase(self.job.job_id, "verified", f"{step}:noop")
+                return
+            try:
+                out = reset_session(
+                    c,
+                    peer_ip,
+                    guard=lambda: self.hooks.leaf_guard(ctx, dev, peer_dev),
+                    sleep=self.sleep,
+                    clock=self.monotonic,
+                )
+            except SessionResetRefusedError as exc:
+                self.store.set_write_phase(self.job.job_id, "verified", f"{step}:refused")
+                raise NeedRollback(str(exc)) from exc
+            prog.resets.append(peer_ip)
+            self.step(out)
+        elif op.kind == "postcheck":
+            results = self.hooks.device_postcheck(ctx, dev, intended=True)
+            if dev in self.faults.postcheck_fail:
+                results.append(
+                    CheckResult(
+                        "injected-postcheck-failure",
+                        dev,
+                        False,
+                        {
+                            "fault": f"postcheck-fail:{dev}",
+                            "authorized_by": "NETOPS360_ALLOW_FAULTS=1",
+                        },
+                    )
+                )
+            ok = self.record_checks(results)
+            self.store.add_step(self.job.job_id, "postcheck", "pass" if ok else "fail", dev)
+            if not ok:
+                failed = [r.name for r in results if not r.passed]
+                raise NeedRollback(f"{dev}: postcheck failed {failed}")
+            return
+        elif op.kind == "persist":
+            assert c is not None  # noqa: S101
+            self.step(sonic_apply.persist(c))
+            prog.complete = True
+            self.store.add_step(self.job.job_id, "device-complete", "ok", dev)
+        elif op.kind == "stage-gate":
+            results = self.hooks.stage_gate(ctx)
+            if op.stage in self.faults.stage_gate_fail:
+                results.append(
+                    CheckResult(
+                        "injected-stage-gate-failure",
+                        "fabric",
+                        False,
+                        {"fault": f"stage-gate-fail:{op.stage}"},
+                    )
+                )
+            ok = self.record_checks(results)
+            self.store.add_step(self.job.job_id, f"stage-gate:{op.stage}", "pass" if ok else "fail")
+            self.say(f"stage gate {op.stage}: {'PASS' if ok else 'FAIL'} ({len(results)} checks)")
+            if not ok:
+                raise NeedRollback(f"stage gate after {op.stage} failed")
+            return
+        else:  # pragma: no cover - plan schema forbids other kinds
+            raise NeedRollback(f"unknown operation kind {op.kind}")
+        self.store.set_write_phase(self.job.job_id, "verified", step)
+
+    # ------------------------------------------------------------------ validation
+
+    def hold_extra(self, ctx: LiveContext) -> Callable[[str], list[CheckResult]]:
+        def extra(name: str) -> list[CheckResult]:
+            if name in self.plan.targets:
+                return [checks.check_bgp_hold(ctx.switches[name], ctx.gen)]
+            return []
+
+        return extra
+
+    def post_validate(self, ctx: LiveContext, pre_fabric: dict[str, Any]) -> bool:
+        self.say("post-validation: full non-disruptive suite (+ECMP, hold times)")
+        ok = self.hooks.suite(
+            ctx,
+            echo=lambda m: None,
+            bypass=False,
+            intended_scope=set(self.plan.targets),
+            extra=self.hold_extra(ctx),
+            snapshot_phases=("validate-start", "validate-end"),
+        )
+        post = self.hooks.fabric_snapshot(ctx, self.settings.telemetry_exporter_url)
+        self.rec.snapshot("post", "fabric", "fabric_state.json", post)
+        resets = {o.device for o in self.plan.operations if o.kind == "bgp-session-reset"}
+        peers = {
+            str(o.detail["peer_device"])
+            for o in self.plan.operations
+            if o.kind == "bgp-session-reset"
+        }
+        cmp = compare(
+            pre_fabric,
+            post,
+            config_may_change=set(self.plan.changed_devices),
+            hold_may_change=resets | peers,
+        )
+        ok &= self.record_checks(cmp)
+        passed = sum(1 for r in self.rec.results if r["passed"])
+        self.result["validation"] = {
+            "passed": ok,
+            "checks_passed": passed,
+            "checks_total": len(self.rec.results),
+        }
+        self.say(f"post-validation {'PASSED' if ok else 'FAILED'}")
+        return ok
+
+    # ------------------------------------------------------------------ rollback
+
+    def rollback(self, ctx: LiveContext) -> None:
+        rb: dict[str, Any] = {}
+        for dev in reversed(self.touched):
+            self.check_lease()
+            rb[dev] = self.rollback_device(ctx, dev)
+        self.rec.set("rollback", rb)
+        results: list[CheckResult] = []
+        for dev in self.touched:
+            prog = self.progress[dev]
+            assert prog.backup is not None  # noqa: S101
+            results.append(
+                checks.check_running_vs_backup(
+                    ctx.switches[dev], ctx.gen, prog.backup.config_db, prog.backup.frr_running
+                )
+            )
+        ok = self.record_checks(results)
+        self.say("rollback validation: full non-disruptive suite (running == backup)")
+        untouched_targets = set(self.plan.targets) - set(self.touched)
+        intended = {d for d in untouched_targets if self.plan.diff[d].empty}
+        ok &= self.hooks.suite(
+            ctx,
+            echo=lambda m: None,
+            bypass=False,
+            intended_scope=intended,
+            snapshot_phases=("rollback-validate-start", "rollback-validate-end"),
+        )
+        self.result["rollback"] = {"devices": list(reversed(self.touched)), "validated": ok}
+        if not ok:
+            raise RecoveryRequiredError("rollback validation failed")
+
+    def rollback_device(self, ctx: LiveContext, dev: str) -> dict[str, Any]:
+        prog = self.progress[dev]
+        c = ctx.switches[dev]
+        if prog.backup is None:
+            raise RecoveryRequiredError(f"{dev}: no backup to roll back to")
+        self.say(f"rolling back {dev}")
+        self.store.set_write_phase(self.job.job_id, "in-flight", f"rollback:{dev}")
+        if prog.checkpoint is not None:
+            ports = used_ports(ctx.gen.candidate_config_db(dev))
+            self.step(
+                sonic_apply.rollback_config_db(c, prog.checkpoint, prog.backup.config_db, ports)
+            )
+        frr_client = c
+        dropper: _DropFrrWrites | None = None
+        if dev in self.faults.rollback_fail:
+            dropper = _DropFrrWrites(c.transport)
+            frr_client = SonicClient(dropper, sleep=self.sleep, clock=self.monotonic)
+            self.say(f"{dev}: INJECTED rollback failure: FRR compensating write will be dropped")
+        out = sonic_apply.apply_frr(frr_client, prog.backup.frr_running, f"rb-{self.job.job_id}")
+        out.step = "frr-compensating-rollback"
+        self.step(out)
+        for peer_ip in prog.resets:
+            peer_dev = next(
+                p["peer_device"]
+                for p in ctx.gen.expectations["bgp"]["devices"][dev]["peers"]
+                if p["peer_ip"] == peer_ip
+            )
+            self.step(
+                reset_session(
+                    c,
+                    peer_ip,
+                    guard=lambda pd=peer_dev: self.hooks.leaf_guard(ctx, dev, pd),  # type: ignore[misc]
+                    sleep=self.sleep,
+                    clock=self.monotonic,
+                )
+            )
+        self.step(sonic_apply.persist(c))
+        self.store.set_write_phase(self.job.job_id, "verified", f"rollback:{dev}")
+        return {
+            "checkpoint": prog.checkpoint,
+            "backup": str(prog.backup.path),
+            "sessions_reset_again": prog.resets,
+            "injected_dropped_writes": [list(a) for a in dropper.dropped] if dropper else [],
+        }
+
+    def cleanup_checkpoints(self, ctx: LiveContext) -> None:
+        for dev, prog in self.progress.items():
+            if prog.checkpoint:
+                try:
+                    self.step(sonic_apply.delete_checkpoint(ctx.switches[dev], prog.checkpoint))
+                except NetOps360Error as exc:
+                    self.rec.limitation(f"{dev}: checkpoint cleanup failed: {exc}")
+        removed = prune_backups(
+            self.settings.backups, self.settings.backup_retention, protect={self.plan.plan_id}
+        )
+        if removed:
+            self.rec.set("backups_pruned", removed)

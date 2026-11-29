@@ -101,6 +101,17 @@ SONiC internals are from the `master` branch unless a branch is named. Release b
 | vslib forwards tap↔veth per port (`hostif_create_tap_veth_forwarding`); there is no ASIC | VERIFIED mechanism | https://raw.githubusercontent.com/sonic-net/sonic-sairedis/master/vslib/SwitchStateBaseHostif.cpp |
 | Forwarding is done by the Linux kernel; ASIC_DB shows SAI programming only, not hardware hashing | INFERRED | — |
 
+## 7a. Observed on the live full fabric (Slice C, 2026-11-29)
+
+| Fact | Confidence | Evidence |
+|---|---|---|
+| ECMP routes in ASIC_DB point to `SAI_OBJECT_TYPE_NEXT_HOP_GROUP` (`SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP`), with `SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER` objects whose next hops carry `SAI_NEXT_HOP_ATTR_IP`. The 4 remote prefixes on a leaf share one group | Observed | `tests/fixtures/contract/sonic-vs-202511-1290417/asic_db_*`, `milestones/slice-c/` |
+| Single-path routes point to `SAI_OBJECT_TYPE_NEXT_HOP` | Observed | same |
+| An admin-shutdown of a sonic-vs port does **not** drop carrier on the peer's veth end. The far side detects failure only on BGP hold-timer expiry | Observed (4 runs) | `milestones/slice-c/20261129T0605*`, `0608*` |
+| FRR 10.4.1 renders `timers bgp 3 9` under `router bgp`; neighbor JSON has `bgpTimerConfiguredHoldTimeMsecs` and the negotiated `bgpTimerHoldTimeMsecs` | Observed (throwaway node) | ADR-0015 |
+| Alpine 3.22 busybox `ping` supports `-i 0.2` | Observed | scenario measurements |
+| COUNTERS_DB in docker-sonic-vs holds only name maps (no `FLEX_COUNTER_TABLE|PORT`), so the exporter uses kernel netdev stats | Observed | Slice E |
+
 ## 8. Ansible
 
 | Fact | Confidence | Source |

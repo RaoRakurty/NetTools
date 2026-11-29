@@ -1,0 +1,7 @@
+# Shared play variables (included by every playbook via vars_files).
+ansible_python_interpreter: "{{ ansible_playbook_python }}"
+netops360_repo: "{{ playbook_dir | dirname | dirname }}"
+netops360_actor: "{{ lookup('ansible.builtin.env', 'NETOPS360_ACTOR') | default('ansible', true) }}"
+netops360_profile: "{{ lookup('ansible.builtin.env', 'NETOPS360_PROFILE') | default(omit, true) }}"
+netops360_plans_file: "{{ netops360_repo }}/tmp/ansible/plans-{{ netops360_environment }}.yml"
+netops360_plans: "{{ lookup('ansible.builtin.file', netops360_plans_file, errors='ignore') | default('{}', true) | from_yaml }}"

@@ -10,7 +10,8 @@ all:
         host2:
           ansible_host: 172.30.100.32
       vars:
-        ansible_connection: PLACEHOLDER_SET_IN_SLICE_D
+        ansible_connection: local
+        netops360_managed: false
     leaves:
       hosts:
         leaf1:
@@ -18,14 +19,14 @@ all:
         leaf2:
           ansible_host: 172.30.100.22
       vars:
-        ansible_connection: PLACEHOLDER_SET_IN_SLICE_D
+        ansible_connection: local
         netops360_platform: sonic-vs
     spines:
       hosts:
         spine1:
           ansible_host: 172.30.100.11
       vars:
-        ansible_connection: PLACEHOLDER_SET_IN_SLICE_D
+        ansible_connection: local
         netops360_platform: sonic-vs
   vars:
     netops360_environment: minimal

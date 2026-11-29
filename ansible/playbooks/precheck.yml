@@ -1,0 +1,15 @@
+# Read-only prechecks on every switch (identity, single BGP owner, GCU, readiness,
+# services, BGP, interfaces, parseable FRR, no recovery hold). Safe under --check.
+- name: NetOps360 prechecks
+  hosts: spines:leaves
+  gather_facts: false
+  vars_files: [_vars.yml]
+  tasks:
+    - name: Prechecks (read-only, per-host evidence bundle)
+      netops360:
+        action: precheck
+        device: "{{ inventory_hostname }}"
+        env: "{{ netops360_environment }}"
+        repo: "{{ netops360_repo }}"
+        profile: "{{ netops360_profile }}"
+      check_mode: false

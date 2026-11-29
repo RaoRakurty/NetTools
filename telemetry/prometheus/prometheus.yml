@@ -23,6 +23,13 @@ scrape_configs:
       - targets: ["172.31.250.1:9180"]
         labels:
           environment: full
+  - job_name: netops-api
+    # NetOps360 API (Slice D) on the bridge gateway: job/lock/worker metrics.
+    # Start it with LISTEN=172.31.250.1:8000 scripts/netops-ctl.sh start api.
+    static_configs:
+      - targets: ["172.31.250.1:8000"]
+        labels:
+          environment: full
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]

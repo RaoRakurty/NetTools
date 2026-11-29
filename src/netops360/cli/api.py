@@ -1,0 +1,94 @@
+"""``netops api serve`` and ``netops api token create`` (ADR-0013)."""
+
+from __future__ import annotations
+
+import ipaddress
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from netops360.api.auth import ROLES, TokenFileError, create_token
+from netops360.cli.change import ProfileOpt, settings_for, store_for
+from netops360.cli.lab import _err
+from netops360.lab.generated import GeneratedEnv, load_generated
+from netops360.lab.host_client import HostClient
+from netops360.sonic.client import SonicClient
+from netops360.transports.docker_exec import DockerExecTransport
+
+EXIT_USAGE = 2
+# Loopback, or the telemetry bridge gateway so Prometheus/Alertmanager containers
+# can reach the API (compose network netops360-telemetry, 172.31.250.0/24).
+ALLOWED_BIND = ("127.0.0.1", "::1", "172.31.250.1")
+
+api_app = typer.Typer(no_args_is_help=True, help="HTTP API (FastAPI).")
+token_app = typer.Typer(no_args_is_help=True, help="API bearer tokens (hash-only storage).")
+api_app.add_typer(token_app, name="token")
+
+
+def parse_listen(listen: str) -> tuple[str, int]:
+    host, _, port = listen.rpartition(":")
+    host = host.strip("[]")
+    try:
+        ipaddress.ip_address(host)
+        p = int(port)
+    except ValueError:
+        raise typer.BadParameter(f"--listen must be HOST:PORT, got {listen!r}") from None
+    if host not in ALLOWED_BIND:
+        raise typer.BadParameter(f"refusing to bind {host}: allowed {', '.join(ALLOWED_BIND)}")
+    if not 1024 <= p <= 65535:
+        raise typer.BadParameter("port must be 1024-65535")
+    return host, p
+
+
+def docker_clients(gen: GeneratedEnv) -> tuple[dict[str, SonicClient], dict[str, HostClient]]:
+    switches = {d.name: SonicClient(DockerExecTransport(gen.env, d.name)) for d in gen.switches()}
+    hosts = {
+        d.name: HostClient(DockerExecTransport(gen.env, d.name, platform="linux"))
+        for d in gen.hosts()
+    }
+    return switches, hosts
+
+
+@api_app.command("serve")
+def api_serve(
+    listen: Annotated[str, typer.Option("--listen")] = "127.0.0.1:8000",
+    env: Annotated[str, typer.Option("--env")] = "full",
+    profile: ProfileOpt = None,
+) -> None:
+    """Serve the API with uvicorn (default 127.0.0.1:8000)."""
+    import uvicorn  # noqa: PLC0415
+
+    from netops360.api.app import ApiContext, create_app  # noqa: PLC0415
+
+    host, port = parse_listen(listen)
+    settings = settings_for(profile)
+    store = store_for(settings)
+    repo = settings.repo
+
+    def gen_loader(name: str) -> GeneratedEnv:
+        return load_generated(repo / "intent", repo / "artifacts" / "generated", name)
+
+    app = create_app(ApiContext(settings, store, env, gen_loader, docker_clients))
+    typer.echo(f"NetOps360 API on http://{host}:{port} (profile {settings.profile}, env {env})")
+    uvicorn.run(app, host=host, port=port, log_level="info", access_log=True)
+
+
+@token_app.command("create")
+def token_create(
+    identity: Annotated[str, typer.Option("--identity")],
+    roles: Annotated[str, typer.Option("--roles", help=f"comma-separated: {', '.join(ROLES)}")],
+    token_file: Annotated[Path | None, typer.Option("--token-file")] = None,
+    profile: ProfileOpt = None,
+) -> None:
+    """Create a token; prints it ONCE (only its SHA-256 is stored)."""
+    settings = settings_for(profile)
+    path = token_file or settings.token_file
+    try:
+        token, entry = create_token(path, identity, [r.strip() for r in roles.split(",") if r])
+    except TokenFileError as exc:
+        _err(str(exc))
+        raise typer.Exit(EXIT_USAGE) from None
+    typer.echo(f"token id {entry['id']} identity {entry['identity']} roles {entry['roles']}")
+    typer.echo(f"stored hash only in {path}; the token is shown once:")
+    typer.echo(token)

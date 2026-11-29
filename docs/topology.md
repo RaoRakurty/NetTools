@@ -235,12 +235,20 @@ There are 2 sessions (4 neighbor views) and no redundancy, which is exactly why 
 
 | Event | Expected | How we prove it |
 |---|---|---|
-| leaf1–spine1 link down | leaf1 keeps reaching everything via spine2. ECMP for remote prefixes drops from 2 paths to 1 | before/after route path counts; host pings keep passing |
+| leaf1–spine1 link down | leaf1 keeps reaching everything via spine2. ECMP for remote prefixes drops from 2 paths to 1 | before/after route path counts; host pings keep passing. **[OBSERVED]** leaf converged in 2.6 s in all 4 views and restored to 2 paths in 3.1–4.5 s. **But** the *spine* kept the session until its 180 s hold timer expired, so flows hashed onto it were blackholed for up to 159.9 s. Fixed by ADR-0015 timers (see below) |
 | spine1 down | All leaves converge onto spine2 | 6 → 3 established sessions; pings pass |
 | leaf1 both uplinks down | host1 isolated (correct, no bypass) | ping fails, as the negative test shows |
 | Policy removed on one session | `ebgp-requires-policy` blocks routes on that session; the other spine still carries traffic | PfxRcd = 0 on that session; drift detector flags the missing route-map |
 
-Measured convergence and detection times will be recorded in evidence bundles. We don't quote target numbers before measuring them.
+Measured convergence and detection times are recorded in evidence bundles (`artifacts/evidence/milestones/slice-c/`). We don't quote target numbers before measuring them.
+
+### The hold-timer lesson (great interview story)
+On sonic-vs, `config interface shutdown` takes the SONiC port down, but the peer's end of the containerlab veth keeps carrier. The leaf noticed immediately. The spine only noticed when BGP keepalives stopped and the hold timer ran out:
+- FRR's default hold timer is 180 s. Spine detection was measured at 125–165 s.
+- Remote leaves kept ECMP-hashing some flows onto that spine, so those flows died while others (hashed to the other spine) were fine.
+- The fix is in intent: `timers bgp 3 9` (ADR-0015), rolled out through the plan/approve/canary pipeline with one session reset at a time.
+
+The general lesson: "the link is down" is only true from one side. Hold timers (or BFD) exist for the side that can't see it.
 
 ---
 

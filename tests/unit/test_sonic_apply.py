@@ -102,9 +102,12 @@ def test_normalize_removes_switch_type() -> None:
     before["DEVICE_METADATA"]["localhost"]["switch_type"] = "switch"
     m = MockTransport("leaf1", {CFG: [(0, json.dumps(before)), (0, json.dumps(_running()))]})
     argv = (
-        "config", "apply-patch", "-i", "/DEVICE_METADATA/localhost/switch_type",
+        "config",
+        "apply-patch",
+        "-i",
+        "/DEVICE_METADATA/localhost/switch_type",
         "/tmp/netops360/normalize-r.json",
-    )  # fmt: skip
+    )
     m.add(argv, (0, "Patch applied successfully."))
     out = normalize_switch_type(SonicClient(m), "r")
     assert out.status == APPLIED and out.detail["removed_value"] == "switch"
@@ -229,8 +232,10 @@ def test_persist_noop_when_already_saved() -> None:
     m = _persist_mock([(0, fixture_text("frr_running_config.leaf1.txt"))])
     out = persist(SonicClient(m))
     assert out.status == NOOP
-    assert not any(c[:2] in (("config", "save"), ("vtysh", "-c")) and "write" in " ".join(c)
-                   for c, _ in m.calls)  # fmt: skip
+    assert not any(
+        c[:2] in (("config", "save"), ("vtysh", "-c")) and "write" in " ".join(c)
+        for c, _ in m.calls
+    )
 
 
 def test_persist_writes_missing_frr_conf() -> None:
