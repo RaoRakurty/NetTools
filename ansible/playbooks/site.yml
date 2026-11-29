@@ -1,0 +1,7 @@
+# Full pipeline: precheck -> plan -> canary -> batches -> postcheck.
+# A converged fabric yields changed=0 everywhere (idempotent second run).
+- import_playbook: precheck.yml
+- import_playbook: plan.yml
+- import_playbook: deploy_canary.yml
+- import_playbook: deploy_batch.yml
+- import_playbook: postcheck.yml

@@ -87,7 +87,8 @@ def test_spec_alerts_exist_with_for_and_severity() -> None:
     for name, rule in alerts.items():
         assert "for" in rule, name
         assert rule["labels"]["severity"] in {"critical", "warning"}, name
-    assert alerts["NetOpsJobStuck"]["labels"]["pending_implementation"] == "slice-d"
+    # Slice D made the job alerts real: no pending markers remain.
+    assert all("pending_implementation" not in r["labels"] for r in alerts.values())
 
 
 def test_stale_rule_survives_exporter_outage() -> None:

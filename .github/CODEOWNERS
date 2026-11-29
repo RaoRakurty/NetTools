@@ -1,0 +1,8 @@
+# Default owner for everything. CI/supply-chain files are listed explicitly so a
+# future broadening of `*` does not silently drop review of them.
+* @RaoRakurty
+
+/.github/ @RaoRakurty
+/scripts/ci/ @RaoRakurty
+/.pre-commit-config.yaml @RaoRakurty
+/SECURITY.md @RaoRakurty

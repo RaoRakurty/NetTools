@@ -1,0 +1,15 @@
+# Read-only postchecks on every switch (services, interfaces, BGP, routes/ECMP on
+# leaves, running == intended, negotiated BGP hold time). Safe under --check.
+- name: NetOps360 postchecks
+  hosts: spines:leaves
+  gather_facts: false
+  vars_files: [_vars.yml]
+  tasks:
+    - name: Postcheck (per-host evidence bundle)
+      netops360:
+        action: postcheck
+        device: "{{ inventory_hostname }}"
+        env: "{{ netops360_environment }}"
+        repo: "{{ netops360_repo }}"
+        profile: "{{ netops360_profile }}"
+      check_mode: false

@@ -32,7 +32,8 @@ All network devices run on **this server** (EVE-NG host, 4 cores / 31 GiB). See 
 
 ## Commands
 Toolchain: uv-managed Python (see ADR-0004). Make targets are the interface. They are filled in as slices land, so use `make help` to see which are implemented.
-`make doctor | setup | lint | format | typecheck | test | test-unit | test-contract | intent-validate | generate | lab-up-minimal | lab-up | lab-status | lab-down | validate | evidence-verify`
+`make doctor | setup | lint | format | typecheck | test | test-unit | test-contract | intent-validate | generate | lab-up-minimal | lab-up | lab-status | lab-health | lab-down | validate | evidence-verify | telemetry-up | telemetry-down | telemetry-status | scenario`
+Live commands need docker access. Faults are disabled unless `NETOPS360_ALLOW_FAULTS=1` or `--i-understand-this-is-disruptive` is given (`netops scenario list|run`, `netops lab validate --with-faults`). Never run faults in CI.
 
 ## CLI exit codes
 0 ok · 1 validation violations · 2 usage · 3 generated drift (`--check`) · 4 fail-closed precondition (unready/stale/unauthorized fault) · 5 RECOVERY_REQUIRED.

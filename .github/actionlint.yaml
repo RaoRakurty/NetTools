@@ -1,0 +1,5 @@
+# actionlint config: custom label of the dedicated lab runner (live-lab.yml only;
+# tests/unit/test_ci_policy.py forbids it anywhere else).
+self-hosted-runner:
+  labels:
+    - netops360-lab

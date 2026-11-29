@@ -20,6 +20,7 @@ from netops360.errors import CapabilityError, CommandError, ReadinessError
 from netops360.sonic.parsers import (
     ASIC_ROUTE_PREFIX,
     AsicRoute,
+    BgpNeighbor,
     BgpPeer,
     InterfaceAddr,
     RouteView,
@@ -29,6 +30,7 @@ from netops360.sonic.parsers import (
     asic_route_prefixes,
     map_clab_to_sonic,
     parse_appl_db_route,
+    parse_bgp_neighbors,
     parse_bgp_summary,
     parse_frr_route,
     parse_ip_j_addr,
@@ -207,6 +209,9 @@ class SonicClient:
 
     def bgp_summary(self) -> dict[str, BgpPeer]:
         return parse_bgp_summary(self._out(["vtysh", "-c", "show bgp ipv4 unicast summary json"]))
+
+    def bgp_neighbors(self) -> dict[str, BgpNeighbor]:
+        return parse_bgp_neighbors(self._out(["vtysh", "-c", "show bgp neighbors json"]))
 
     def frr_running_config(self) -> str:
         return self._out(["vtysh", "-c", "show running-config"])

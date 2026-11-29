@@ -1,0 +1,44 @@
+# Build one immutable per-host plan for every switch with pending changes and
+# record their ids for deploy_*.yml. Approval happens OUTSIDE Ansible:
+#   netops approve <plan_id> --digest <digest>
+- name: NetOps360 per-host plans
+  hosts: spines:leaves
+  gather_facts: false
+  vars_files: [_vars.yml]
+  tasks:
+    - name: Plan (reads only; persisted unless --check or no-op)
+      netops360:
+        action: plan
+        device: "{{ inventory_hostname }}"
+        env: "{{ netops360_environment }}"
+        repo: "{{ netops360_repo }}"
+        profile: "{{ netops360_profile }}"
+        actor: "{{ netops360_actor }}"
+      register: netops360_plan
+
+- name: Record plan ids
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    switches: "{{ groups['spines'] + groups['leaves'] }}"
+    env_name: "{{ hostvars[groups['leaves'][0]]['netops360_environment'] }}"
+    plans_file: "{{ playbook_dir | dirname | dirname }}/tmp/ansible/plans-{{ env_name }}.yml"
+  tasks:
+    - name: Ensure tmp/ansible exists (git-ignored)
+      ansible.builtin.file:
+        path: "{{ plans_file | dirname }}"
+        state: directory
+        mode: "0700"
+      when: not ansible_check_mode
+    - name: Write tmp/ansible/plans-<env>.yml (plan id + digest per host)
+      ansible.builtin.copy:
+        dest: "{{ plans_file }}"
+        mode: "0600"
+        content: |
+          {% set out = {} %}
+          {% for h in switches if hostvars[h].netops360_plan.plan_id is defined %}
+          {% set _ = out.update({h: {'plan_id': hostvars[h].netops360_plan.plan_id, 'plan_digest': hostvars[h].netops360_plan.plan_digest}}) %}
+          {% endfor %}
+          {{ out | to_nice_yaml }}
+      when: not ansible_check_mode

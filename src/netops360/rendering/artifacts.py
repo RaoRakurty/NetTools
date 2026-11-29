@@ -152,10 +152,12 @@ def render_ansible_inventory(model: EnvironmentModel, digest: str) -> bytes:
         return {d.name: {"ansible_host": str(d.mgmt_ipv4)} for d in model.by_role(role)}
 
     switch_vars = {
-        # Placeholders only (ADR-0005 decides the connection model). Never put
-        # credentials here; they come from the operator's environment.
+        # ADR-0005 option 2: Ansible only orchestrates; every task runs on the
+        # controller (connection local) through the netops360 package, which
+        # reaches the node via docker exec. No device-side Ansible, no
+        # credentials in inventory.
         "netops360_platform": model.platform.switch_kind,
-        "ansible_connection": "PLACEHOLDER_SET_IN_SLICE_D",
+        "ansible_connection": "local",
     }
     inventory = {
         "all": {
@@ -165,7 +167,8 @@ def render_ansible_inventory(model: EnvironmentModel, digest: str) -> bytes:
                 "leaves": {"hosts": hosts(Role.LEAF), "vars": switch_vars},
                 "hosts": {
                     "hosts": hosts(Role.HOST),
-                    "vars": {"ansible_connection": "PLACEHOLDER_SET_IN_SLICE_D"},
+                    # Linux test hosts are never managed by Ansible (validation only).
+                    "vars": {"ansible_connection": "local", "netops360_managed": False},
                 },
             },
         }

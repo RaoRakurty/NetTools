@@ -1,0 +1,13 @@
+# Local backups of every switch (reads only; backups/ is git-ignored, 0700/0600).
+- name: NetOps360 backups
+  hosts: spines:leaves
+  gather_facts: false
+  vars_files: [_vars.yml]
+  tasks:
+    - name: Back up CONFIG_DB, startup config, FRR running/saved, BGP state
+      netops360:
+        action: backup
+        device: "{{ inventory_hostname }}"
+        env: "{{ netops360_environment }}"
+        repo: "{{ netops360_repo }}"
+        profile: "{{ netops360_profile }}"

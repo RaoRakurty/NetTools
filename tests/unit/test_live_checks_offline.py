@@ -54,19 +54,23 @@ def test_route_check_single_prefix() -> None:
         "leaf1",
         {
             ("vtysh", "-c", f"show ip route {p} json"): (
-                0, fixture_text("frr_route.leaf1.10.255.0.12_32.json"),
+                0,
+                fixture_text("frr_route.leaf1.10.255.0.12_32.json"),
             ),
             ("ip", "-j", "route", "show", p): (
-                0, fixture_text("kernel_route.leaf1.10.255.0.12_32.json"),
+                0,
+                fixture_text("kernel_route.leaf1.10.255.0.12_32.json"),
             ),
             ("redis-cli", "-n", "0", "HGETALL", "ROUTE_TABLE:10.255.0.12"): (
-                0, fixture_text("appl_db_route.leaf1.10.255.0.12.txt"),
+                0,
+                fixture_text("appl_db_route.leaf1.10.255.0.12.txt"),
             ),
             ("redis-cli", "-n", "1", "KEYS", "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"): (
-                0, fixture_text("asic_db_route_keys.leaf1.txt"),
+                0,
+                fixture_text("asic_db_route_keys.leaf1.txt"),
             ),
         },
-    )  # fmt: skip
+    )
     expected = [r for r in EXP["routes"]["leaf1"] if r["prefix"] == p]  # type: ignore[index]
     r = check_routes(SonicClient(m), expected)
     assert r.passed, r.detail

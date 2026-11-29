@@ -1,0 +1,23 @@
+# Inspect a RECOVERY_REQUIRED job (held devices, reason, evidence). After the
+# operator has recovered the device(s), release the locks with an audited note:
+#   ansible-playbook ... recovery.yml -e job_id=<id> -e resolve=true -e "note='...'"
+- name: NetOps360 recovery
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - name: Recovery status / resolve for job {{ job_id }}
+      netops360:
+        action: recovery
+        device: fabric
+        job_id: "{{ job_id }}"
+        resolve: "{{ resolve | default(false) | bool }}"
+        note: "{{ note | default('') }}"
+        repo: "{{ playbook_dir | dirname | dirname }}"
+        actor: "{{ lookup('ansible.builtin.env', 'NETOPS360_ACTOR') | default('ansible', true) }}"
+      register: recovery
+    - name: Show recovery state
+      ansible.builtin.debug:
+        var: recovery

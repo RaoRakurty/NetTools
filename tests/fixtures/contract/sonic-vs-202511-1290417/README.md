@@ -50,6 +50,7 @@ nominal state (all 12 BGP views Established). Same image and build as above.
 | frr_route.full.leaf1.192.168.20.0_24.json | `vtysh -c 'show ip route 192.168.20.0/24 json'` |
 | kernel_route.full.leaf1.192.168.20.0_24.json | `ip -j route show 192.168.20.0/24` |
 | bgp_summary.full.leaf1.json | `vtysh -c 'show bgp ipv4 unicast summary json'` |
+| bgp_neighbors.full.leaf1.json | `vtysh -c 'show bgp neighbors json'` (captured 2026-11-29 before the ADR-0015 timers deployment: hold 180000 ms; used for negotiated/configured hold time) |
 | ip_route_get.full.leaf2.txt | `ip -j route get 192.168.10.10 from 192.168.20.10 iif Ethernet8` (kernel per-flow ECMP choice) |
 
 Observed ASIC_DB shape (leaf1): each remote-leaf prefix's

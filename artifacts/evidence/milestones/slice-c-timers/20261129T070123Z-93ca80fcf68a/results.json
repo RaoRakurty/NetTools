@@ -1,0 +1,2746 @@
+{
+  "checks": [
+    {
+      "check": "pre:bgp-established",
+      "detail": {
+        "peers": [
+          {
+            "peer_device": "spine1",
+            "peer_ip": "10.0.0.0",
+            "pfx_rcd": 5,
+            "remote_as": 65000,
+            "state": "Established"
+          },
+          {
+            "peer_device": "spine2",
+            "peer_ip": "10.0.0.6",
+            "pfx_rcd": 5,
+            "remote_as": 65000,
+            "state": "Established"
+          }
+        ],
+        "unexpected": []
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "pre:bgp-established",
+      "detail": {
+        "peers": [
+          {
+            "peer_device": "spine1",
+            "peer_ip": "10.0.0.2",
+            "pfx_rcd": 5,
+            "remote_as": 65000,
+            "state": "Established"
+          },
+          {
+            "peer_device": "spine2",
+            "peer_ip": "10.0.0.8",
+            "pfx_rcd": 5,
+            "remote_as": 65000,
+            "state": "Established"
+          }
+        ],
+        "unexpected": []
+      },
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "pre:bgp-established",
+      "detail": {
+        "peers": [
+          {
+            "peer_device": "spine2",
+            "peer_ip": "10.0.0.10",
+            "pfx_rcd": 5,
+            "remote_as": 65000,
+            "state": "Established"
+          },
+          {
+            "peer_device": "spine1",
+            "peer_ip": "10.0.0.4",
+            "pfx_rcd": 5,
+            "remote_as": 65000,
+            "state": "Established"
+          }
+        ],
+        "unexpected": []
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "pre:bgp-established",
+      "detail": {
+        "peers": [
+          {
+            "peer_device": "leaf1",
+            "peer_ip": "10.0.0.1",
+            "pfx_rcd": 2,
+            "remote_as": 65001,
+            "state": "Established"
+          },
+          {
+            "peer_device": "leaf2",
+            "peer_ip": "10.0.0.3",
+            "pfx_rcd": 2,
+            "remote_as": 65002,
+            "state": "Established"
+          },
+          {
+            "peer_device": "leaf3",
+            "peer_ip": "10.0.0.5",
+            "pfx_rcd": 2,
+            "remote_as": 65003,
+            "state": "Established"
+          }
+        ],
+        "unexpected": []
+      },
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "pre:bgp-established",
+      "detail": {
+        "peers": [
+          {
+            "peer_device": "leaf3",
+            "peer_ip": "10.0.0.11",
+            "pfx_rcd": 2,
+            "remote_as": 65003,
+            "state": "Established"
+          },
+          {
+            "peer_device": "leaf1",
+            "peer_ip": "10.0.0.7",
+            "pfx_rcd": 2,
+            "remote_as": 65001,
+            "state": "Established"
+          },
+          {
+            "peer_device": "leaf2",
+            "peer_ip": "10.0.0.9",
+            "pfx_rcd": 2,
+            "remote_as": 65002,
+            "state": "Established"
+          }
+        ],
+        "unexpected": []
+      },
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "pre:routes-frr-kernel-appl-asic",
+      "detail": {
+        "routes": [
+          {
+            "appl_db": [
+              "10.0.0.0"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0"
+            ],
+            "prefix": "10.255.0.1/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.6"
+            ],
+            "prefix": "10.255.0.2/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0",
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "prefix": "10.255.0.12/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0",
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "prefix": "10.255.0.13/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0",
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "prefix": "192.168.20.0/24"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0",
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "prefix": "192.168.30.0/24"
+          }
+        ]
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "pre:ecmp-asic",
+      "detail": {
+        "limitation": "virtual ASIC: SAI programming only; no hashing/line-rate claims",
+        "routes": [
+          {
+            "expected": "nh:10.0.0.0",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.0"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.1/32",
+            "target_oid": "oid:0x40000000005f9"
+          },
+          {
+            "expected": "nh:10.0.0.6",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.2/32",
+            "target_oid": "oid:0x40000000005fa"
+          },
+          {
+            "expected": "group[2]:10.0.0.0,10.0.0.6",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.12/32",
+            "target_oid": "oid:0x500000000060d"
+          },
+          {
+            "expected": "group[2]:10.0.0.0,10.0.0.6",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.13/32",
+            "target_oid": "oid:0x500000000060d"
+          },
+          {
+            "expected": "group[2]:10.0.0.0,10.0.0.6",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "192.168.20.0/24",
+            "target_oid": "oid:0x500000000060d"
+          },
+          {
+            "expected": "group[2]:10.0.0.0,10.0.0.6",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "192.168.30.0/24",
+            "target_oid": "oid:0x500000000060d"
+          }
+        ]
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "pre:routes-frr-kernel-appl-asic",
+      "detail": {
+        "routes": [
+          {
+            "appl_db": [
+              "10.0.0.2"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.2"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.2"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.2"
+            ],
+            "prefix": "10.255.0.1/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.8"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.8"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.8"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.8"
+            ],
+            "prefix": "10.255.0.2/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.2",
+                "10.0.0.8"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "prefix": "10.255.0.11/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.2",
+                "10.0.0.8"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "prefix": "10.255.0.13/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.2",
+                "10.0.0.8"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "prefix": "192.168.10.0/24"
+          },
+          {
+            "appl_db": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.2",
+                "10.0.0.8"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "prefix": "192.168.30.0/24"
+          }
+        ]
+      },
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "pre:ecmp-asic",
+      "detail": {
+        "limitation": "virtual ASIC: SAI programming only; no hashing/line-rate claims",
+        "routes": [
+          {
+            "expected": "nh:10.0.0.2",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.2"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.1/32",
+            "target_oid": "oid:0x40000000005f0"
+          },
+          {
+            "expected": "nh:10.0.0.8",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.8"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.2/32",
+            "target_oid": "oid:0x40000000005f1"
+          },
+          {
+            "expected": "group[2]:10.0.0.2,10.0.0.8",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.11/32",
+            "target_oid": "oid:0x50000000005f8"
+          },
+          {
+            "expected": "group[2]:10.0.0.2,10.0.0.8",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.13/32",
+            "target_oid": "oid:0x50000000005f8"
+          },
+          {
+            "expected": "group[2]:10.0.0.2,10.0.0.8",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "ok": true,
+            "prefix": "192.168.10.0/24",
+            "target_oid": "oid:0x50000000005f8"
+          },
+          {
+            "expected": "group[2]:10.0.0.2,10.0.0.8",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "ok": true,
+            "prefix": "192.168.30.0/24",
+            "target_oid": "oid:0x50000000005f8"
+          }
+        ]
+      },
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "pre:routes-frr-kernel-appl-asic",
+      "detail": {
+        "routes": [
+          {
+            "appl_db": [
+              "10.0.0.4"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.4"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.4"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.4"
+            ],
+            "prefix": "10.255.0.1/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.10"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.10"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.10"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.10"
+            ],
+            "prefix": "10.255.0.2/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.10",
+                "10.0.0.4"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "prefix": "10.255.0.11/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.10",
+                "10.0.0.4"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "prefix": "10.255.0.12/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.10",
+                "10.0.0.4"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "prefix": "192.168.10.0/24"
+          },
+          {
+            "appl_db": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.10",
+                "10.0.0.4"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "prefix": "192.168.20.0/24"
+          }
+        ]
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "pre:ecmp-asic",
+      "detail": {
+        "limitation": "virtual ASIC: SAI programming only; no hashing/line-rate claims",
+        "routes": [
+          {
+            "expected": "nh:10.0.0.4",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.4"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.1/32",
+            "target_oid": "oid:0x40000000005e6"
+          },
+          {
+            "expected": "nh:10.0.0.10",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.10"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.2/32",
+            "target_oid": "oid:0x40000000005ec"
+          },
+          {
+            "expected": "group[2]:10.0.0.10,10.0.0.4",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.11/32",
+            "target_oid": "oid:0x50000000005f3"
+          },
+          {
+            "expected": "group[2]:10.0.0.10,10.0.0.4",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.12/32",
+            "target_oid": "oid:0x50000000005f3"
+          },
+          {
+            "expected": "group[2]:10.0.0.10,10.0.0.4",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "ok": true,
+            "prefix": "192.168.10.0/24",
+            "target_oid": "oid:0x50000000005f3"
+          },
+          {
+            "expected": "group[2]:10.0.0.10,10.0.0.4",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "ok": true,
+            "prefix": "192.168.20.0/24",
+            "target_oid": "oid:0x50000000005f3"
+          }
+        ]
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "pre:host-ping",
+      "detail": {
+        "dst": "host2",
+        "dst_ip": "192.168.20.10",
+        "rc": 0,
+        "src_ip": "192.168.10.10",
+        "summary": [
+          "3 packets transmitted, 3 packets received, 0% packet loss",
+          "round-trip min/avg/max = 0.552/0.688/0.791 ms"
+        ]
+      },
+      "device": "host1",
+      "passed": true
+    },
+    {
+      "check": "pre:host-ping",
+      "detail": {
+        "dst": "host3",
+        "dst_ip": "192.168.30.10",
+        "rc": 0,
+        "src_ip": "192.168.10.10",
+        "summary": [
+          "3 packets transmitted, 3 packets received, 0% packet loss",
+          "round-trip min/avg/max = 0.498/0.934/1.504 ms"
+        ]
+      },
+      "device": "host1",
+      "passed": true
+    },
+    {
+      "check": "pre:host-ping",
+      "detail": {
+        "dst": "host1",
+        "dst_ip": "192.168.10.10",
+        "rc": 0,
+        "src_ip": "192.168.20.10",
+        "summary": [
+          "3 packets transmitted, 3 packets received, 0% packet loss",
+          "round-trip min/avg/max = 0.431/0.591/0.713 ms"
+        ]
+      },
+      "device": "host2",
+      "passed": true
+    },
+    {
+      "check": "pre:host-ping",
+      "detail": {
+        "dst": "host3",
+        "dst_ip": "192.168.30.10",
+        "rc": 0,
+        "src_ip": "192.168.20.10",
+        "summary": [
+          "3 packets transmitted, 3 packets received, 0% packet loss",
+          "round-trip min/avg/max = 0.768/0.883/1.105 ms"
+        ]
+      },
+      "device": "host2",
+      "passed": true
+    },
+    {
+      "check": "pre:host-ping",
+      "detail": {
+        "dst": "host1",
+        "dst_ip": "192.168.10.10",
+        "rc": 0,
+        "src_ip": "192.168.30.10",
+        "summary": [
+          "3 packets transmitted, 3 packets received, 0% packet loss",
+          "round-trip min/avg/max = 0.452/0.631/0.779 ms"
+        ]
+      },
+      "device": "host3",
+      "passed": true
+    },
+    {
+      "check": "pre:host-ping",
+      "detail": {
+        "dst": "host2",
+        "dst_ip": "192.168.20.10",
+        "rc": 0,
+        "src_ip": "192.168.30.10",
+        "summary": [
+          "3 packets transmitted, 3 packets received, 0% packet loss",
+          "round-trip min/avg/max = 0.419/0.647/0.877 ms"
+        ]
+      },
+      "device": "host3",
+      "passed": true
+    },
+    {
+      "check": "pre:leaf-two-uplinks-established",
+      "detail": {
+        "uplinks": {
+          "spine1": "Established",
+          "spine2": "Established"
+        }
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "pre:target-ports-admin-up",
+      "detail": {
+        "Ethernet4": "up"
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "degraded:routes-frr-kernel-appl-asic",
+      "detail": {
+        "routes": [
+          {
+            "appl_db": [
+              "10.0.0.0"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0"
+            ],
+            "prefix": "10.255.0.1/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.6"
+            ],
+            "prefix": "10.255.0.2/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0",
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "prefix": "10.255.0.12/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0"
+            ],
+            "prefix": "10.255.0.13/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0",
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "prefix": "192.168.20.0/24"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0"
+            ],
+            "prefix": "192.168.30.0/24"
+          }
+        ]
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "degraded:ecmp-asic",
+      "detail": {
+        "limitation": "virtual ASIC: SAI programming only; no hashing/line-rate claims",
+        "routes": [
+          {
+            "expected": "nh:10.0.0.0",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.0"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.1/32",
+            "target_oid": "oid:0x40000000005f9"
+          },
+          {
+            "expected": "nh:10.0.0.6",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.2/32",
+            "target_oid": "oid:0x40000000005fa"
+          },
+          {
+            "expected": "group[2]:10.0.0.0,10.0.0.6",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.12/32",
+            "target_oid": "oid:0x500000000060d"
+          },
+          {
+            "expected": "nh:10.0.0.0",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.0"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.13/32",
+            "target_oid": "oid:0x40000000005f9"
+          },
+          {
+            "expected": "group[2]:10.0.0.0,10.0.0.6",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "192.168.20.0/24",
+            "target_oid": "oid:0x500000000060d"
+          },
+          {
+            "expected": "nh:10.0.0.0",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.0"
+            ],
+            "ok": true,
+            "prefix": "192.168.30.0/24",
+            "target_oid": "oid:0x40000000005f9"
+          }
+        ]
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "degraded:routes-frr-kernel-appl-asic",
+      "detail": {
+        "routes": [
+          {
+            "appl_db": [
+              "10.0.0.2"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.2"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.2"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.2"
+            ],
+            "prefix": "10.255.0.1/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.8"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.8"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.8"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.8"
+            ],
+            "prefix": "10.255.0.2/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.2",
+                "10.0.0.8"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "prefix": "10.255.0.11/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.2"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.2"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.2"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.2"
+            ],
+            "prefix": "10.255.0.13/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.2",
+                "10.0.0.8"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "prefix": "192.168.10.0/24"
+          },
+          {
+            "appl_db": [
+              "10.0.0.2"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.2"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.2"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.2"
+            ],
+            "prefix": "192.168.30.0/24"
+          }
+        ]
+      },
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "degraded:ecmp-asic",
+      "detail": {
+        "limitation": "virtual ASIC: SAI programming only; no hashing/line-rate claims",
+        "routes": [
+          {
+            "expected": "nh:10.0.0.2",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.2"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.1/32",
+            "target_oid": "oid:0x40000000005f0"
+          },
+          {
+            "expected": "nh:10.0.0.8",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.8"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.2/32",
+            "target_oid": "oid:0x40000000005f1"
+          },
+          {
+            "expected": "group[2]:10.0.0.2,10.0.0.8",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.11/32",
+            "target_oid": "oid:0x50000000005f8"
+          },
+          {
+            "expected": "nh:10.0.0.2",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.2"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.13/32",
+            "target_oid": "oid:0x40000000005f0"
+          },
+          {
+            "expected": "group[2]:10.0.0.2,10.0.0.8",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "ok": true,
+            "prefix": "192.168.10.0/24",
+            "target_oid": "oid:0x50000000005f8"
+          },
+          {
+            "expected": "nh:10.0.0.2",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.2"
+            ],
+            "ok": true,
+            "prefix": "192.168.30.0/24",
+            "target_oid": "oid:0x40000000005f0"
+          }
+        ]
+      },
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "degraded:routes-frr-kernel-appl-asic",
+      "detail": {
+        "routes": [
+          {
+            "appl_db": [
+              "10.0.0.4"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.4"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.4"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.4"
+            ],
+            "prefix": "10.255.0.1/32"
+          },
+          {
+            "appl_db": null,
+            "asic_db": false,
+            "expected_next_hops": [],
+            "frr": null,
+            "kernel": null,
+            "prefix": "10.255.0.2/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.4"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.4"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.4"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.4"
+            ],
+            "prefix": "10.255.0.11/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.4"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.4"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.4"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.4"
+            ],
+            "prefix": "10.255.0.12/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.4"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.4"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.4"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.4"
+            ],
+            "prefix": "192.168.10.0/24"
+          },
+          {
+            "appl_db": [
+              "10.0.0.4"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.4"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.4"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.4"
+            ],
+            "prefix": "192.168.20.0/24"
+          }
+        ]
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "degraded:ecmp-asic",
+      "detail": {
+        "limitation": "virtual ASIC: SAI programming only; no hashing/line-rate claims",
+        "routes": [
+          {
+            "expected": "nh:10.0.0.4",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.4"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.1/32",
+            "target_oid": "oid:0x40000000005e6"
+          },
+          {
+            "expected": "absent",
+            "expected_ecmp_paths": 0,
+            "group_type": "",
+            "kind": "absent",
+            "member_count": 0,
+            "next_hops": [],
+            "ok": true,
+            "prefix": "10.255.0.2/32",
+            "target_oid": ""
+          },
+          {
+            "expected": "nh:10.0.0.4",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.4"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.11/32",
+            "target_oid": "oid:0x40000000005e6"
+          },
+          {
+            "expected": "nh:10.0.0.4",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.4"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.12/32",
+            "target_oid": "oid:0x40000000005e6"
+          },
+          {
+            "expected": "nh:10.0.0.4",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.4"
+            ],
+            "ok": true,
+            "prefix": "192.168.10.0/24",
+            "target_oid": "oid:0x40000000005e6"
+          },
+          {
+            "expected": "nh:10.0.0.4",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.4"
+            ],
+            "ok": true,
+            "prefix": "192.168.20.0/24",
+            "target_oid": "oid:0x40000000005e6"
+          }
+        ]
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "degraded:leaf-bgp",
+      "detail": {
+        "uplinks": {
+          "spine1": "Established",
+          "spine2": "Active"
+        }
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "post:restored-ports-admin-up",
+      "detail": {
+        "Ethernet4": "up"
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "post:bgp-established",
+      "detail": {
+        "peers": [
+          {
+            "peer_device": "spine1",
+            "peer_ip": "10.0.0.0",
+            "pfx_rcd": 5,
+            "remote_as": 65000,
+            "state": "Established"
+          },
+          {
+            "peer_device": "spine2",
+            "peer_ip": "10.0.0.6",
+            "pfx_rcd": 5,
+            "remote_as": 65000,
+            "state": "Established"
+          }
+        ],
+        "unexpected": []
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "post:bgp-established",
+      "detail": {
+        "peers": [
+          {
+            "peer_device": "spine1",
+            "peer_ip": "10.0.0.2",
+            "pfx_rcd": 5,
+            "remote_as": 65000,
+            "state": "Established"
+          },
+          {
+            "peer_device": "spine2",
+            "peer_ip": "10.0.0.8",
+            "pfx_rcd": 5,
+            "remote_as": 65000,
+            "state": "Established"
+          }
+        ],
+        "unexpected": []
+      },
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "post:bgp-established",
+      "detail": {
+        "peers": [
+          {
+            "peer_device": "spine2",
+            "peer_ip": "10.0.0.10",
+            "pfx_rcd": 5,
+            "remote_as": 65000,
+            "state": "Established"
+          },
+          {
+            "peer_device": "spine1",
+            "peer_ip": "10.0.0.4",
+            "pfx_rcd": 5,
+            "remote_as": 65000,
+            "state": "Established"
+          }
+        ],
+        "unexpected": []
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "post:bgp-established",
+      "detail": {
+        "peers": [
+          {
+            "peer_device": "leaf1",
+            "peer_ip": "10.0.0.1",
+            "pfx_rcd": 2,
+            "remote_as": 65001,
+            "state": "Established"
+          },
+          {
+            "peer_device": "leaf2",
+            "peer_ip": "10.0.0.3",
+            "pfx_rcd": 2,
+            "remote_as": 65002,
+            "state": "Established"
+          },
+          {
+            "peer_device": "leaf3",
+            "peer_ip": "10.0.0.5",
+            "pfx_rcd": 2,
+            "remote_as": 65003,
+            "state": "Established"
+          }
+        ],
+        "unexpected": []
+      },
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "post:bgp-established",
+      "detail": {
+        "peers": [
+          {
+            "peer_device": "leaf3",
+            "peer_ip": "10.0.0.11",
+            "pfx_rcd": 2,
+            "remote_as": 65003,
+            "state": "Established"
+          },
+          {
+            "peer_device": "leaf1",
+            "peer_ip": "10.0.0.7",
+            "pfx_rcd": 2,
+            "remote_as": 65001,
+            "state": "Established"
+          },
+          {
+            "peer_device": "leaf2",
+            "peer_ip": "10.0.0.9",
+            "pfx_rcd": 2,
+            "remote_as": 65002,
+            "state": "Established"
+          }
+        ],
+        "unexpected": []
+      },
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "post:routes-frr-kernel-appl-asic",
+      "detail": {
+        "routes": [
+          {
+            "appl_db": [
+              "10.0.0.0"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0"
+            ],
+            "prefix": "10.255.0.1/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.6"
+            ],
+            "prefix": "10.255.0.2/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0",
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "prefix": "10.255.0.12/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0",
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "prefix": "10.255.0.13/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0",
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "prefix": "192.168.20.0/24"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0",
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "prefix": "192.168.30.0/24"
+          }
+        ]
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "post:ecmp-asic",
+      "detail": {
+        "limitation": "virtual ASIC: SAI programming only; no hashing/line-rate claims",
+        "routes": [
+          {
+            "expected": "nh:10.0.0.0",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.0"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.1/32",
+            "target_oid": "oid:0x40000000005f9"
+          },
+          {
+            "expected": "nh:10.0.0.6",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.2/32",
+            "target_oid": "oid:0x40000000005fa"
+          },
+          {
+            "expected": "group[2]:10.0.0.0,10.0.0.6",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.12/32",
+            "target_oid": "oid:0x500000000060d"
+          },
+          {
+            "expected": "group[2]:10.0.0.0,10.0.0.6",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.13/32",
+            "target_oid": "oid:0x500000000060d"
+          },
+          {
+            "expected": "group[2]:10.0.0.0,10.0.0.6",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "192.168.20.0/24",
+            "target_oid": "oid:0x500000000060d"
+          },
+          {
+            "expected": "group[2]:10.0.0.0,10.0.0.6",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "192.168.30.0/24",
+            "target_oid": "oid:0x500000000060d"
+          }
+        ]
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "post:routes-frr-kernel-appl-asic",
+      "detail": {
+        "routes": [
+          {
+            "appl_db": [
+              "10.0.0.2"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.2"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.2"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.2"
+            ],
+            "prefix": "10.255.0.1/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.8"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.8"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.8"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.8"
+            ],
+            "prefix": "10.255.0.2/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.2",
+                "10.0.0.8"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "prefix": "10.255.0.11/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.2",
+                "10.0.0.8"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "prefix": "10.255.0.13/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.2",
+                "10.0.0.8"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "prefix": "192.168.10.0/24"
+          },
+          {
+            "appl_db": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.2",
+                "10.0.0.8"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "prefix": "192.168.30.0/24"
+          }
+        ]
+      },
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "post:ecmp-asic",
+      "detail": {
+        "limitation": "virtual ASIC: SAI programming only; no hashing/line-rate claims",
+        "routes": [
+          {
+            "expected": "nh:10.0.0.2",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.2"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.1/32",
+            "target_oid": "oid:0x40000000005f0"
+          },
+          {
+            "expected": "nh:10.0.0.8",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.8"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.2/32",
+            "target_oid": "oid:0x40000000005f1"
+          },
+          {
+            "expected": "group[2]:10.0.0.2,10.0.0.8",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.11/32",
+            "target_oid": "oid:0x50000000005f8"
+          },
+          {
+            "expected": "group[2]:10.0.0.2,10.0.0.8",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.13/32",
+            "target_oid": "oid:0x50000000005f8"
+          },
+          {
+            "expected": "group[2]:10.0.0.2,10.0.0.8",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "ok": true,
+            "prefix": "192.168.10.0/24",
+            "target_oid": "oid:0x50000000005f8"
+          },
+          {
+            "expected": "group[2]:10.0.0.2,10.0.0.8",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.2",
+              "10.0.0.8"
+            ],
+            "ok": true,
+            "prefix": "192.168.30.0/24",
+            "target_oid": "oid:0x50000000005f8"
+          }
+        ]
+      },
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "post:routes-frr-kernel-appl-asic",
+      "detail": {
+        "routes": [
+          {
+            "appl_db": [
+              "10.0.0.4"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.4"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.4"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.4"
+            ],
+            "prefix": "10.255.0.1/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.10"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.10"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.10"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.10"
+            ],
+            "prefix": "10.255.0.2/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.10",
+                "10.0.0.4"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "prefix": "10.255.0.11/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.10",
+                "10.0.0.4"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "prefix": "10.255.0.12/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.10",
+                "10.0.0.4"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "prefix": "192.168.10.0/24"
+          },
+          {
+            "appl_db": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.10",
+                "10.0.0.4"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "prefix": "192.168.20.0/24"
+          }
+        ]
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "post:ecmp-asic",
+      "detail": {
+        "limitation": "virtual ASIC: SAI programming only; no hashing/line-rate claims",
+        "routes": [
+          {
+            "expected": "nh:10.0.0.4",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.4"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.1/32",
+            "target_oid": "oid:0x40000000005e6"
+          },
+          {
+            "expected": "nh:10.0.0.10",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.10"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.2/32",
+            "target_oid": "oid:0x40000000005f6"
+          },
+          {
+            "expected": "group[2]:10.0.0.10,10.0.0.4",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.11/32",
+            "target_oid": "oid:0x50000000005f7"
+          },
+          {
+            "expected": "group[2]:10.0.0.10,10.0.0.4",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.12/32",
+            "target_oid": "oid:0x50000000005f7"
+          },
+          {
+            "expected": "group[2]:10.0.0.10,10.0.0.4",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "ok": true,
+            "prefix": "192.168.10.0/24",
+            "target_oid": "oid:0x50000000005f7"
+          },
+          {
+            "expected": "group[2]:10.0.0.10,10.0.0.4",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.10",
+              "10.0.0.4"
+            ],
+            "ok": true,
+            "prefix": "192.168.20.0/24",
+            "target_oid": "oid:0x50000000005f7"
+          }
+        ]
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "post:host-ping",
+      "detail": {
+        "dst": "host2",
+        "dst_ip": "192.168.20.10",
+        "rc": 0,
+        "src_ip": "192.168.10.10",
+        "summary": [
+          "3 packets transmitted, 3 packets received, 0% packet loss",
+          "round-trip min/avg/max = 0.353/0.844/1.095 ms"
+        ]
+      },
+      "device": "host1",
+      "passed": true
+    },
+    {
+      "check": "post:host-ping",
+      "detail": {
+        "dst": "host3",
+        "dst_ip": "192.168.30.10",
+        "rc": 0,
+        "src_ip": "192.168.10.10",
+        "summary": [
+          "3 packets transmitted, 3 packets received, 0% packet loss",
+          "round-trip min/avg/max = 0.414/0.771/1.284 ms"
+        ]
+      },
+      "device": "host1",
+      "passed": true
+    },
+    {
+      "check": "post:host-ping",
+      "detail": {
+        "dst": "host1",
+        "dst_ip": "192.168.10.10",
+        "rc": 0,
+        "src_ip": "192.168.20.10",
+        "summary": [
+          "3 packets transmitted, 3 packets received, 0% packet loss",
+          "round-trip min/avg/max = 0.391/1.074/1.494 ms"
+        ]
+      },
+      "device": "host2",
+      "passed": true
+    },
+    {
+      "check": "post:host-ping",
+      "detail": {
+        "dst": "host3",
+        "dst_ip": "192.168.30.10",
+        "rc": 0,
+        "src_ip": "192.168.20.10",
+        "summary": [
+          "3 packets transmitted, 3 packets received, 0% packet loss",
+          "round-trip min/avg/max = 0.448/1.032/1.477 ms"
+        ]
+      },
+      "device": "host2",
+      "passed": true
+    },
+    {
+      "check": "post:host-ping",
+      "detail": {
+        "dst": "host1",
+        "dst_ip": "192.168.10.10",
+        "rc": 0,
+        "src_ip": "192.168.30.10",
+        "summary": [
+          "3 packets transmitted, 3 packets received, 0% packet loss",
+          "round-trip min/avg/max = 0.461/0.727/1.214 ms"
+        ]
+      },
+      "device": "host3",
+      "passed": true
+    },
+    {
+      "check": "post:host-ping",
+      "detail": {
+        "dst": "host2",
+        "dst_ip": "192.168.20.10",
+        "rc": 0,
+        "src_ip": "192.168.30.10",
+        "summary": [
+          "3 packets transmitted, 3 packets received, 0% packet loss",
+          "round-trip min/avg/max = 0.503/0.838/1.491 ms"
+        ]
+      },
+      "device": "host3",
+      "passed": true
+    },
+    {
+      "check": "post:running-vs-intended",
+      "detail": {
+        "config_db_patch": [],
+        "frr_delta": []
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "post:saved-equals-running",
+      "detail": {
+        "config_db": true,
+        "digests": {
+          "/etc/frr/frr.conf": "a250e6a868e525ea85b2a6f7851368035ba83f4803e12bedf83341c652771c71",
+          "/etc/sonic/config_db.json": "0b5024f2459a83418cc786c81d65fa499e9a9e98952a4e1eedac12774e392e96"
+        },
+        "frr_owned_constructs": true
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "expect:failure-converged-all-views",
+      "detail": {
+        "failure_converged_s": 8.355,
+        "leaf_local_converged_s": 2.543,
+        "spine_detection_s": 8.148,
+        "timings_s": {
+          "leaf1:appl_db": 8.186,
+          "leaf1:asic_db": 8.34,
+          "leaf1:frr": 8.225,
+          "leaf1:kernel": 8.135,
+          "leaf2:appl_db": 8.047,
+          "leaf2:asic_db": 8.355,
+          "leaf2:frr": 8.221,
+          "leaf2:kernel": 8.191,
+          "leaf3:appl_db": 1.643,
+          "leaf3:asic_db": 2.543,
+          "leaf3:bgp->spine2": 0.999,
+          "leaf3:frr": 1.789,
+          "leaf3:kernel": 1.712,
+          "spine2:bgp->leaf3": 8.148
+        }
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "expect:ecmp-restored-all-views",
+      "detail": {
+        "restore_converged_s": 4.072,
+        "timings_s": {
+          "leaf1:appl_db": 2.98,
+          "leaf1:asic_db": 3.509,
+          "leaf1:frr": 2.426,
+          "leaf1:kernel": 2.927,
+          "leaf2:appl_db": 2.993,
+          "leaf2:asic_db": 3.333,
+          "leaf2:frr": 2.405,
+          "leaf2:kernel": 2.849,
+          "leaf3:appl_db": 3.088,
+          "leaf3:asic_db": 4.072,
+          "leaf3:bgp->spine2": 1.043,
+          "leaf3:frr": 3.315,
+          "leaf3:kernel": 3.052,
+          "spine2:bgp->leaf3": 1.012
+        }
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "expect:connectivity-preserved-degraded",
+      "detail": {
+        "degraded_steady_state": {
+          "host1->host3": {
+            "first_loss_s": null,
+            "last_loss_s": null,
+            "loss_windows": [],
+            "lost": 0,
+            "max_window_s": 0.0,
+            "received": 29,
+            "sent": 29
+          },
+          "host2->host3": {
+            "first_loss_s": null,
+            "last_loss_s": null,
+            "loss_windows": [],
+            "lost": 0,
+            "max_window_s": 0.0,
+            "received": 31,
+            "sent": 31
+          },
+          "host3->host1": {
+            "first_loss_s": null,
+            "last_loss_s": null,
+            "loss_windows": [],
+            "lost": 0,
+            "max_window_s": 0.0,
+            "received": 29,
+            "sent": 29
+          },
+          "host3->host2": {
+            "first_loss_s": null,
+            "last_loss_s": null,
+            "loss_windows": [],
+            "lost": 0,
+            "max_window_s": 0.0,
+            "received": 31,
+            "sent": 31
+          }
+        }
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "expect:loss-bounded-by-convergence",
+      "detail": {
+        "host1->host3": {
+          "failure_last_loss_s": 7.672,
+          "failure_lost": 31,
+          "failure_max_window_s": 7.073,
+          "nominal_path": {
+            "dev": "Ethernet4",
+            "exposed_to_far_side_detection": true,
+            "first_hop_leaf": "leaf1",
+            "gateway": "10.0.0.6",
+            "spine": "spine2"
+          },
+          "restore_last_loss_s": null,
+          "restore_lost": 0,
+          "within_convergence": true
+        },
+        "host2->host3": {
+          "failure_last_loss_s": null,
+          "failure_lost": 0,
+          "failure_max_window_s": 0.0,
+          "nominal_path": {
+            "dev": "Ethernet0",
+            "exposed_to_far_side_detection": false,
+            "first_hop_leaf": "leaf2",
+            "gateway": "10.0.0.2",
+            "spine": "spine1"
+          },
+          "restore_last_loss_s": null,
+          "restore_lost": 0,
+          "within_convergence": true
+        },
+        "host3->host1": {
+          "failure_last_loss_s": 7.65,
+          "failure_lost": 31,
+          "failure_max_window_s": 7.051,
+          "nominal_path": {
+            "dev": "Ethernet4",
+            "exposed_to_far_side_detection": false,
+            "first_hop_leaf": "leaf3",
+            "gateway": "10.0.0.10",
+            "spine": "spine2"
+          },
+          "restore_last_loss_s": null,
+          "restore_lost": 0,
+          "within_convergence": true
+        },
+        "host3->host2": {
+          "failure_last_loss_s": null,
+          "failure_lost": 0,
+          "failure_max_window_s": 0.0,
+          "nominal_path": {
+            "dev": "Ethernet0",
+            "exposed_to_far_side_detection": false,
+            "first_hop_leaf": "leaf3",
+            "gateway": "10.0.0.4",
+            "spine": "spine1"
+          },
+          "restore_last_loss_s": null,
+          "restore_lost": 0,
+          "within_convergence": true
+        }
+      },
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "expect:pings-recovered",
+      "detail": {
+        "tail": {
+          "host1->host3": {
+            "first_loss_s": null,
+            "last_loss_s": null,
+            "loss_windows": [],
+            "lost": 0,
+            "max_window_s": 0.0,
+            "received": 30,
+            "sent": 30
+          },
+          "host2->host3": {
+            "first_loss_s": null,
+            "last_loss_s": null,
+            "loss_windows": [],
+            "lost": 0,
+            "max_window_s": 0.0,
+            "received": 30,
+            "sent": 30
+          },
+          "host3->host1": {
+            "first_loss_s": null,
+            "last_loss_s": null,
+            "loss_windows": [],
+            "lost": 0,
+            "max_window_s": 0.0,
+            "received": 30,
+            "sent": 30
+          },
+          "host3->host2": {
+            "first_loss_s": null,
+            "last_loss_s": null,
+            "loss_windows": [],
+            "lost": 0,
+            "max_window_s": 0.0,
+            "received": 30,
+            "sent": 30
+          }
+        }
+      },
+      "device": "leaf3",
+      "passed": true
+    }
+  ],
+  "steps": []
+}

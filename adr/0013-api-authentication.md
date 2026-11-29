@@ -1,6 +1,6 @@
 # ADR-0013: API authentication and authorization
 
-- **Status:** Proposed (Slice D/G)
+- **Status:** Accepted (Slice D, 2026-11-29: hashed bearer tokens, role matrix unit-tested (401/403/2xx), webhook role isolated)
 - **Date:** 2026-11-29
 
 ## Context

@@ -1,0 +1,320 @@
+{
+  "reachability": {
+    "host1->host2": true,
+    "host1->host3": true,
+    "host2->host1": true,
+    "host2->host3": true,
+    "host3->host1": true,
+    "host3->host2": true
+  },
+  "switches": {
+    "leaf1": {
+      "bgp": {
+        "10.0.0.0": "Established",
+        "10.0.0.6": "Established"
+      },
+      "bgp_hold_ms": {
+        "10.0.0.0": 180000,
+        "10.0.0.6": 180000
+      },
+      "config_digest": "41c2179ac2d61def6ce5ceb71d4e67a08e340880ea71d32c40b10629388cc40e",
+      "interfaces": {
+        "Ethernet0": {
+          "admin_status": "up",
+          "oper_status": "up"
+        },
+        "Ethernet4": {
+          "admin_status": "up",
+          "oper_status": "up"
+        },
+        "Ethernet8": {
+          "admin_status": "up",
+          "oper_status": "up"
+        }
+      },
+      "routes": {
+        "appl_db": {
+          "10.255.0.1/32": "10.0.0.0",
+          "10.255.0.12/32": "10.0.0.0,10.0.0.6",
+          "10.255.0.13/32": "10.0.0.0,10.0.0.6",
+          "10.255.0.2/32": "10.0.0.6",
+          "192.168.20.0/24": "10.0.0.0,10.0.0.6",
+          "192.168.30.0/24": "10.0.0.0,10.0.0.6"
+        },
+        "asic_db": {
+          "10.255.0.1/32": "nh:10.0.0.0",
+          "10.255.0.12/32": "group[2]:10.0.0.0,10.0.0.6",
+          "10.255.0.13/32": "group[2]:10.0.0.0,10.0.0.6",
+          "10.255.0.2/32": "nh:10.0.0.6",
+          "192.168.20.0/24": "group[2]:10.0.0.0,10.0.0.6",
+          "192.168.30.0/24": "group[2]:10.0.0.0,10.0.0.6"
+        },
+        "frr": {
+          "10.255.0.1/32": "10.0.0.0",
+          "10.255.0.12/32": "10.0.0.0,10.0.0.6",
+          "10.255.0.13/32": "10.0.0.0,10.0.0.6",
+          "10.255.0.2/32": "10.0.0.6",
+          "192.168.20.0/24": "10.0.0.0,10.0.0.6",
+          "192.168.30.0/24": "10.0.0.0,10.0.0.6"
+        },
+        "kernel": {
+          "10.255.0.1/32": "10.0.0.0",
+          "10.255.0.12/32": "10.0.0.0,10.0.0.6",
+          "10.255.0.13/32": "10.0.0.0,10.0.0.6",
+          "10.255.0.2/32": "10.0.0.6",
+          "192.168.20.0/24": "10.0.0.0,10.0.0.6",
+          "192.168.30.0/24": "10.0.0.0,10.0.0.6"
+        }
+      },
+      "services": {
+        "bgpd": "RUNNING",
+        "fpmsyncd": "RUNNING",
+        "intfmgrd": "RUNNING",
+        "orchagent": "RUNNING",
+        "portmgrd": "RUNNING",
+        "portsyncd": "RUNNING",
+        "redis-server": "RUNNING",
+        "syncd": "RUNNING",
+        "zebra": "RUNNING"
+      }
+    },
+    "leaf2": {
+      "bgp": {
+        "10.0.0.2": "Established",
+        "10.0.0.8": "Established"
+      },
+      "bgp_hold_ms": {
+        "10.0.0.2": 180000,
+        "10.0.0.8": 180000
+      },
+      "config_digest": "5357bd2fa151bb39c0ab98f2a6ff4640a557cba2c766b185ad22a6f5327c4b17",
+      "interfaces": {
+        "Ethernet0": {
+          "admin_status": "up",
+          "oper_status": "up"
+        },
+        "Ethernet4": {
+          "admin_status": "up",
+          "oper_status": "up"
+        },
+        "Ethernet8": {
+          "admin_status": "up",
+          "oper_status": "up"
+        }
+      },
+      "routes": {
+        "appl_db": {
+          "10.255.0.1/32": "10.0.0.2",
+          "10.255.0.11/32": "10.0.0.2,10.0.0.8",
+          "10.255.0.13/32": "10.0.0.2,10.0.0.8",
+          "10.255.0.2/32": "10.0.0.8",
+          "192.168.10.0/24": "10.0.0.2,10.0.0.8",
+          "192.168.30.0/24": "10.0.0.2,10.0.0.8"
+        },
+        "asic_db": {
+          "10.255.0.1/32": "nh:10.0.0.2",
+          "10.255.0.11/32": "group[2]:10.0.0.2,10.0.0.8",
+          "10.255.0.13/32": "group[2]:10.0.0.2,10.0.0.8",
+          "10.255.0.2/32": "nh:10.0.0.8",
+          "192.168.10.0/24": "group[2]:10.0.0.2,10.0.0.8",
+          "192.168.30.0/24": "group[2]:10.0.0.2,10.0.0.8"
+        },
+        "frr": {
+          "10.255.0.1/32": "10.0.0.2",
+          "10.255.0.11/32": "10.0.0.2,10.0.0.8",
+          "10.255.0.13/32": "10.0.0.2,10.0.0.8",
+          "10.255.0.2/32": "10.0.0.8",
+          "192.168.10.0/24": "10.0.0.2,10.0.0.8",
+          "192.168.30.0/24": "10.0.0.2,10.0.0.8"
+        },
+        "kernel": {
+          "10.255.0.1/32": "10.0.0.2",
+          "10.255.0.11/32": "10.0.0.2,10.0.0.8",
+          "10.255.0.13/32": "10.0.0.2,10.0.0.8",
+          "10.255.0.2/32": "10.0.0.8",
+          "192.168.10.0/24": "10.0.0.2,10.0.0.8",
+          "192.168.30.0/24": "10.0.0.2,10.0.0.8"
+        }
+      },
+      "services": {
+        "bgpd": "RUNNING",
+        "fpmsyncd": "RUNNING",
+        "intfmgrd": "RUNNING",
+        "orchagent": "RUNNING",
+        "portmgrd": "RUNNING",
+        "portsyncd": "RUNNING",
+        "redis-server": "RUNNING",
+        "syncd": "RUNNING",
+        "zebra": "RUNNING"
+      }
+    },
+    "leaf3": {
+      "bgp": {
+        "10.0.0.10": "Established",
+        "10.0.0.4": "Established"
+      },
+      "bgp_hold_ms": {
+        "10.0.0.10": 180000,
+        "10.0.0.4": 180000
+      },
+      "config_digest": "bf095e7ebeaf063048a1b8580a81c085926c2d0eb653bd87df7b28b11dfd92c3",
+      "interfaces": {
+        "Ethernet0": {
+          "admin_status": "up",
+          "oper_status": "up"
+        },
+        "Ethernet4": {
+          "admin_status": "up",
+          "oper_status": "up"
+        },
+        "Ethernet8": {
+          "admin_status": "up",
+          "oper_status": "up"
+        }
+      },
+      "routes": {
+        "appl_db": {
+          "10.255.0.1/32": "10.0.0.4",
+          "10.255.0.11/32": "10.0.0.10,10.0.0.4",
+          "10.255.0.12/32": "10.0.0.10,10.0.0.4",
+          "10.255.0.2/32": "10.0.0.10",
+          "192.168.10.0/24": "10.0.0.10,10.0.0.4",
+          "192.168.20.0/24": "10.0.0.10,10.0.0.4"
+        },
+        "asic_db": {
+          "10.255.0.1/32": "nh:10.0.0.4",
+          "10.255.0.11/32": "group[2]:10.0.0.10,10.0.0.4",
+          "10.255.0.12/32": "group[2]:10.0.0.10,10.0.0.4",
+          "10.255.0.2/32": "nh:10.0.0.10",
+          "192.168.10.0/24": "group[2]:10.0.0.10,10.0.0.4",
+          "192.168.20.0/24": "group[2]:10.0.0.10,10.0.0.4"
+        },
+        "frr": {
+          "10.255.0.1/32": "10.0.0.4",
+          "10.255.0.11/32": "10.0.0.10,10.0.0.4",
+          "10.255.0.12/32": "10.0.0.10,10.0.0.4",
+          "10.255.0.2/32": "10.0.0.10",
+          "192.168.10.0/24": "10.0.0.10,10.0.0.4",
+          "192.168.20.0/24": "10.0.0.10,10.0.0.4"
+        },
+        "kernel": {
+          "10.255.0.1/32": "10.0.0.4",
+          "10.255.0.11/32": "10.0.0.10,10.0.0.4",
+          "10.255.0.12/32": "10.0.0.10,10.0.0.4",
+          "10.255.0.2/32": "10.0.0.10",
+          "192.168.10.0/24": "10.0.0.10,10.0.0.4",
+          "192.168.20.0/24": "10.0.0.10,10.0.0.4"
+        }
+      },
+      "services": {
+        "bgpd": "RUNNING",
+        "fpmsyncd": "RUNNING",
+        "intfmgrd": "RUNNING",
+        "orchagent": "RUNNING",
+        "portmgrd": "RUNNING",
+        "portsyncd": "RUNNING",
+        "redis-server": "RUNNING",
+        "syncd": "RUNNING",
+        "zebra": "RUNNING"
+      }
+    },
+    "spine1": {
+      "bgp": {
+        "10.0.0.1": "Established",
+        "10.0.0.3": "Established",
+        "10.0.0.5": "Established"
+      },
+      "bgp_hold_ms": {
+        "10.0.0.1": 180000,
+        "10.0.0.3": 180000,
+        "10.0.0.5": 180000
+      },
+      "config_digest": "8b2fa47255b0c3ab1d1a66f6867e27df44d54e4e20139f93052fa6b4c6c9ff99",
+      "interfaces": {
+        "Ethernet0": {
+          "admin_status": "up",
+          "oper_status": "up"
+        },
+        "Ethernet4": {
+          "admin_status": "up",
+          "oper_status": "up"
+        },
+        "Ethernet8": {
+          "admin_status": "up",
+          "oper_status": "up"
+        }
+      },
+      "services": {
+        "bgpd": "RUNNING",
+        "fpmsyncd": "RUNNING",
+        "intfmgrd": "RUNNING",
+        "orchagent": "RUNNING",
+        "portmgrd": "RUNNING",
+        "portsyncd": "RUNNING",
+        "redis-server": "RUNNING",
+        "syncd": "RUNNING",
+        "zebra": "RUNNING"
+      }
+    },
+    "spine2": {
+      "bgp": {
+        "10.0.0.11": "Established",
+        "10.0.0.7": "Established",
+        "10.0.0.9": "Established"
+      },
+      "bgp_hold_ms": {
+        "10.0.0.11": 180000,
+        "10.0.0.7": 180000,
+        "10.0.0.9": 180000
+      },
+      "config_digest": "3047e52e52795975f907f6dafee8bce26f976d3a6a4489e8e40b835b94815daa",
+      "interfaces": {
+        "Ethernet0": {
+          "admin_status": "up",
+          "oper_status": "up"
+        },
+        "Ethernet4": {
+          "admin_status": "up",
+          "oper_status": "up"
+        },
+        "Ethernet8": {
+          "admin_status": "up",
+          "oper_status": "up"
+        }
+      },
+      "services": {
+        "bgpd": "RUNNING",
+        "fpmsyncd": "RUNNING",
+        "intfmgrd": "RUNNING",
+        "orchagent": "RUNNING",
+        "portmgrd": "RUNNING",
+        "portsyncd": "RUNNING",
+        "redis-server": "RUNNING",
+        "syncd": "RUNNING",
+        "zebra": "RUNNING"
+      }
+    }
+  },
+  "telemetry": {
+    "config_drift": {
+      "leaf1/config_db": 0.0,
+      "leaf1/frr": 1.0,
+      "leaf2/config_db": 0.0,
+      "leaf2/frr": 1.0,
+      "leaf3/config_db": 0.0,
+      "leaf3/frr": 1.0,
+      "spine1/config_db": 0.0,
+      "spine1/frr": 1.0,
+      "spine2/config_db": 0.0,
+      "spine2/frr": 1.0
+    },
+    "device_up": {
+      "leaf1": 1.0,
+      "leaf2": 1.0,
+      "leaf3": 1.0,
+      "spine1": 1.0,
+      "spine2": 1.0
+    },
+    "status": "ok"
+  }
+}

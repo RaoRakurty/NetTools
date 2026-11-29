@@ -106,24 +106,45 @@ endef
 
 .PHONY: test-contract lab-up-minimal lab-status lab-health lab-down validate evidence-verify \
 	lab-up scenario scenario-list test-integration test-failure plan snapshot validate-pre validate-post api-up \
-	worker-up telemetry-up telemetry-down telemetry-status demo
+	api-down worker-up worker-down ansible-check ansible-site telemetry-up telemetry-down telemetry-status demo
 
-test-integration: ## (not yet implemented -- Slice D)
-	$(call not_implemented,Slice D)
-test-failure: ## (not yet implemented -- Slice D)
-	$(call not_implemented,Slice D)
-plan: ## (not yet implemented -- Slice D)
-	$(call not_implemented,Slice D)
-snapshot: ## (not yet implemented -- Slice D)
-	$(call not_implemented,Slice D)
-validate-pre: ## (not yet implemented -- Slice D)
-	$(call not_implemented,Slice D)
-validate-post: ## (not yet implemented -- Slice D)
-	$(call not_implemented,Slice D)
-api-up: ## (not yet implemented -- Slice D)
-	$(call not_implemented,Slice D)
-worker-up: ## (not yet implemented -- Slice G)
-	$(call not_implemented,Slice G)
+# ------------------------------------------------------------------ change pipeline (Slice D)
+PLAN_ENV ?= full
+TARGET ?= all
+PROFILE ?= lab
+PLAN ?=
+SNAPSHOT ?=
+LISTEN ?= 127.0.0.1:8000
+ANSIBLE_INV = artifacts/generated/$(PLAN_ENV)/ansible/inventory.yml
+ANSIBLE = ANSIBLE_CONFIG=ansible/ansible.cfg $(RUN) ansible-playbook -i $(ANSIBLE_INV)
+
+test-integration: ## Live integration tests (needs the full lab; API+worker started by the tests)
+	NETOPS360_LAB_ENV=$(PLAN_ENV) $(RUN) pytest -m integration
+test-failure: ## Failure-mode tests (offline simulations + live drills when the lab is up)
+	$(RUN) pytest -m failure
+plan: ## Build an immutable ChangePlan (PLAN_ENV, TARGET=all|leaf1,...; reads only)
+	$(RUN) netops plan --env $(PLAN_ENV) --target $(TARGET)
+snapshot: ## Read-only fabric snapshot for later change validation (PLAN_ENV)
+	$(RUN) netops snapshot create --env $(PLAN_ENV)
+validate-pre: ## Before a change: snapshot + full non-disruptive suite (PLAN_ENV)
+	$(RUN) netops snapshot create --env $(PLAN_ENV)
+	$(RUN) netops validate --suite full --env $(PLAN_ENV)
+validate-post: ## After a change: full suite + before/after comparison (SNAPSHOT=, PLAN=)
+	$(RUN) netops validate --suite change --env $(PLAN_ENV) $(if $(SNAPSHOT),--before $(SNAPSHOT)) $(if $(PLAN),--plan $(PLAN))
+api-up: ## Start the API (LISTEN=127.0.0.1:8000; 172.31.250.1:8000 for Prometheus), PROFILE
+	PROFILE=$(PROFILE) LISTEN=$(LISTEN) ENV=$(PLAN_ENV) scripts/netops-ctl.sh start api
+api-down: ## Stop the API
+	scripts/netops-ctl.sh stop api
+worker-up: ## Start the change worker (the only process that writes to devices), PROFILE
+	PROFILE=$(PROFILE) scripts/netops-ctl.sh start worker
+worker-down: ## Stop the worker (finishes the current job first)
+	scripts/netops-ctl.sh stop worker
+ansible-check: ## Ansible: precheck + plan + canary in check mode (no writes)
+	$(ANSIBLE) ansible/playbooks/precheck.yml
+	$(ANSIBLE) ansible/playbooks/plan.yml --check
+	$(ANSIBLE) ansible/playbooks/deploy_canary.yml --check --diff
+ansible-site: ## Ansible: full pipeline (deploys only approved per-host plans via the worker)
+	$(ANSIBLE) ansible/playbooks/site.yml
 TELEMETRY_ENV ?= full
 telemetry-up: ## Monitoring stack (compose, 127.0.0.1-bound) + host polling exporter (TELEMETRY_ENV)
 	$(RUN) netops telemetry init-env
@@ -136,3 +157,19 @@ telemetry-status: ## Exporter + Prometheus/Alertmanager/Grafana health
 	$(RUN) netops telemetry status
 demo: ## (not yet implemented -- Slice H)
 	$(call not_implemented,Slice H)
+
+# --- Supply chain / CI (Slice H) ---
+.PHONY: sbom audit workflow-lint telemetry-check ci-local
+sbom: ## CycloneDX SBOM of runtime deps (reproducible)
+	UV=$(UV) scripts/ci/sbom.sh
+audit: ## pip-audit the frozen lock
+	UV=$(UV) scripts/ci/pip-audit.sh
+workflow-lint: ## actionlint + shellcheck + zizmor on .github/workflows
+	UV=$(UV) scripts/ci/workflow-lint.sh
+telemetry-check: ## promtool/amtool checks in the pinned images (needs docker)
+	scripts/ci/telemetry-check.sh
+ci-local: lint typecheck ## Offline equivalent of PR CI
+	$(RUN) pytest -m "unit or contract or offline"
+	$(RUN) netops intent validate --env all
+	$(RUN) netops generate --env all --check
+	$(MAKE) audit workflow-lint sbom

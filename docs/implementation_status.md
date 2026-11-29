@@ -7,12 +7,12 @@ Last updated: 2026-11-29. Status words are defined in `CLAUDE.md`.
 | 0 | Discovery, spec, docs, initial ADRs | IMPLEMENTED | `docs/environment.md`, `docs/research_sources.md`, `docs/compatibility_matrix.md`, ADR-0001..0008 | — |
 | A | Foundation / offline intent | TESTED_OFFLINE | `uv sync --locked`; lint/mypy clean; 117 unit tests; `netops generate --env all --check` up to date | — |
 | B | Minimal SONiC fabric | TESTED_LIVE_VS | `artifacts/evidence/milestones/slice-b/` (31/31 live checks; idempotent re-run; bypass negative proof); 205 unit / 31 contract / 9 integration tests | — |
-| C | Full fabric / ECMP | IN_PROGRESS | First full bring-up: 47/47 checks, 12 BGP views, all host pairs (`20261129T054044Z-b12d0194852b`) | — |
-| D | Plan / apply / validate | NOT_STARTED | — | Depends on B |
-| E | Observability | IN_PROGRESS | — | — |
-| F | gNMI streaming | NOT_STARTED | — | docker-sonic-vs has no gNMI (VERIFIED); needs sonic-vm (KVM) for at least one node |
+| C | Full fabric / ECMP | TESTED_LIVE_VS | `artifacts/evidence/milestones/slice-c/`: 50/50 non-disruptive incl. ASIC_DB ECMP; 96/96 with faults; measured uplink-failure + fabric-isolation | Hold-timer blackhole finding → ADR-0015 timers (deploying via Slice D) |
+| D | Plan / apply / validate | TESTED_LIVE_VS | `milestones/slice-d/`: immutable plan + tamper detection, stale rejection (0 writes), replay/expiry/self-approval refusals, canary failure → rollback (others 0 writes), API+worker deploy of ADR-0015 timers (191/191), no-op re-plan, RECOVERY_REQUIRED drill; Ansible `site.yml` changed=0 | Approvals are audit-flagged self-approvals (single engineer) |
+| E | Observability | TESTED_LIVE_VS | Exporter → Prometheus (4 targets UP) → Grafana (5 provisioned dashboards); stale drill: ExporterDown +36 s, TelemetryStale +81 s, resolved 9 s after restart; BGP-down alert fired during the Slice C scenario | — |
+| F | gNMI streaming | IN_PROGRESS (research) | — | docker-sonic-vs has no gNMI (VERIFIED); needs sonic-vm (KVM) for at least one node |
 | G | Incidents / remediation | NOT_STARTED | — | Depends on D, E |
-| H | CI / supply chain | NOT_STARTED | — | Pushing workflows to GitHub needs approval |
+| H | CI / supply chain | TESTED_OFFLINE | Policy test (33), actionlint+shellcheck, zizmor (0 findings), pip-audit (0 vulns), gitleaks history clean, promtool/amtool in pinned images, CycloneDX SBOM; all actions pinned by SHA | **Workflows have never run on GitHub** (push not authorized); owner must create the `lab` environment + runner |
 
 ## Environment blockers (detail)
 

@@ -1,0 +1,19 @@
+# NetOps360 runtime profile: lab (single-engineer lab). Identical to default
+# except that self-approval is permitted; every such approval is audit-flagged
+# (ADR-0012) so the exception stays visible.
+profile: lab
+db_path: tmp/state/netops360.db
+backups_dir: backups
+evidence_dir: artifacts/evidence
+plan_expiry_s: 1800
+approval_ttl_s: 1800
+allow_self_approval: true
+worker_lease_s: 30
+worker_heartbeat_s: 5
+lock_ttl_s: 120
+job_stuck_after_s: 900
+leaf_batch_size: 2
+backup_retention: 20
+api_body_limit_bytes: 65536
+api_token_file: secrets/api_tokens.json
+telemetry_exporter_url: http://172.31.250.1:9180/metrics

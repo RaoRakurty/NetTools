@@ -482,10 +482,10 @@
       },
       "id": 7,
       "options": {
-        "content": "The panels below query `netops_jobs_stuck` and `netops_jobs_recovery_required`. They are **not implemented yet** (durable jobs land in Slice D), so they show NO DATA by design. Alert rules for them already exist and stay inactive.",
+        "content": "From the NetOps360 API `/metrics` (scrape job `netops-api`), read from the SQLite job store the worker writes. RECOVERY_REQUIRED stays until an operator resolves it (`netops recovery resolve <job>`).",
         "mode": "markdown"
       },
-      "title": "Planned job metrics (Slice D)",
+      "title": "Durable job metrics (Slice D)",
       "type": "text"
     },
     {
@@ -493,13 +493,13 @@
         "type": "prometheus",
         "uid": "netops-prometheus"
       },
-      "description": "Planned (Slice D).",
+      "description": "Executing jobs whose lease expired or that made no progress.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
-          "noValue": "NO DATA (job metrics arrive with Slice D)",
+          "noValue": "NO DATA (is the NetOps360 API running and scraped?)",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -519,7 +519,7 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 12,
+        "w": 6,
         "x": 0,
         "y": 27
       },
@@ -556,13 +556,13 @@
         "type": "prometheus",
         "uid": "netops-prometheus"
       },
-      "description": "Planned (Slice D).",
+      "description": "Unresolved RECOVERY_REQUIRED jobs (alert NetOpsRecoveryRequired).",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
-          "noValue": "NO DATA (job metrics arrive with Slice D)",
+          "noValue": "NO DATA (is the NetOps360 API running and scraped?)",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -582,8 +582,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 12,
-        "x": 12,
+        "w": 6,
+        "x": 6,
         "y": 27
       },
       "id": 9,
@@ -613,6 +613,205 @@
       ],
       "title": "Recovery required",
       "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "netops-prometheus"
+      },
+      "description": "Device locks held by running or recovery-held jobs.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "NO DATA (is the NetOps360 API running and scraped?)",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "blue",
+                "value": 1
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 27
+      },
+      "id": 10,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "netops-prometheus"
+          },
+          "expr": "sum(netops_active_locks)",
+          "instant": true,
+          "legendFormat": "__auto",
+          "range": false
+        }
+      ],
+      "title": "Active device locks",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "netops-prometheus"
+      },
+      "description": "Seconds since the worker last heartbeated (no value = no worker running).",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "no worker running",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 30
+              },
+              {
+                "color": "red",
+                "value": 120
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 27
+      },
+      "id": 11,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "netops-prometheus"
+          },
+          "expr": "time() - max(netops_worker_heartbeat_timestamp_seconds > 0)",
+          "instant": true,
+          "legendFormat": "__auto",
+          "range": false
+        }
+      ],
+      "title": "Worker heartbeat age",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "netops-prometheus"
+      },
+      "description": "Current number of jobs in each state.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          },
+          "noValue": "NO DATA",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 31
+      },
+      "id": 12,
+      "options": {
+        "legend": {
+          "calcs": [
+            "last"
+          ],
+          "displayMode": "table",
+          "placement": "right"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "netops-prometheus"
+          },
+          "expr": "sum by (state) (netops_jobs_total)",
+          "legendFormat": "{{state}}"
+        }
+      ],
+      "title": "Jobs by state",
+      "type": "timeseries"
     }
   ],
   "refresh": "15s",

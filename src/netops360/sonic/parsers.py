@@ -160,6 +160,49 @@ def parse_bgp_summary(text: str) -> dict[str, BgpPeer]:
 
 
 @dataclass(frozen=True)
+class BgpNeighbor:
+    """Per-neighbor session detail from ``show bgp neighbors json`` (FRR 10.4.1)."""
+
+    peer_ip: str
+    state: str
+    remote_as: int
+    hold_ms: int  # negotiated (bgpTimerHoldTimeMsecs)
+    configured_hold_ms: int  # bgpTimerConfiguredHoldTimeMsecs
+    keepalive_ms: int
+    configured_keepalive_ms: int
+    connections_established: int
+    established_epoch: int  # bgpTimerUpEstablishedEpoch (0 when never established)
+
+    def as_dict(self) -> dict[str, object]:
+        return dict(self.__dict__)
+
+
+def parse_bgp_neighbors(text: str) -> dict[str, BgpNeighbor]:
+    """``vtysh -c 'show bgp neighbors json'`` -> {peer_ip: BgpNeighbor}."""
+    if text.lstrip().startswith("%"):
+        return {}
+    data = parse_json(text, "bgp neighbors")
+    if not isinstance(data, dict):
+        raise CommandError("bgp neighbors JSON is not an object")
+    out: dict[str, BgpNeighbor] = {}
+    for ip, n in data.items():
+        if not isinstance(n, dict) or "bgpState" not in n:
+            continue
+        out[ip] = BgpNeighbor(
+            peer_ip=ip,
+            state=str(n.get("bgpState", "unknown")),
+            remote_as=int(n.get("remoteAs", 0)),
+            hold_ms=int(n.get("bgpTimerHoldTimeMsecs", 0)),
+            configured_hold_ms=int(n.get("bgpTimerConfiguredHoldTimeMsecs", 0)),
+            keepalive_ms=int(n.get("bgpTimerKeepAliveIntervalMsecs", 0)),
+            configured_keepalive_ms=int(n.get("bgpTimerConfiguredKeepAliveIntervalMsecs", 0)),
+            connections_established=int(n.get("connectionsEstablished", 0)),
+            established_epoch=int(n.get("bgpTimerUpEstablishedEpoch", 0)),
+        )
+    return out
+
+
+@dataclass(frozen=True)
 class RouteView:
     prefix: str
     protocol: str

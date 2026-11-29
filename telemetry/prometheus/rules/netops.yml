@@ -135,9 +135,8 @@ groups:
           summary: "Validation check {{ $labels.check }} failing on {{ $labels.device }}"
           description: "Continuous read-only {{ $labels.check }} check against generated expectations fails."
 
-  # PENDING (Slice D): netops_jobs_stuck and netops_jobs_recovery_required do
-  # not exist yet. These rules are inert until the durable job worker exports
-  # them; the metric names are the planned contract.
+  # Durable job metrics (Slice D), exported by the NetOps360 API (/metrics,
+  # scrape job netops-api) from the SQLite job store the worker writes.
   - name: netops-automation
     interval: 15s
     rules:
@@ -146,7 +145,6 @@ groups:
         for: 5m
         labels:
           severity: warning
-          pending_implementation: slice-d
         annotations:
           summary: "{{ $value }} NetOps360 job(s) stuck"
           description: "Jobs exceeded their lease/heartbeat without progressing."
@@ -155,7 +153,6 @@ groups:
         for: 0s
         labels:
           severity: critical
-          pending_implementation: slice-d
         annotations:
           summary: "{{ $value }} job(s) in RECOVERY_REQUIRED"
-          description: "A write's postconditions were not met; operator recovery needed (never retried automatically)."
+          description: "A write's postconditions were not met; operator recovery needed (never retried automatically). Resolve with 'netops recovery resolve <job>'."

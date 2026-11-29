@@ -1,0 +1,31 @@
+# Canary: exactly one leaf, then its full postcheck. Any failure stops the run
+# (max_fail_percentage 0 + any_errors_fatal); deploy_batch.yml must not follow.
+# Override the canary with -e netops360_canary=<leaf>.
+- name: NetOps360 canary
+  hosts: "{{ netops360_canary | default(groups['leaves'][0]) }}"
+  serial: 1
+  max_fail_percentage: 0
+  any_errors_fatal: true
+  gather_facts: false
+  vars_files: [_vars.yml]
+  tasks:
+    - name: Precheck canary
+      netops360: &host
+        action: precheck
+        device: "{{ inventory_hostname }}"
+        env: "{{ netops360_environment }}"
+        repo: "{{ netops360_repo }}"
+        profile: "{{ netops360_profile }}"
+      check_mode: false
+    - name: Deploy approved per-host plan through the worker (no-op if converged)
+      netops360:
+        <<: *host
+        action: deploy
+        actor: "{{ netops360_actor }}"
+        plan_id: "{{ (netops360_plans[inventory_hostname] | default({})).plan_id | default(omit) }}"
+    - name: Full postcheck on the canary (stop gate)
+      netops360:
+        <<: *host
+        action: postcheck
+      check_mode: false
+      when: not ansible_check_mode

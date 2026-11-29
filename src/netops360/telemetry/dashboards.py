@@ -533,7 +533,7 @@ def bgp() -> Builder:
 
 
 def automation() -> Builder:
-    pending = "NO DATA (job metrics arrive with Slice D)"
+    pending = "NO DATA (is the NetOps360 API running and scraped?)"
     b = Builder(
         "netops-automation",
         "Automation Operations",
@@ -592,20 +592,46 @@ def automation() -> Builder:
         desc="Exporter CPU use.",
     )
     b.text(
-        "Planned job metrics (Slice D)",
-        "The panels below query `netops_jobs_stuck` and `netops_jobs_recovery_required`. "
-        "They are **not implemented yet** (durable jobs land in Slice D), so they show "
-        "NO DATA by design. Alert rules for them already exist and stay inactive.",
+        "Durable job metrics (Slice D)",
+        "From the NetOps360 API `/metrics` (scrape job `netops-api`), read from the SQLite "
+        "job store the worker writes. RECOVERY_REQUIRED stays until an operator resolves it "
+        "(`netops recovery resolve <job>`).",
     )
     b.stat(
-        "Stuck jobs", "sum(netops_jobs_stuck)", desc="Planned (Slice D).", no_value=pending, w=12
+        "Stuck jobs",
+        "sum(netops_jobs_stuck)",
+        desc="Executing jobs whose lease expired or that made no progress.",
+        no_value=pending,
+        w=6,
     )
     b.stat(
         "Recovery required",
         "sum(netops_jobs_recovery_required)",
-        desc="Planned (Slice D).",
+        desc="Unresolved RECOVERY_REQUIRED jobs (alert NetOpsRecoveryRequired).",
         no_value=pending,
-        w=12,
+        w=6,
+    )
+    b.stat(
+        "Active device locks",
+        "sum(netops_active_locks)",
+        desc="Device locks held by running or recovery-held jobs.",
+        thresholds=_thresholds((None, "green"), (1, "blue")),
+        no_value=pending,
+        w=6,
+    )
+    b.stat(
+        "Worker heartbeat age",
+        "time() - max(netops_worker_heartbeat_timestamp_seconds > 0)",
+        desc="Seconds since the worker last heartbeated (no value = no worker running).",
+        unit="s",
+        thresholds=_thresholds((None, "green"), (30, "yellow"), (120, "red")),
+        no_value="no worker running",
+        w=6,
+    )
+    b.timeseries(
+        "Jobs by state",
+        [target("sum by (state) (netops_jobs_total)", "{{state}}")],
+        desc="Current number of jobs in each state.",
     )
     return b
 

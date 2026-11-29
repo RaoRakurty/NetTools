@@ -18,7 +18,7 @@ from typing import Any
 
 from netops360.errors import CommandError, ReadinessError, RecoveryRequiredError
 from netops360.sonic.client import SonicClient
-from netops360.sonic.configdb import compute_patch
+from netops360.sonic.configdb import compute_patch, managed_view
 from netops360.sonic.frr_config import compute_delta, parse_frr_config
 from netops360.transports.base import STAGING_DIR, put_file
 
@@ -109,8 +109,19 @@ def normalize_switch_type(client: SonicClient, run_id: str) -> StepOutcome:
     return _settled(res.returncode, "switch_type" not in after, "GCU normalize", client.device, out)
 
 
-def apply_config_db(client: SonicClient, candidate: dict[str, Any], run_id: str) -> StepOutcome:
-    """Diff candidate vs running (managed scope) and apply via strict GCU."""
+def apply_config_db(
+    client: SonicClient,
+    candidate: dict[str, Any],
+    run_id: str,
+    *,
+    checkpoint: str | None = None,
+) -> StepOutcome:
+    """Diff candidate vs running (managed scope) and apply via strict GCU.
+
+    ``checkpoint``: name of a GCU checkpoint the caller already took (change jobs take
+    one per plan before any write); when None a ``netops360-pre-<run>`` checkpoint is
+    taken here, after the dry run (bootstrap behaviour).
+    """
     out = StepOutcome(client.device, "gcu-apply-config-db", NOOP)
     patch = compute_patch(client.config_db(), candidate)
     out.detail["patch"] = patch
@@ -121,8 +132,9 @@ def apply_config_db(client: SonicClient, candidate: dict[str, Any], run_id: str)
     put_file(client.transport, path, json.dumps(patch, indent=1))
     # Dry run first: validates against YANG without writing. Failure = nothing written.
     client.transport.run(["config", "apply-patch", "-d", path], timeout=GCU_TIMEOUT_S).check()
-    checkpoint = f"netops360-pre-{rid}"
-    client.transport.run(["config", "checkpoint", checkpoint], timeout=GCU_TIMEOUT_S).check()
+    if checkpoint is None:
+        checkpoint = f"netops360-pre-{rid}"
+        client.transport.run(["config", "checkpoint", checkpoint], timeout=GCU_TIMEOUT_S).check()
     out.detail["checkpoint"] = checkpoint
     res = client.transport.run(["config", "apply-patch", path], timeout=GCU_TIMEOUT_S)
     remaining = compute_patch(client.config_db(), candidate)
@@ -144,6 +156,52 @@ def apply_frr(client: SonicClient, candidate_text: str, run_id: str) -> StepOutc
     remaining = compute_delta(parse_frr_config(client.frr_running_config()), candidate)
     out.detail["remaining_after_apply"] = remaining
     return _settled(res.returncode, not remaining, "FRR apply", client.device, out)
+
+
+def list_checkpoints(client: SonicClient) -> list[str]:
+    res = client.transport.run(["config", "list-checkpoints"], timeout=GCU_TIMEOUT_S).check()
+    data = json.loads(res.stdout or "[]")
+    return [str(x) for x in data] if isinstance(data, list) else []
+
+
+def take_checkpoint(client: SonicClient, name: str) -> StepOutcome:
+    """GCU checkpoint of the whole CONFIG_DB (a file under /etc/sonic/checkpoints)."""
+    out = StepOutcome(client.device, "gcu-checkpoint", APPLIED, {"name": _check_run_id(name)})
+    res = client.transport.run(["config", "checkpoint", name], timeout=GCU_TIMEOUT_S)
+    present = name in list_checkpoints(client)
+    if not present:
+        raise CommandError(f"{client.device}: checkpoint {name} not listed (rc={res.returncode})")
+    if res.returncode != 0:
+        out.status = APPLIED_WITH_WARNING
+        out.warnings.append(f"checkpoint rc={res.returncode} but it is listed")
+    return out
+
+
+def delete_checkpoint(client: SonicClient, name: str) -> StepOutcome:
+    out = StepOutcome(client.device, "gcu-delete-checkpoint", NOOP, {"name": _check_run_id(name)})
+    if name not in list_checkpoints(client):
+        return out
+    res = client.transport.run(["config", "delete-checkpoint", name], timeout=GCU_TIMEOUT_S)
+    out.status = APPLIED if res.ok else APPLIED_WITH_WARNING
+    return out
+
+
+def rollback_config_db(
+    client: SonicClient, checkpoint: str, expected: dict[str, Any], ports: list[str]
+) -> StepOutcome:
+    """``config rollback <checkpoint>`` (GCU, minimum-disruption) + verify managed scope.
+
+    ``expected`` is the full pre-change CONFIG_DB from the backup; success means the
+    managed scope (for the candidate's ports) equals it again.
+    """
+    out = StepOutcome(client.device, "gcu-rollback", NOOP, {"checkpoint": checkpoint})
+    want = managed_view(expected, ports)
+    if managed_view(client.config_db(), ports) == want:
+        out.detail["already_at_checkpoint_scope"] = True
+    res = client.transport.run(["config", "rollback", checkpoint], timeout=GCU_TIMEOUT_S)
+    met = managed_view(client.config_db(), ports) == want
+    out.detail["rc"] = res.returncode
+    return _settled(res.returncode, met, "GCU rollback", client.device, out)
 
 
 def saved_matches_running(client: SonicClient) -> tuple[bool, bool]:

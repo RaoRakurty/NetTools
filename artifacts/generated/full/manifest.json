@@ -2,7 +2,7 @@
   "artifacts": [
     {
       "path": "ansible/inventory.yml",
-      "sha256": "828e47ce9b155a52ba0e13f7b84db94850a78052b4f1a12a4e97093417be0c19"
+      "sha256": "5d39d2c27f9c9472b02131637e9a70afc6f299806ae04f19d65ce2f2904f2a52"
     },
     {
       "path": "containerlab/topology.clab.yml",

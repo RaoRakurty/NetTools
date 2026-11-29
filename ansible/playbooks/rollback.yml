@@ -1,0 +1,18 @@
+# Roll back an in-flight change job through the job system: request a
+# cooperative cancel; the worker rolls back every touched device (GCU
+# checkpoint rollback + FRR compensating delta + validation). Never config reload.
+#   ansible-playbook ... rollback.yml -e job_id=<id>
+- name: NetOps360 rollback (via the worker)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - name: Request rollback of job {{ job_id }}
+      netops360:
+        action: rollback
+        device: fabric
+        job_id: "{{ job_id }}"
+        repo: "{{ playbook_dir | dirname | dirname }}"
+        actor: "{{ lookup('ansible.builtin.env', 'NETOPS360_ACTOR') | default('ansible', true) }}"

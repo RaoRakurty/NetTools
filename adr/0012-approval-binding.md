@@ -1,6 +1,6 @@
 # ADR-0012: Approval-binding model
 
-- **Status:** Proposed (Slice D)
+- **Status:** Accepted (Slice D, 2026-11-29: plan digest + tamper detection, stale (0 writes), replay 409, expiry and self-approval refusals; `milestones/slice-d/`)
 - **Date:** 2026-11-29
 
 ## Context

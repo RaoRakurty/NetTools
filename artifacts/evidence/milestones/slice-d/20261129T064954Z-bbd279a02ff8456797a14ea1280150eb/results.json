@@ -1,0 +1,561 @@
+{
+  "checks": [
+    {
+      "check": "services-running",
+      "detail": {
+        "bad": {},
+        "required": [
+          "redis-server",
+          "syncd",
+          "orchagent",
+          "portsyncd",
+          "portmgrd",
+          "intfmgrd",
+          "fpmsyncd",
+          "zebra",
+          "bgpd"
+        ]
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "interfaces-and-ips",
+      "detail": {
+        "interfaces": [
+          {
+            "address": "10.0.0.1/31",
+            "admin_status": "up",
+            "ip_present": true,
+            "oper_status": "up",
+            "port": "Ethernet0"
+          },
+          {
+            "address": "10.0.0.7/31",
+            "admin_status": "up",
+            "ip_present": true,
+            "oper_status": "up",
+            "port": "Ethernet4"
+          },
+          {
+            "address": "192.168.10.1/24",
+            "admin_status": "up",
+            "ip_present": true,
+            "oper_status": "up",
+            "port": "Ethernet8"
+          },
+          {
+            "address": "10.255.0.11/32",
+            "ip_present": true,
+            "port": "Loopback0"
+          }
+        ]
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "bgp-established",
+      "detail": {
+        "peers": [
+          {
+            "peer_device": "spine1",
+            "peer_ip": "10.0.0.0",
+            "pfx_rcd": 5,
+            "remote_as": 65000,
+            "state": "Established"
+          },
+          {
+            "peer_device": "spine2",
+            "peer_ip": "10.0.0.6",
+            "pfx_rcd": 5,
+            "remote_as": 65000,
+            "state": "Established"
+          }
+        ],
+        "unexpected": []
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "routes-frr-kernel-appl-asic",
+      "detail": {
+        "routes": [
+          {
+            "appl_db": [
+              "10.0.0.0"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0"
+            ],
+            "prefix": "10.255.0.1/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.6"
+            ],
+            "prefix": "10.255.0.2/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0",
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "prefix": "10.255.0.12/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0",
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "prefix": "10.255.0.13/32"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0",
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "prefix": "192.168.20.0/24"
+          },
+          {
+            "appl_db": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "asic_db": true,
+            "expected_next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "frr": {
+              "next_hops": [
+                "10.0.0.0",
+                "10.0.0.6"
+              ],
+              "protocol": "bgp"
+            },
+            "kernel": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "prefix": "192.168.30.0/24"
+          }
+        ]
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "ecmp-asic",
+      "detail": {
+        "limitation": "virtual ASIC: SAI programming only; no hashing/line-rate claims",
+        "routes": [
+          {
+            "expected": "nh:10.0.0.0",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.0"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.1/32",
+            "target_oid": "oid:0x40000000005f9"
+          },
+          {
+            "expected": "nh:10.0.0.6",
+            "expected_ecmp_paths": 1,
+            "group_type": "",
+            "kind": "next_hop",
+            "member_count": 1,
+            "next_hops": [
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.2/32",
+            "target_oid": "oid:0x40000000005fa"
+          },
+          {
+            "expected": "group[2]:10.0.0.0,10.0.0.6",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.12/32",
+            "target_oid": "oid:0x500000000060d"
+          },
+          {
+            "expected": "group[2]:10.0.0.0,10.0.0.6",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "10.255.0.13/32",
+            "target_oid": "oid:0x500000000060d"
+          },
+          {
+            "expected": "group[2]:10.0.0.0,10.0.0.6",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "192.168.20.0/24",
+            "target_oid": "oid:0x500000000060d"
+          },
+          {
+            "expected": "group[2]:10.0.0.0,10.0.0.6",
+            "expected_ecmp_paths": 2,
+            "group_type": "SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP",
+            "kind": "next_hop_group",
+            "member_count": 2,
+            "next_hops": [
+              "10.0.0.0",
+              "10.0.0.6"
+            ],
+            "ok": true,
+            "prefix": "192.168.30.0/24",
+            "target_oid": "oid:0x500000000060d"
+          }
+        ]
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "running-vs-intended",
+      "detail": {
+        "config_db_patch": [],
+        "frr_delta": []
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "bgp-hold-time",
+      "detail": {
+        "neighbors": [
+          {
+            "bgpTimerConfiguredHoldTimeMsecs": 9000,
+            "bgpTimerHoldTimeMsecs": 9000,
+            "bgpTimerKeepAliveIntervalMsecs": 3000,
+            "expected_configured_ms": 9000,
+            "expected_negotiated_ms": 9000,
+            "ok": true,
+            "peer_device": "spine1",
+            "peer_ip": "10.0.0.0"
+          },
+          {
+            "bgpTimerConfiguredHoldTimeMsecs": 9000,
+            "bgpTimerHoldTimeMsecs": 9000,
+            "bgpTimerKeepAliveIntervalMsecs": 3000,
+            "expected_configured_ms": 9000,
+            "expected_negotiated_ms": 9000,
+            "ok": true,
+            "peer_device": "spine2",
+            "peer_ip": "10.0.0.6"
+          }
+        ]
+      },
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "injected-postcheck-failure",
+      "detail": {
+        "authorized_by": "NETOPS360_ALLOW_FAULTS=1",
+        "fault": "postcheck-fail:leaf1"
+      },
+      "device": "leaf1",
+      "passed": false
+    },
+    {
+      "check": "recovery-required",
+      "detail": {
+        "reason": "rollback failed: RecoveryRequiredError: leaf1: FRR apply postconditions NOT met after write (rc=0); inspect the evidence bundle, then redeploy and re-apply intent"
+      },
+      "device": "",
+      "passed": false
+    }
+  ],
+  "steps": [
+    {
+      "detail": {
+        "reason": "targets ['leaf1', 'leaf2', 'leaf3', 'spine1', 'spine2']"
+      },
+      "device": "",
+      "status": "APPROVED->ACQUIRING_LOCKS",
+      "step": "transition"
+    },
+    {
+      "detail": {
+        "reason": "locks held, fencing tokens {'leaf1': 11, 'leaf2': 12, 'leaf3': 13, 'spine1': 14, 'spine2': 15}"
+      },
+      "device": "",
+      "status": "ACQUIRING_LOCKS->PRECHECKING",
+      "step": "transition"
+    },
+    {
+      "detail": {
+        "reason": "35 operations"
+      },
+      "device": "",
+      "status": "PRECHECKING->RUNNING",
+      "step": "transition"
+    },
+    {
+      "detail": {
+        "digests": {
+          "bgp_state.json": "3ffb33b36881cddd6c275a8ad49c5b56bd3ad51bbe066334860f817b7dc6fb86",
+          "config_db.running.json": "8dbb1f83130739b74a69d3d1068dc20a186a48b036e51cb3c3eabb328d94dece",
+          "config_db.startup.json": "8dbb1f83130739b74a69d3d1068dc20a186a48b036e51cb3c3eabb328d94dece",
+          "frr.running.conf": "a4b87e5fd1da3961116ed983905eba68acd6d619acdb8d6a7755923a36e3b968",
+          "frr.saved.conf": "cbf0b64ea6897b8374685f002f6ced6d4a55cf7c2158f31630191e42c14bd65e",
+          "version.json": "bde9ac93354d06b10494d6cf9c0c319ddbdeddac7b8666403b7e78a00cdc7fb7"
+        },
+        "path": "/home/rao/projects/NetTools/backups/727b9e85dcd445f297c48d93139c94c8/leaf1"
+      },
+      "device": "leaf1",
+      "status": "ok",
+      "step": "backup",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "name": "netops360-727b9e85dcd4"
+      },
+      "device": "leaf1",
+      "status": "applied",
+      "step": "gcu-checkpoint",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "delta": [
+          "router bgp 65001",
+          " timers bgp 3 9",
+          "exit"
+        ],
+        "remaining_after_apply": []
+      },
+      "device": "leaf1",
+      "status": "applied",
+      "step": "frr-apply",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "after": {
+          "configured_hold_ms": 9000,
+          "configured_keepalive_ms": 3000,
+          "connections_established": 8,
+          "established_epoch": 1795935023,
+          "hold_ms": 9000,
+          "keepalive_ms": 3000,
+          "peer_ip": "10.0.0.0",
+          "remote_as": 65000,
+          "state": "Established"
+        },
+        "before": {
+          "configured_hold_ms": 9000,
+          "configured_keepalive_ms": 3000,
+          "connections_established": 7,
+          "established_epoch": 1795934850,
+          "hold_ms": 180000,
+          "keepalive_ms": 60000,
+          "peer_ip": "10.0.0.0",
+          "remote_as": 65000,
+          "state": "Established"
+        },
+        "clear_rc": 0,
+        "guard": {
+          "leaf": "leaf1",
+          "other_uplinks": [
+            {
+              "peer_device": "spine2",
+              "pfx_rcd": 5,
+              "state": "Established"
+            }
+          ],
+          "resetting_uplink_to": "spine1"
+        },
+        "pfx_rcd_after": 5,
+        "pfx_rcd_before": 5,
+        "reestablished_after_s": 2.19,
+        "routes_relearned_after_s": 3.32
+      },
+      "device": "leaf1",
+      "status": "applied",
+      "step": "bgp-session-reset:10.0.0.0",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "after": {
+          "configured_hold_ms": 9000,
+          "configured_keepalive_ms": 3000,
+          "connections_established": 6,
+          "established_epoch": 1795935027,
+          "hold_ms": 9000,
+          "keepalive_ms": 3000,
+          "peer_ip": "10.0.0.6",
+          "remote_as": 65000,
+          "state": "Established"
+        },
+        "before": {
+          "configured_hold_ms": 9000,
+          "configured_keepalive_ms": 3000,
+          "connections_established": 5,
+          "established_epoch": 1795934853,
+          "hold_ms": 180000,
+          "keepalive_ms": 60000,
+          "peer_ip": "10.0.0.6",
+          "remote_as": 65000,
+          "state": "Established"
+        },
+        "clear_rc": 0,
+        "guard": {
+          "leaf": "leaf1",
+          "other_uplinks": [
+            {
+              "peer_device": "spine1",
+              "pfx_rcd": 5,
+              "state": "Established"
+            }
+          ],
+          "resetting_uplink_to": "spine2"
+        },
+        "pfx_rcd_after": 5,
+        "pfx_rcd_before": 5,
+        "reestablished_after_s": 2.13,
+        "routes_relearned_after_s": 3.26
+      },
+      "device": "leaf1",
+      "status": "applied",
+      "step": "bgp-session-reset:10.0.0.6",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "reason": "leaf1: postcheck failed ['injected-postcheck-failure']"
+      },
+      "device": "",
+      "status": "RUNNING->ROLLBACK_REQUIRED",
+      "step": "transition"
+    },
+    {
+      "detail": {
+        "reason": "devices ['leaf1']"
+      },
+      "device": "",
+      "status": "ROLLBACK_REQUIRED->ROLLING_BACK",
+      "step": "transition"
+    },
+    {
+      "detail": {
+        "already_at_checkpoint_scope": true,
+        "checkpoint": "netops360-727b9e85dcd4",
+        "rc": 0
+      },
+      "device": "leaf1",
+      "status": "applied",
+      "step": "gcu-rollback",
+      "warnings": []
+    },
+    {
+      "detail": {
+        "reason": "rollback failed: RecoveryRequiredError: leaf1: FRR apply postconditions NOT met after write (rc=0); inspect the evidence bundle, then redeploy and re-apply intent"
+      },
+      "device": "",
+      "status": "ROLLING_BACK->RECOVERY_REQUIRED",
+      "step": "transition"
+    }
+  ]
+}
