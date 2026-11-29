@@ -2,6 +2,24 @@
 
 Newest entry first. Each entry covers: current slice, completed work, test results, blockers, next smallest step, uncommitted work.
 
+## 2026-11-29 (night) — Slice F in-fabric done; security fixes in progress
+
+- **Commits since the last entry:**
+  - `c2fd42e` runbooks/SLOs/perf/demo
+  - `02f618a` operational hardening
+  - `8f86c18` Slice F in-fabric: leaf3 as sonic-vm in `full-gnmi`
+- **Verified independently on `full-gnmi`:**
+  - 917 unit and 47 contract tests; lint, mypy, generate --check and dashboards --check clean;
+  - live validation 50/50, evidence verified;
+  - 6/6 Prometheus targets UP (including `netops-gnmi`), 5/5 devices up, `netops:gnmi_interface_*` series present, only Watchdog firing.
+- **sonic-vm findings** (ADR addenda 0007–0010):
+  - bgpcfgd must be stopped, and it comes back with the bgp container (2-line drift, detected);
+  - sonic-gnmi serves one stream per connection;
+  - SAMPLE on COUNTERS refreshes only the last port.
+- **Security review** (F1–F19, no high severity; F1 lock release mid-write and F2 apply-what-was-approved confirmed): an Opus agent is fixing them. F4 (self-hosted runner) needs GitHub settings.
+- **Next:** verify the security fixes, then the final regression (`make ci-local`, `make telemetry-check`, `make perf`, live validate, evidence verify).
+- **Needs the user:** same list as below, plus cancelling the leftover APPROVED empty job `f12d934c…`.
+
 ## 2026-11-29 (evening) — All slices A–H meet their gates
 
 - **Commits** on `feat/netops360-foundation` (local only):
