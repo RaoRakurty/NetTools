@@ -1,7 +1,8 @@
 # NetOps360 CI/CD and supply chain (Slice H)
 
-Status: IMPLEMENTED, checked locally. **None of these workflows has run on GitHub
-yet.**
+Status: ci.yml, codeql.yml and release.yml run on GitHub (first runs: PRs #1, #3, #4
+and the v0.1.0 release; see `docs/cicd.md`). live-lab.yml runs on demand on the
+lab host through an ephemeral runner (below).
 
 ## Workflows
 
@@ -19,7 +20,7 @@ yet.**
 - **Lab runs are trusted.** They need a manual dispatch (repository write access),
   approval through the protected `lab` environment, the exact commit SHA
   (`input sha == github.sha == HEAD`), and a target from the allowlist
-  (`minimal|full`). The runner label `netops360-lab` appears in no other workflow.
+  (`minimal|full|full-gnmi`). The runner label `netops360-lab` appears in no other workflow.
 - `workflow_dispatch` runs the workflow file **from the chosen ref**, so the
   environment's branch rule (`main` only) plus reviewer approval is the real control.
   A gate written into the YAML can be edited away on a branch.
