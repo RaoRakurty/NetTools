@@ -2,6 +2,27 @@
 
 Newest entry first. Each entry covers: current slice, completed work, test results, blockers, next smallest step, uncommitted work.
 
+## 2026-11-29 (evening) — All slices A–H meet their gates
+
+- **Commits** on `feat/netops360-foundation` (local only):
+  - `7c1dd35` A+B
+  - `d390b8e` C+E
+  - `495af72` timers intent
+  - `0527d72` D+H
+  - `cda55ad` F+G
+- **Verified independently after each agent report:**
+  - offline (851 tests, lint, mypy, generate --check, ci-local pieces);
+  - live (50/50 full validation, 12 views at hold 9000 ms, drift 0, no alerts, 5 Prometheus targets UP, incidents all CLOSED).
+- **Notable fixes found during verification:** the `promtool test rules` read-only `/tmp` bug in the CI script; the intent-digest change caused by Slice F (approvals correctly go STALE).
+- **In progress:** runbooks + SLOs (Fable); perf/scale tests + `make demo` + `docs/demo.md` (Opus).
+- **Deferred:** leaf3-as-sonic-vm inside the full fabric (`full-gnmi`, generated but not deployed).
+- **Needs the user:**
+  - push/PR;
+  - GitHub `lab` environment + runner;
+  - `.claude/settings.json` review;
+  - password rotation;
+  - deleting the demo API tokens in `secrets/`.
+
 ## 2026-11-29 (later) — Slices A and B done; C and E in progress
 
 - **Completed and verified independently:**

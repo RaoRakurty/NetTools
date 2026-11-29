@@ -33,6 +33,7 @@ All network devices run on **this server** (EVE-NG host, 4 cores / 31 GiB). See 
 ## Commands
 Toolchain: uv-managed Python (see ADR-0004). Make targets are the interface. They are filled in as slices land, so use `make help` to see which are implemented.
 `make doctor | setup | lint | format | typecheck | test | test-unit | test-contract | intent-validate | generate | lab-up-minimal | lab-up | lab-status | lab-health | lab-down | validate | evidence-verify | telemetry-up | telemetry-down | telemetry-status | scenario`
+Change pipeline: `netops plan | approve | execute | jobs show`, API `make api-up`, worker `make worker-up`. Incidents: `netops incidents list|show`, `netops remediation plan|approve|execute`. gNMI (sonic-vm only): `make pki-init gnmi-capabilities gnmi-probe`. Supply chain: `make ci-local sbom audit workflow-lint telemetry-check`.
 Live commands need docker access. Faults are disabled unless `NETOPS360_ALLOW_FAULTS=1` or `--i-understand-this-is-disruptive` is given (`netops scenario list|run`, `netops lab validate --with-faults`). Never run faults in CI.
 
 ## CLI exit codes

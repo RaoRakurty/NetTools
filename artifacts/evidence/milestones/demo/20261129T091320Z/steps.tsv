@@ -1,0 +1,26 @@
+step	title	mode	status	seconds	evidence
+1	doctor	LIVE	ok	0	
+2	pinned SONiC build identity	LIVE	ok	0	
+3	minimal lab	RECORDED	ok	2	slice-b/20261129T053100Z-6d72a3ba8995 slice-b/20261129T053255Z-b930b88a1bc1 slice-b/20261129T053334Z-4cf56231eecf
+4	full lab	LIVE	ok	2	
+5	six BGP adjacencies	LIVE	ok	0	
+6	host connectivity	LIVE	ok	6	
+7	bypass negative test	LIVE	ok	64	
+8	intent change	LIVE	ok	2	
+9	deterministic generation	LIVE	ok	2	
+10	plan/diff	LIVE	ok	8	
+11	approval	LIVE	ok	1	
+12	canary	LIVE	ok	158	
+13	validation	LIVE	ok	25	
+14	no-op reapply	LIVE+RECORDED	ok	274	slice-d/20261129T065912Z-bfc8d6e9cbaf497ca2f5d8d46287649b
+15	telemetry	LIVE	ok	0	
+16	Prometheus	LIVE	ok	0	
+17	Grafana	LIVE	ok	0	
+18	controlled link failure	LIVE	ok	83	
+19	redundant forwarding	LIVE	ok	0	
+20	alert	LIVE	ok	121	
+21	incident	LIVE	ok	0	
+22	remediation plan	LIVE	ok	1	
+23	approval/execution where appropriate	LIVE+RECORDED	ok	114	slice-g/20261129T081750Z-07a64a896c61
+24	recovery validation	LIVE+RECORDED	ok	26	slice-g/20261129T082621Z-ca993eb5788f
+25	evidence verification	LIVE	ok	14	

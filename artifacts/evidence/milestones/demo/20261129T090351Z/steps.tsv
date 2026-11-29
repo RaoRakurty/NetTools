@@ -1,0 +1,26 @@
+step	title	mode	status	seconds	evidence
+1	doctor	LIVE	ok	0	
+2	pinned SONiC build identity	LIVE	ok	1	
+3	minimal lab	RECORDED	ok	1	slice-b/20261129T053100Z-6d72a3ba8995 slice-b/20261129T053255Z-b930b88a1bc1 slice-b/20261129T053334Z-4cf56231eecf
+4	full lab	LIVE	ok	2	
+5	six BGP adjacencies	LIVE	ok	0	
+6	host connectivity	LIVE	ok	6	
+7	bypass negative test	LIVE+RECORDED	ok	1	slice-c/20261129T061250Z-7099a63c9fe5
+8	intent change	LIVE+RECORDED	ok	0	slice-d/20261129T065544Z-3d7c55dfa5e440fab8910d122fc22f8f
+9	deterministic generation	LIVE	ok	2	
+10	plan/diff	LIVE	ok	9	
+11	approval	LIVE+RECORDED	ok	1	slice-d/20261129T065544Z-3d7c55dfa5e440fab8910d122fc22f8f slice-d/20261129T064851Z-5d7349950c1a4d6ab95c6e48a70b29ca
+12	canary	RECORDED	ok	1	slice-d/20261129T064650Z-68b0657c3f3f4f618577a59912b941a1 slice-d/20261129T065544Z-3d7c55dfa5e440fab8910d122fc22f8f
+13	validation	LIVE	ok	25	
+14	no-op reapply	LIVE+RECORDED	ok	82	slice-d/20261129T065912Z-bfc8d6e9cbaf497ca2f5d8d46287649b
+15	telemetry	LIVE	ok	0	
+16	Prometheus	LIVE	ok	0	
+17	Grafana	LIVE	ok	0	
+18	controlled link failure	RECORDED	ok	1	slice-c-timers/20261129T070123Z-93ca80fcf68a slice-c-timers/20261129T070305Z-27750b0c1630
+19	redundant forwarding	LIVE+RECORDED	ok	1	slice-c/20261129T060519Z-ae7843867037
+20	alert	LIVE+RECORDED	ok	0	slice-g/20261129T080526Z-41d6f33d7170
+21	incident	LIVE+RECORDED	ok	1	slice-g/20261129T080526Z-41d6f33d7170
+22	remediation plan	RECORDED	ok	1	slice-g/20261129T080754Z-4024608400f642049607bbff9ba8b564 slice-g/20261129T081059Z-ccec507e6cec
+23	approval/execution where appropriate	RECORDED	ok	1	slice-g/20261129T080754Z-4024608400f642049607bbff9ba8b564 slice-g/20261129T081750Z-07a64a896c61
+24	recovery validation	LIVE+RECORDED	ok	2	slice-g/20261129T082621Z-ca993eb5788f
+25	evidence verification	LIVE	ok	11	
