@@ -18,11 +18,14 @@ from typing import Any
 
 from netops360.errors import CapabilityError, CommandError, ReadinessError
 from netops360.sonic.parsers import (
+    ASIC_ROUTE_PREFIX,
+    AsicRoute,
     BgpPeer,
     InterfaceAddr,
     RouteView,
     SonicVersion,
     appl_db_route_key,
+    asic_route_key_index,
     asic_route_prefixes,
     map_clab_to_sonic,
     parse_appl_db_route,
@@ -34,9 +37,11 @@ from netops360.sonic.parsers import (
     parse_lanemap,
     parse_redis_hgetall,
     parse_redis_keys,
+    parse_route_get,
     parse_sha256sum,
     parse_sonic_version,
     parse_supervisorctl_status,
+    resolve_asic_route,
 )
 from netops360.transports.base import Transport
 
@@ -222,6 +227,25 @@ class SonicClient:
         return asic_route_prefixes(
             self.redis_keys(ASIC_DB, "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*")
         )
+
+    def route_get(self, dst: str, src: str, iif: str) -> tuple[str, str]:
+        """Kernel's ECMP choice for one flow (gateway, dev); a lookup, nothing is sent."""
+        argv = ["ip", "-j", "route", "get", dst, "from", src, "iif", iif]
+        return parse_route_get(self._out(argv))
+
+    def asic_db_routes(self, prefixes: list[str]) -> dict[str, AsicRoute]:
+        """Read-only ASIC_DB walk: route entry -> NEXT_HOP / NEXT_HOP_GROUP (+ members)."""
+        index = asic_route_key_index(self.redis_keys(ASIC_DB, f"{ASIC_ROUTE_PREFIX}*"))
+        objects = {
+            k: self.redis_hgetall(ASIC_DB, k)
+            for k in self.redis_keys(ASIC_DB, "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP*")
+        }
+        out: dict[str, AsicRoute] = {}
+        for prefix in prefixes:
+            key = index.get(prefix)
+            fields = self.redis_hgetall(ASIC_DB, key) if key is not None else None
+            out[prefix] = resolve_asic_route(prefix, fields, objects)
+        return out
 
     def saved_file_digests(self) -> dict[str, str]:
         return parse_sha256sum(self._out(["sha256sum", SAVED_CONFIG_DB, SAVED_FRR_CONF]))

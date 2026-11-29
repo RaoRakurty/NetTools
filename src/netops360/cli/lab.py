@@ -8,13 +8,22 @@ from typing import Annotated
 
 import typer
 
-from netops360.errors import NetOps360Error, RecoveryRequiredError
+from netops360.domain.models import Role
+from netops360.errors import (
+    AuthorizationError,
+    NetOps360Error,
+    RecoveryRequiredError,
+    ScenarioError,
+)
 from netops360.evidence.bundle import EvidenceRecorder, verify_bundle
 from netops360.lab.bootstrap import run_bootstrap
 from netops360.lab.generated import GeneratedEnv, load_generated
 from netops360.lab.lifecycle import Lab, check_host_resources, clab_runner, read_host_resources
 from netops360.lab.session import make_clients, new_recorder
-from netops360.validation.live import LiveContext, bgp_established, check_services
+from netops360.scenarios.framework import authorize
+from netops360.scenarios.runner import run_scenario
+from netops360.scenarios.spec import load_spec
+from netops360.validation.live import ASIC_LIMITATION, LiveContext, bgp_established, check_services
 from netops360.validation.suite import run_validation
 
 EXIT_FAILED = 1
@@ -173,9 +182,18 @@ def lab_bootstrap(
 
 
 @lab_app.command("validate")
-def lab_validate(
+def lab_validate(  # noqa: PLR0917 (typer options)
     env: EnvOpt = "minimal",
     bypass: Annotated[bool, typer.Option("--bypass/--no-bypass")] = True,
+    with_faults: Annotated[
+        bool,
+        typer.Option(
+            "--with-faults",
+            help="Authorize disruptive-but-restoring checks (full env: fabric-isolation "
+            "bypass test). Also enabled by NETOPS360_ALLOW_FAULTS=1.",
+        ),
+    ] = False,
+    scenarios_dir: Annotated[Path, typer.Option("--scenarios-dir")] = Path("scenarios"),
     intent_dir: IntentDir = Path("intent"),
     generated_dir: GenDir = Path("artifacts/generated"),
     evidence_dir: EvidenceDir = Path("artifacts/evidence"),
@@ -183,12 +201,32 @@ def lab_validate(
     """Run the live validation suite (incl. management-bypass negative test)."""
     gen = _load(intent_dir, generated_dir, env)
     _require_running(Lab(Path.cwd(), env, clab_runner), gen)
+    how: str | None
+    try:
+        how = authorize(with_faults)
+    except AuthorizationError:
+        how = None
 
     def body(rec: EvidenceRecorder) -> bool:
         switches, hosts = make_clients(gen, rec)
-        rec.limitation("minimal env has one spine: ECMP is not exercised (Slice C)")
+        rec.limitation(ASIC_LIMITATION)
+        if sum(1 for d in gen.switches() if d.role is Role.SPINE) < 2:
+            rec.limitation("minimal env has one spine: ECMP is not exercised (Slice C)")
+        isolation = None
+        if how is not None:
+            try:
+                spec = load_spec(scenarios_dir / "fabric-isolation.yml")
+            except ScenarioError as exc:
+                raise NetOps360Error(str(exc)) from None
+
+            def isolation(leaf: str) -> bool:
+                return run_scenario(spec, {"leaf": leaf}, gen, rec, how, echo=typer.echo).passed
+
         return run_validation(
-            LiveContext(gen, switches, hosts, rec), echo=typer.echo, bypass=bypass
+            LiveContext(gen, switches, hosts, rec),
+            echo=typer.echo,
+            bypass=bypass,
+            isolation=isolation,
         )
 
     _recorded_run(gen, evidence_dir, "lab-validate", body)

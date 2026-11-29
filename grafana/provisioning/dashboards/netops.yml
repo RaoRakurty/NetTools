@@ -1,0 +1,15 @@
+# Dashboards are rendered by `netops telemetry dashboards` into
+# grafana/dashboards/ and provisioned read-only (stable UIDs, no UI edits).
+apiVersion: 1
+providers:
+  - name: netops360
+    orgId: 1
+    folder: NetOps360
+    folderUid: netops360
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards
+      foldersFromFilesStructure: false

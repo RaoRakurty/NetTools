@@ -2,7 +2,8 @@
 
 Exit codes: 0 success, 1 intent violations / failed checks, 2 usage error,
 3 generated artifacts differ from disk (``generate --check``), 4 lab
-precondition failed (fail closed), 5 RECOVERY_REQUIRED after a write.
+precondition failed (fail closed) or a disruptive run was not authorized,
+5 RECOVERY_REQUIRED after a write.
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ import typer
 
 from netops360.cli import doctor as doctor_mod
 from netops360.cli.lab import evidence_app, lab_app
+from netops360.cli.scenario import scenario_app
+from netops360.cli.telemetry import telemetry_app
 from netops360.domain.derive import build_environment
 from netops360.domain.models import IntentBundle
 from netops360.errors import IntentError
@@ -30,6 +33,8 @@ intent_app = typer.Typer(no_args_is_help=True, help="Inspect and validate the in
 app.add_typer(intent_app, name="intent")
 app.add_typer(lab_app, name="lab")
 app.add_typer(evidence_app, name="evidence")
+app.add_typer(scenario_app, name="scenario")
+app.add_typer(telemetry_app, name="telemetry")
 
 IntentDir = Annotated[Path, typer.Option("--intent-dir", help="Intent tree root.")]
 EnvOpt = Annotated[str, typer.Option("--env", help="Environment name, or 'all'.")]

@@ -1,0 +1,44 @@
+# Fault scenario / management-bypass negative test for the full environment.
+# DISRUPTIVE: shuts BOTH uplinks of one leaf on purpose (a deliberate exception to
+# "never change both members of a redundant pair at once", explicitly authorized).
+# Disabled by default; never run in CI. Also run by 'netops lab validate --env full
+# --with-faults' (make validate) as the bypass check.
+name: fabric-isolation
+implementation: fabric-isolation
+description: >-
+  Shut both uplinks of {leaf}. Pings from the host behind {leaf} to every other
+  host (and back) must FAIL with 100% loss, proving data-plane validation cannot
+  leak over the Docker management network. Restore both uplinks and prove ECMP
+  and reachability return.
+disruptive: true
+environments: [full]
+params:
+  leaf:
+    description: leaf to isolate from the fabric
+    role: leaf
+blast_radius:
+  devices: ["{leaf}", spine1, spine2]
+  links: ["spine1-{leaf}", "spine2-{leaf}"]
+  traffic: all traffic to/from the host behind {leaf}
+prechecks:
+  - id: fabric-healthy
+    description: all BGP views Established, nominal routes/ECMP everywhere, all host pairs ping
+  - id: leaf-two-uplinks-established
+    description: "{leaf} has exactly 2 uplinks and both sessions are Established"
+  - id: target-ports-admin-up
+    description: both uplink ports are admin up in CONFIG_DB
+action: "config interface shutdown <each {leaf} uplink>, one after the other"
+expected:
+  - "{leaf} sessions leave Established and its routes to remote prefixes are withdrawn in FRR, kernel, APPL_DB and ASIC_DB (remote leaves are not waited for: spines notice only at hold-timer expiry)"
+  - pings between the host behind {leaf} and every other host fail with 100% loss
+  - after restore both sessions are Established, ECMP is back to 2 paths in all views and every host pair pings
+restore: "config interface startup <each port>; same postconditions as uplink-failure"
+abort_conditions:
+  - any precheck fails (nothing is changed)
+  - a shutdown command fails or a port is not admin down afterwards
+  - withdrawal not observed within limits.convergence_timeout_s
+  - operator interrupt (Ctrl-C) -- restore still runs
+limits:
+  convergence_timeout_s: 120
+  recovery_timeout_s: 300
+  poll_interval_s: 0.25

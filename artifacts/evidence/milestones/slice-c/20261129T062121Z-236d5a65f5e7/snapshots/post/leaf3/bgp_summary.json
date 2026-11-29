@@ -1,0 +1,20 @@
+{
+  "10.0.0.10": {
+    "description": "spine2:Ethernet8",
+    "local_as": 65003,
+    "peer_ip": "10.0.0.10",
+    "pfx_rcd": 5,
+    "pfx_snt": 8,
+    "remote_as": 65000,
+    "state": "Established"
+  },
+  "10.0.0.4": {
+    "description": "spine1:Ethernet8",
+    "local_as": 65003,
+    "peer_ip": "10.0.0.4",
+    "pfx_rcd": 5,
+    "pfx_snt": 8,
+    "remote_as": 65000,
+    "state": "Established"
+  }
+}

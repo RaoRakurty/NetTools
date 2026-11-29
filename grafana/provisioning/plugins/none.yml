@@ -1,0 +1,3 @@
+# No plugin apps provisioned (present so Grafana does not log a missing-dir error).
+apiVersion: 1
+apps: []

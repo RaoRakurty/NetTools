@@ -1,0 +1,14 @@
+# Provisioned from Git (Slice E). Stable UID referenced by every dashboard.
+apiVersion: 1
+prune: true
+datasources:
+  - name: Prometheus
+    uid: netops-prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 15s
+      httpMethod: POST

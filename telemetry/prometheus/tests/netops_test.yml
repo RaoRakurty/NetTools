@@ -1,0 +1,111 @@
+# promtool test rules telemetry/prometheus/tests/netops_test.yml
+# (run inside the pinned prom/prometheus image; see `make telemetry-check`).
+rule_files:
+  - ../rules/netops.yml
+
+evaluation_interval: 15s
+
+tests:
+  # BGP session drops at t=30s: pending at 30s, firing after for=30s.
+  - interval: 15s
+    input_series:
+      - series: 'netops_bgp_neighbor_up{device="leaf1",peer="10.0.0.0",peer_device="spine1"}'
+        values: "1 1 0 0 0 0 0"
+      - series: 'netops_bgp_neighbor_up{device="leaf1",peer="10.0.0.6",peer_device="spine2"}'
+        values: "1 1 1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 45s
+        alertname: NetOpsBgpNeighborDown
+        exp_alerts: []
+      - eval_time: 75s
+        alertname: NetOpsBgpNeighborDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              device: leaf1
+              peer: 10.0.0.0
+              peer_device: spine1
+            exp_annotations:
+              summary: "BGP leaf1 -> spine1 (10.0.0.0) down"
+              description: "Intended eBGP session is not Established."
+
+  # Exporter stops after t=60s (last_success=60): stale once age > 60s
+  # (t > 120s), firing after for=30s.
+  - interval: 15s
+    input_series:
+      - series: 'netops_telemetry_last_success_timestamp_seconds{device="leaf1"}'
+        values: "0+15x4 _x12"
+      - series: 'netops_telemetry_last_success_timestamp_seconds{device="leaf2"}'
+        values: "0+15x16"
+    alert_rule_test:
+      - eval_time: 120s
+        alertname: NetOpsTelemetryStale
+        exp_alerts: []
+      - eval_time: 180s
+        alertname: NetOpsTelemetryStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              device: leaf1
+            exp_annotations:
+              summary: "Telemetry for leaf1 is stale"
+              description: "Last complete poll of leaf1 was 2m 0s ago (threshold 60s). Automation must fail closed on stale telemetry."
+
+  # Device stops answering at t=15s; inhibition of dependent alerts happens in
+  # Alertmanager (equal: device), see telemetry/alertmanager/alertmanager.yml.
+  - interval: 15s
+    input_series:
+      - series: 'netops_device_up{device="leaf2",role="leaf"}'
+        values: "1 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: NetOpsDeviceUnreachable
+        exp_alerts: []
+      - eval_time: 60s
+        alertname: NetOpsDeviceUnreachable
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              device: leaf2
+              role: leaf
+            exp_annotations:
+              summary: "leaf2 is unreachable"
+              description: "The exporter could not query leaf2 (docker exec / supervisord). Inhibits BGP/interface/service alerts for this device."
+
+  # Exporter scrape failure.
+  - interval: 15s
+    input_series:
+      - series: 'up{job="netops-exporter",instance="172.31.250.1:9180"}'
+        values: "1 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 60s
+        alertname: NetOpsExporterDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: netops-exporter
+              instance: 172.31.250.1:9180
+            exp_annotations:
+              summary: "NetOps360 polling exporter is not being scraped"
+              description: "Prometheus cannot scrape 172.31.250.1:9180; all network telemetry is stale."
+
+  # Counter reset (node redeploy) between t=30s and t=45s: rate() stays
+  # non-negative and reset-adjusted; the reset is counted once.
+  - interval: 15s
+    input_series:
+      - series: 'netops_interface_rx_bytes_total{device="leaf1",interface="Ethernet0"}'
+        values: "0 1500 3000 100 1600"
+    promql_expr_test:
+      - expr: resets(netops_interface_rx_bytes_total[1m])
+        eval_time: 60s
+        exp_samples:
+          - labels: '{device="leaf1",interface="Ethernet0"}'
+            value: 1
+      - expr: netops:interface_rx_bits:rate1m < 0
+        eval_time: 60s
+        exp_samples: []
+      - expr: increase(netops_interface_rx_bytes_total[1m])
+        eval_time: 60s
+        exp_samples:
+          - labels: '{device="leaf1",interface="Ethernet0"}'
+            value: 4133.333333333333

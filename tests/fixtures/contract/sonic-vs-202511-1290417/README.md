@@ -35,3 +35,29 @@ Files are raw command stdout, unmodified. Command per file:
 | host_ping_fail.host1.txt | same ping while leaf1 Ethernet0 was shut (bypass test), from evidence bundle 20261129T052248Z-f55fa1da3523 |
 
 Re-capture these when the pinned image changes and keep the old directory.
+
+## Full environment (Slice C), captured 2026-11-29
+
+From the running `netops360-full` lab (2 spines, 3 leaves) after bootstrap, in the
+nominal state (all 12 BGP views Established). Same image and build as above.
+
+| File | Command (via `docker exec`) |
+|---|---|
+| asic_db_route_keys.full.{leaf1,spine1}.txt | `redis-cli -n 1 KEYS 'ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*'` |
+| asic_db_nexthop_keys.full.{leaf1,spine1}.txt | `redis-cli -n 1 KEYS 'ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP*'` |
+| asic_db_hgetall.full.{leaf1,spine1}.json | JSON object mapping every key from the two files above to the unmodified stdout of `redis-cli -n 1 HGETALL <key>` (one JSON file instead of ~20 text files) |
+| appl_db_route.full.leaf1.192.168.20.0_24.txt | `redis-cli -n 0 HGETALL ROUTE_TABLE:192.168.20.0/24` |
+| frr_route.full.leaf1.192.168.20.0_24.json | `vtysh -c 'show ip route 192.168.20.0/24 json'` |
+| kernel_route.full.leaf1.192.168.20.0_24.json | `ip -j route show 192.168.20.0/24` |
+| bgp_summary.full.leaf1.json | `vtysh -c 'show bgp ipv4 unicast summary json'` |
+| ip_route_get.full.leaf2.txt | `ip -j route get 192.168.10.10 from 192.168.20.10 iif Ethernet8` (kernel per-flow ECMP choice) |
+
+Observed ASIC_DB shape (leaf1): each remote-leaf prefix's
+`SAI_ROUTE_ENTRY_ATTR_NEXT_HOP_ID` is one shared `SAI_OBJECT_TYPE_NEXT_HOP_GROUP`
+(`SAI_NEXT_HOP_GROUP_TYPE_DYNAMIC_UNORDERED_ECMP`) with two
+`SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER` objects (`..._ATTR_NEXT_HOP_GROUP_ID`,
+`..._ATTR_NEXT_HOP_ID`, `..._ATTR_WEIGHT 1`) whose `SAI_NEXT_HOP_ATTR_IP` are
+10.0.0.0 and 10.0.0.6. Single-path routes point straight at a
+`SAI_OBJECT_TYPE_NEXT_HOP`; connected subnets at a router interface; local
+addresses at the CPU port. Virtual ASIC: SAI programming only; no hashing or
+line-rate meaning.

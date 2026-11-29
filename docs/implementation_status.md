@@ -6,10 +6,10 @@ Last updated: 2026-11-29. Status words are defined in `CLAUDE.md`.
 |---|---|---|---|---|
 | 0 | Discovery, spec, docs, initial ADRs | IMPLEMENTED | `docs/environment.md`, `docs/research_sources.md`, `docs/compatibility_matrix.md`, ADR-0001..0008 | — |
 | A | Foundation / offline intent | TESTED_OFFLINE | `uv sync --locked`; lint/mypy clean; 117 unit tests; `netops generate --env all --check` up to date | — |
-| B | Minimal SONiC fabric | IN_PROGRESS | Probe evidence `artifacts/evidence/probe-2026-11-29/` (mapping, BGP, ECMP, GCU) | — |
-| C | Full fabric / ECMP | NOT_STARTED | — | Depends on B |
+| B | Minimal SONiC fabric | TESTED_LIVE_VS | `artifacts/evidence/milestones/slice-b/` (31/31 live checks; idempotent re-run; bypass negative proof); 205 unit / 31 contract / 9 integration tests | — |
+| C | Full fabric / ECMP | IN_PROGRESS | First full bring-up: 47/47 checks, 12 BGP views, all host pairs (`20261129T054044Z-b12d0194852b`) | — |
 | D | Plan / apply / validate | NOT_STARTED | — | Depends on B |
-| E | Observability | NOT_STARTED | — | Depends on B for live data |
+| E | Observability | IN_PROGRESS | — | — |
 | F | gNMI streaming | NOT_STARTED | — | docker-sonic-vs has no gNMI (VERIFIED); needs sonic-vm (KVM) for at least one node |
 | G | Incidents / remediation | NOT_STARTED | — | Depends on D, E |
 | H | CI / supply chain | NOT_STARTED | — | Pushing workflows to GitHub needs approval |

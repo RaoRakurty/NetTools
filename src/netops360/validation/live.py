@@ -23,6 +23,7 @@ from netops360.lab.host_client import HostClient
 from netops360.sonic.client import PINNED_IDENTITY, SonicClient
 from netops360.sonic.configdb import compute_patch
 from netops360.sonic.frr_config import compute_delta, parse_frr_config
+from netops360.sonic.parsers import AsicRoute, RouteView
 
 REQUIRED_SERVICES = (
     "redis-server",
@@ -135,7 +136,14 @@ def bgp_established(client: SonicClient, expected: dict[str, Any]) -> CheckResul
     return CheckResult("bgp-established", client.device, ok, {"peers": rows, "unexpected": extra})
 
 
-def check_routes(client: SonicClient, expected: list[dict[str, Any]]) -> CheckResult:
+def check_routes(
+    client: SonicClient, expected: list[dict[str, Any]], name: str = "routes-frr-kernel-appl-asic"
+) -> CheckResult:
+    """Exact next-hop set per prefix in FRR (bgp), kernel and APPL_DB, plus ASIC_DB presence.
+
+    An expectation with an empty ``next_hops`` list means the prefix must be ABSENT
+    everywhere (used for degraded-state expectations during fault scenarios).
+    """
     asic = client.asic_db_route_prefixes()
     rows = []
     ok = True
@@ -153,19 +161,99 @@ def check_routes(client: SonicClient, expected: list[dict[str, Any]]) -> CheckRe
             "appl_db": list(appl.next_hops) if appl else None,
             "asic_db": prefix in asic,
         }
-        good = (
-            frr is not None
-            and frr.protocol == "bgp"
-            and frr.next_hops == want
-            and kern is not None
-            and kern.next_hops == want
-            and appl is not None
-            and appl.next_hops == want
-            and prefix in asic
-        )
+        if want:
+            good = (
+                frr is not None
+                and frr.protocol == "bgp"
+                and frr.next_hops == want
+                and kern is not None
+                and kern.next_hops == want
+                and appl is not None
+                and appl.next_hops == want
+                and prefix in asic
+            )
+        else:
+            good = frr is None and kern is None and appl is None and prefix not in asic
         ok &= good
         rows.append(row)
-    return CheckResult("routes-frr-kernel-appl-asic", client.device, ok, {"routes": rows})
+    return CheckResult(name, client.device, ok, {"routes": rows})
+
+
+ASIC_LIMITATION = "virtual ASIC: SAI programming only; no hashing/line-rate claims"
+
+
+def expected_asic_summary(next_hops: list[str] | tuple[str, ...]) -> str:
+    """What ASIC_DB must show for an expected next-hop set (see :func:`asic_summary`)."""
+    want = sorted(next_hops)
+    if not want:
+        return "absent"
+    if len(want) == 1:
+        return f"nh:{want[0]}"
+    return f"group[{len(want)}]:{','.join(want)}"
+
+
+def asic_summary(a: AsicRoute) -> str:
+    if a.kind == "next_hop_group":
+        return f"group[{a.member_count}]:{','.join(a.next_hops)}"
+    if a.kind == "next_hop":
+        return f"nh:{a.next_hops[0]}"
+    if a.kind == "other":
+        return f"other:{a.target_oid}"
+    return "absent"
+
+
+def check_ecmp_asic(
+    client: SonicClient, expected: list[dict[str, Any]], name: str = "ecmp-asic"
+) -> CheckResult:
+    """ASIC_DB programming per expected route.
+
+    ecmp_paths >= 2: the route's NEXT_HOP_ID is a NEXT_HOP_GROUP with exactly
+    ecmp_paths members whose NEXT_HOP IPs equal the expected next hops.
+    ecmp_paths == 1: it points straight at a NEXT_HOP with the expected IP.
+    No next hops: no ROUTE_ENTRY at all.
+    """
+    asic = client.asic_db_routes([e["prefix"] for e in expected])
+    rows = []
+    ok = True
+    for exp in expected:
+        a = asic[exp["prefix"]]
+        want = expected_asic_summary(exp["next_hops"])
+        paths = int(exp.get("ecmp_paths", len(exp["next_hops"])))
+        good = asic_summary(a) == want and (paths < 2 or a.member_count == paths)
+        ok &= good
+        rows.append({**a.as_dict(), "expected": want, "expected_ecmp_paths": paths, "ok": good})
+    return CheckResult(name, client.device, ok, {"routes": rows, "limitation": ASIC_LIMITATION})
+
+
+# Views of one route, as comparable strings ("absent", "10.0.0.0,10.0.0.6", "nh:..", ...).
+ROUTE_VIEWS = ("frr", "kernel", "appl_db", "asic_db")
+
+
+def _join(rv: RouteView | None, *, require_bgp: bool = False) -> str:
+    if rv is None:
+        return "absent"
+    hops = ",".join(rv.next_hops)
+    return f"{rv.protocol}:{hops}" if require_bgp and rv.protocol != "bgp" else hops
+
+
+def observe_view(client: SonicClient, view: str, prefixes: list[str]) -> dict[str, str]:
+    """Read-only: {prefix: summary} for one forwarding view."""
+    if view == "asic_db":
+        return {p: asic_summary(a) for p, a in client.asic_db_routes(prefixes).items()}
+    if view == "frr":
+        return {p: _join(client.frr_route(p), require_bgp=True) for p in prefixes}
+    if view == "kernel":
+        return {p: _join(client.kernel_route(p)) for p in prefixes}
+    if view == "appl_db":
+        return {p: _join(client.appl_db_route(p)) for p in prefixes}
+    raise ValueError(f"unknown route view {view!r}")
+
+
+def expected_view(view: str, routes: list[dict[str, Any]]) -> dict[str, str]:
+    """{prefix: summary} that :func:`observe_view` must return for ``routes``."""
+    if view == "asic_db":
+        return {r["prefix"]: expected_asic_summary(r["next_hops"]) for r in routes}
+    return {r["prefix"]: ",".join(sorted(r["next_hops"])) or "absent" for r in routes}
 
 
 def check_running_vs_intended(client: SonicClient, gen: GeneratedEnv) -> CheckResult:
@@ -206,6 +294,11 @@ def _host_iface(dev: DeviceModel) -> tuple[str, IPv4Address, IPv4Address]:
     data = next(i for i in dev.interfaces if i.link_kind == "host")
     assert dev.gateway is not None  # noqa: S101 (host invariant)
     return data.clab_iface, data.address.ip, dev.gateway
+
+
+def host_data_iface(dev: DeviceModel) -> tuple[str, IPv4Address, IPv4Address]:
+    """(data interface, data IP, gateway) of a Linux test host."""
+    return _host_iface(dev)
 
 
 def check_host_config(host: HostClient, dev: DeviceModel, mgmt: IPv4Network) -> CheckResult:

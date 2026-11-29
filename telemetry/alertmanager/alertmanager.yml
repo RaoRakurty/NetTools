@@ -1,0 +1,44 @@
+# NetOps360 Alertmanager (Slice E).
+#
+# Receiver: the future NetOps360 API webhook (Slice G) on the telemetry bridge
+# gateway. Until Slice G exists, deliveries FAIL (connection refused) and show
+# up as alertmanager_notifications_failed_total{integration="webhook"}; alerts
+# are still visible in the Alertmanager UI/API. Note for Slice G: the API must
+# listen on 172.31.250.1:8000 (not only 127.0.0.1) for this container to
+# reach it, mirroring the exporter's binding.
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: netops360-api
+  group_by: [alertname, device]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+inhibit_rules:
+  # An unreachable device explains its BGP/interface/service/validation/drift
+  # alerts; suppress those for the same device.
+  - source_matchers:
+      - alertname = NetOpsDeviceUnreachable
+    target_matchers:
+      - alertname =~ "NetOpsBgpNeighborDown|NetOpsInterfaceDownUnexpected|NetOpsInterfaceErrors|NetOpsSonicServiceDown|NetOpsValidationFailure|NetOpsConfigDrift|NetOpsUnexpectedBgpPeer"
+    equal: [device]
+  # A down exporter explains per-device staleness.
+  - source_matchers:
+      - alertname = NetOpsExporterDown
+    target_matchers:
+      - alertname = NetOpsTelemetryStale
+    equal: [lab]
+
+receivers:
+  - name: netops360-api
+    webhook_configs:
+      - url: http://172.31.250.1:8000/api/v1/alerts/webhook
+        send_resolved: true
+        max_alerts: 50
+        timeout: 10s
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /etc/alertmanager/secrets/alertmanager_webhook_token

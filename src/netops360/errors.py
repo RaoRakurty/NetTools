@@ -83,3 +83,11 @@ class LabError(NetOps360Error):
 
 class EvidenceError(NetOps360Error):
     """An evidence bundle is malformed or failed verification."""
+
+
+class AuthorizationError(NetOps360Error):
+    """A disruptive operation was requested without explicit authorization."""
+
+
+class ScenarioError(NetOps360Error):
+    """A fault scenario definition or its parameters are invalid."""

@@ -1,0 +1,6392 @@
+{
+  "authorization": "flag --i-understand-this-is-disruptive",
+  "bundle_version": 1,
+  "capabilities": {},
+  "environment": "full",
+  "files": [
+    {
+      "path": "operations.jsonl",
+      "sha256": "09b989e29b566cf3e2df5efc84bd7f2e69d1039ec6daf76fcbb686d8f1f8eaf3"
+    },
+    {
+      "path": "results.json",
+      "sha256": "615383708b96c005e39236567390bf128953fd1e06854d57312b91fbd937c7c5"
+    },
+    {
+      "path": "snapshots/measurements/uplink-failure/measurements.json",
+      "sha256": "6c5480a0dc5a773721259f09b5f22ab376303e4ae7a8944c7d3a3e707d1c41b0"
+    },
+    {
+      "path": "snapshots/pings/host1_to_host2/probes.json",
+      "sha256": "3c60fe6387481dbed5812b4deb89dae12f9f98323f139b5029c503c793bc60ec"
+    },
+    {
+      "path": "snapshots/pings/host1_to_host3/probes.json",
+      "sha256": "2eaa1e29c44544b8b899b5c5e6469d0b63ab413da6d98b11cd6bdb38d4fcf6cc"
+    },
+    {
+      "path": "snapshots/pings/host2_to_host1/probes.json",
+      "sha256": "818367a6403cb4afc51472c050ee1267058b5f3173b3293fc30dc449fc057034"
+    },
+    {
+      "path": "snapshots/pings/host3_to_host1/probes.json",
+      "sha256": "00e6f507ba839a1a7d4d39cd0349f318f036c076e492a66fcd184d22155959c2"
+    },
+    {
+      "path": "snapshots/post/uplink-failure/state.json",
+      "sha256": "e08f2a70fe9d516da985ed18d1faf4dc3006698786868fdcea94e57ee1c87bc4"
+    },
+    {
+      "path": "snapshots/pre/uplink-failure/state.json",
+      "sha256": "e08f2a70fe9d516da985ed18d1faf4dc3006698786868fdcea94e57ee1c87bc4"
+    }
+  ],
+  "finished_utc": "2026-11-29T06:08:34Z",
+  "generated_manifest_sha256": "129b00ad31dc9272eba863f070d4d5dee830a0262787de21435a892603175c67",
+  "git": {
+    "dirty": true,
+    "revision": "7c1dd35a1f6d231b88d6602cbeb3e560d7c92e6f"
+  },
+  "intent_sha256": "815a62aa9c8df431544d4238df914db4ed22a848129015bc5938bb2d77611f79",
+  "limitations": [
+    "virtual switch: no ASIC hashing claims",
+    "virtual switch: no line-rate, QoS/PFC/ECN, optics or platform telemetry claims",
+    "SONiC show commands unusable on this image (no sudo); structured sources used instead",
+    "docker restart of a sonic-vs node kills it (supervisord not restarted, links lost); recovery = containerlab redeploy + re-apply intent; restart not tested in Slice B",
+    "gNMI/telemetry service absent on docker-sonic-vs",
+    "virtual ASIC: SAI programming only; no hashing/line-rate claims",
+    "timings: resolution = poll interval + one docker exec round trip (tens of ms); t=0 is just before 'config interface shutdown' is invoked, and the SONiC CLI itself takes about a second, so elapsed times include CLI runtime (shutdown_command_s)",
+    "ping loss inferred from busybox seq gaps at the configured interval; one ICMP flow per ordered host pair, so each flow exercises only the spine the kernel ECMP hash picked (recorded per flow in flow_paths_nominal)",
+    "sonic-vs forwards in the Linux kernel; loss/convergence numbers describe this virtual lab only and are not a hardware convergence claim",
+    "observed: shutting leaf1 Ethernet0 did not drop carrier on spine1 Ethernet0 (containerlab veth); spine1 kept the session until its BGP hold timer expired (125.6s after t0), so remote leaves kept an ECMP path through spine1 until then"
+  ],
+  "operation": "scenario-uplink-failure",
+  "operations": [
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 1
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 2
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 3
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 4
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 5
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 6
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.1/32 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 7
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.1/32"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 8
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.1"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 9
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.2/32 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 10
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.2/32"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 11
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.2"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 12
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.12/32 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 13
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.12/32"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 14
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.12"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 15
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.13/32 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 16
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.13/32"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 17
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.13"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 18
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.20.0/24 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 19
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.20.0/24"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 20
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.20.0/24"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 21
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.30.0/24 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 22
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.30.0/24"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 23
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.30.0/24"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 24
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 25
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP*"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 26
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005eb"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 27
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005f0"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 28
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005f1"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 29
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP:oid:0x50000000005f2"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 30
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005f3"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 31
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005f4"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 32
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.1/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 33
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.2/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 34
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.12/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 35
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.13/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 36
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.20.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 37
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.30.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 38
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 39
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.1/32 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 40
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.1/32"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 41
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.1"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 42
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.2/32 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 43
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.2/32"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 44
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.2"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 45
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.11/32 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 46
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.11/32"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 47
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.11"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 48
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.13/32 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 49
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.13/32"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 50
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.13"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 51
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.10.0/24 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 52
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.10.0/24"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 53
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.10.0/24"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 54
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.30.0/24 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 55
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.30.0/24"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 56
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.30.0/24"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 57
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 58
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP*"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 59
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005e6"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 60
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005e7"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 61
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005eb"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 62
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP:oid:0x50000000005e8"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 63
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005e9"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 64
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005ea"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 65
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.1/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 66
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.2/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 67
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.11/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 68
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.13/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 69
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.10.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 70
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.30.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 71
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 72
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.1/32 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 73
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.1/32"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 74
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.1"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 75
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.2/32 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 76
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.2/32"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 77
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.2"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 78
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.11/32 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 79
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.11/32"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 80
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.11"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 81
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.12/32 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 82
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.12/32"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 83
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.12"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 84
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.10.0/24 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 85
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.10.0/24"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 86
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.10.0/24"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 87
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.20.0/24 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 88
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.20.0/24"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 89
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.20.0/24"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 90
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 91
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP*"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 92
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005e6"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 93
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005e7"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 94
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005eb"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 95
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP:oid:0x50000000005e8"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 96
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005e9"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 97
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005ea"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 98
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.1/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 99
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.2/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 100
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.11/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 101
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.12/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 102
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.10.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 103
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.20.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 104
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "3",
+        "-W",
+        "2",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 105
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "3",
+        "-W",
+        "2",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 106
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "3",
+        "-W",
+        "2",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 107
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "3",
+        "-W",
+        "2",
+        "-I",
+        "192.168.20.10",
+        "192.168.30.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 108
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "3",
+        "-W",
+        "2",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 109
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "3",
+        "-W",
+        "2",
+        "-I",
+        "192.168.30.10",
+        "192.168.20.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 110
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 111
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 112
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 113
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "get",
+        "192.168.20.10",
+        "from",
+        "192.168.10.10",
+        "iif",
+        "Ethernet8"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 114
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "get",
+        "192.168.30.10",
+        "from",
+        "192.168.10.10",
+        "iif",
+        "Ethernet8"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 115
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "get",
+        "192.168.10.10",
+        "from",
+        "192.168.20.10",
+        "iif",
+        "Ethernet8"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 116
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "get",
+        "192.168.10.10",
+        "from",
+        "192.168.30.10",
+        "iif",
+        "Ethernet8"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 117
+    },
+    {
+      "argv": [
+        "config",
+        "interface",
+        "shutdown",
+        "Ethernet0"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 118
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 119
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 120
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 121
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 122
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 123
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 124
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 125
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 126
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 127
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 128
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 129
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 130
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 131
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 132
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 133
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 134
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 135
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 136
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 137
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 138
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 139
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 140
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 141
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 142
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 143
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 144
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 145
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 146
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 147
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 148
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 149
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 150
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 151
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 152
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 153
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 154
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 155
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 156
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 157
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 158
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 159
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 160
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 161
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 162
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 163
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 164
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 165
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 166
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 167
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 168
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 169
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 170
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 171
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 172
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 173
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 174
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 175
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 176
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 177
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 178
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 179
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 180
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 181
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 182
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 183
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 184
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 185
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 186
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 187
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 188
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 189
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 190
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 191
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 192
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 193
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 194
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 195
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 196
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 197
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 198
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 199
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 200
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 201
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 202
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 203
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 204
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 205
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 206
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 207
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 208
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 209
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 210
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 211
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 212
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 213
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 214
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 215
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 216
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 217
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 218
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 219
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 220
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 221
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 222
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 223
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 224
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 225
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 226
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 227
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 228
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.1/32 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 229
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.1/32"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 230
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.1"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 231
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.2/32 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 232
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.2/32"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 233
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.2"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 234
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.12/32 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 235
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.12/32"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 236
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.12"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 237
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.13/32 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 238
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.13/32"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 239
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.13"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 240
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.20.0/24 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 241
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.20.0/24"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 242
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.20.0/24"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 243
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.30.0/24 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 244
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.30.0/24"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 245
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.30.0/24"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 246
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 247
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP*"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 248
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005eb"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 249
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005f1"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 250
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.2/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 251
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.12/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 252
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.13/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 253
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.20.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 254
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.30.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 255
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 256
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.1/32 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 257
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.1/32"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 258
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.1"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 259
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.2/32 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 260
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.2/32"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 261
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.2"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 262
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.11/32 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 263
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.11/32"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 264
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.11"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 265
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.13/32 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 266
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.13/32"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 267
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.13"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 268
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.10.0/24 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 269
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.10.0/24"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 270
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.10.0/24"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 271
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.30.0/24 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 272
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.30.0/24"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 273
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.30.0/24"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 274
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 275
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP*"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 276
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005e6"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 277
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005e7"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 278
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005eb"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 279
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP:oid:0x50000000005e8"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 280
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 281
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005e9"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 282
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005ea"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 283
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.1/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 284
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.2/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 285
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.11/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 286
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.13/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 287
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.10.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 288
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.30.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 289
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 290
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 291
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 292
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 293
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.1/32 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 294
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.1/32"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 295
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.1"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 296
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.2/32 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 297
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.2/32"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 298
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.2"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 299
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.11/32 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 300
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.11/32"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 301
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.11"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 302
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.12/32 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 303
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.12/32"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 304
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.12"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 305
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.10.0/24 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 306
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.10.0/24"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 307
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.10.0/24"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 308
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.20.0/24 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 309
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.20.0/24"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 310
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.20.0/24"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 311
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 312
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP*"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 313
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005e6"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 314
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005e7"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 315
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005eb"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 316
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP:oid:0x50000000005e8"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 317
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005e9"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 318
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005ea"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 319
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.1/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 320
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.2/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 321
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.11/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 322
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.12/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 323
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.10.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 324
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.20.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 325
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 326
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 327
+    },
+    {
+      "argv": [
+        "config",
+        "interface",
+        "startup",
+        "Ethernet0"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 328
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 329
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 330
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 331
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 332
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 333
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 334
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 335
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 336
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 337
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 338
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 339
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 340
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 341
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 342
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 343
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 344
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.1/32 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 345
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.1/32"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 346
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.1"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 347
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.2/32 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 348
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.2/32"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 349
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.2"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 350
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.12/32 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 351
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.12/32"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 352
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.12"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 353
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.13/32 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 354
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.13/32"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 355
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.13"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 356
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.20.0/24 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 357
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.20.0/24"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 358
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.20.0/24"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 359
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.30.0/24 json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 360
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.30.0/24"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 361
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.30.0/24"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 362
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 363
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP*"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 364
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005eb"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 365
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005f1"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 366
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005f5"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 367
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP:oid:0x50000000005f6"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 368
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005f7"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 369
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005f8"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 370
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.1/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 371
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.2/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 372
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.12/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 373
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.13/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 374
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.20.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 375
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.30.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 376
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 377
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.1/32 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 378
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.1/32"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 379
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.1"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 380
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.2/32 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 381
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.2/32"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 382
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.2"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 383
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.11/32 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 384
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.11/32"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 385
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.11"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 386
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.13/32 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 387
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.13/32"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 388
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.13"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 389
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.10.0/24 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 390
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.10.0/24"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 391
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.10.0/24"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 392
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.30.0/24 json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 393
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.30.0/24"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 394
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.30.0/24"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 395
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 396
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP*"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 397
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005e6"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 398
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005e7"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 399
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005eb"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 400
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP:oid:0x50000000005e8"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 401
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005e9"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 402
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005ea"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 403
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.1/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 404
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.2/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 405
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.11/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 406
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.13/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 407
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.10.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 408
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.30.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 409
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 410
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.1/32 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 411
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.1/32"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 412
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.1"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 413
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.2/32 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 414
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.2/32"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 415
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.2"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 416
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.11/32 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 417
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.11/32"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 418
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.11"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 419
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 10.255.0.12/32 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 420
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "10.255.0.12/32"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 421
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:10.255.0.12"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 422
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.10.0/24 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 423
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.10.0/24"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 424
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.10.0/24"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 425
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show ip route 192.168.20.0/24 json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 426
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "route",
+        "show",
+        "192.168.20.0/24"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 427
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "ROUTE_TABLE:192.168.20.0/24"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 428
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:*"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 429
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "KEYS",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP*"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 430
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005e6"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 431
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005e7"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 432
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP:oid:0x40000000005eb"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 433
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP:oid:0x50000000005e8"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 434
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005e9"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 435
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_NEXT_HOP_GROUP_MEMBER:oid:0x2d0000000005ea"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 436
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.1/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 437
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.2/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 438
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.11/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 439
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"10.255.0.12/32\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 440
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.10.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 441
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "1",
+        "HGETALL",
+        "ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{\"dest\":\"192.168.20.0/24\",\"switch_id\":\"oid:0x21000000000000\",\"vr\":\"oid:0x3000000000005\"}"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 442
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 443
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 444
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 445
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 446
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "3",
+        "-W",
+        "2",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 447
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "3",
+        "-W",
+        "2",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 448
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 449
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 450
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 451
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 452
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "3",
+        "-W",
+        "2",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 453
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "3",
+        "-W",
+        "2",
+        "-I",
+        "192.168.20.10",
+        "192.168.30.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 454
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 455
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 456
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 457
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 458
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "3",
+        "-W",
+        "2",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 459
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "3",
+        "-W",
+        "2",
+        "-I",
+        "192.168.30.10",
+        "192.168.20.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 460
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 461
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 462
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 463
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 464
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 465
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 466
+    },
+    {
+      "argv": [
+        "sha256sum",
+        "/etc/sonic/config_db.json",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 467
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 468
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 469
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.20.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 470
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.10.10",
+        "192.168.30.10"
+      ],
+      "device": "host1",
+      "rc": 0,
+      "seq": 471
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.20.10",
+        "192.168.10.10"
+      ],
+      "device": "host2",
+      "rc": 0,
+      "seq": 472
+    },
+    {
+      "argv": [
+        "ping",
+        "-c",
+        "25",
+        "-i",
+        "0.2",
+        "-W",
+        "1",
+        "-I",
+        "192.168.30.10",
+        "192.168.10.10"
+      ],
+      "device": "host3",
+      "rc": 0,
+      "seq": 473
+    }
+  ],
+  "platform": "sonic-vs",
+  "results_summary": {
+    "checks_passed": 51,
+    "checks_total": 51,
+    "steps": []
+  },
+  "run_id": "ae7843867037",
+  "scenario": {
+    "abort_conditions": [
+      "any precheck fails (nothing is changed)",
+      "the shutdown command fails or the port is not admin down afterwards",
+      "convergence not observed in every view within limits.convergence_timeout_s",
+      "operator interrupt (Ctrl-C) -- restore still runs"
+    ],
+    "blast_radius": {
+      "devices": [
+        "leaf1",
+        "spine1"
+      ],
+      "links": [
+        "spine1-leaf1"
+      ],
+      "traffic": "flows to/from the host behind leaf1 that hash onto spine1; the other spine keeps one path for every prefix"
+    },
+    "expected": [
+      "{leaf} and {spine} sessions on the shut link leave Established",
+      "every watched prefix converges to the single surviving next hop in FRR, kernel, APPL_DB and ASIC_DB (ASIC: route -> NEXT_HOP, no group)",
+      "connectivity is preserved: zero ping loss in the degraded steady state",
+      "ping loss, if any, ends before convergence completes (plus a small grace)",
+      "after restore every view returns to 2 paths (ASIC: NEXT_HOP_GROUP with 2 members) and pings stay clean"
+    ],
+    "implementation": "uplink-failure",
+    "limits": {
+      "baseline_s": 3.0,
+      "convergence_timeout_s": 240.0,
+      "ping_chunk": 25,
+      "ping_interval_s": 0.2,
+      "poll_interval_s": 0.25,
+      "post_convergence_grace_s": 2.0,
+      "recovery_timeout_s": 300.0,
+      "steady_state_s": 6.0
+    },
+    "name": "uplink-failure",
+    "params": {
+      "leaf": "leaf1",
+      "spine": "spine1"
+    }
+  },
+  "snapshots": [
+    "snapshots/measurements/uplink-failure/measurements.json",
+    "snapshots/pings/host1_to_host2/probes.json",
+    "snapshots/pings/host1_to_host3/probes.json",
+    "snapshots/pings/host2_to_host1/probes.json",
+    "snapshots/pings/host3_to_host1/probes.json",
+    "snapshots/post/uplink-failure/state.json",
+    "snapshots/pre/uplink-failure/state.json"
+  ],
+  "sonic_build": {},
+  "started_utc": "2026-11-29T06:05:19Z",
+  "status": "passed",
+  "targets": [
+    "host1",
+    "host2",
+    "host3",
+    "leaf1",
+    "leaf2",
+    "leaf3",
+    "spine1",
+    "spine2"
+  ]
+}

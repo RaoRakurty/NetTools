@@ -34,6 +34,9 @@ All network devices run on **this server** (EVE-NG host, 4 cores / 31 GiB). See 
 Toolchain: uv-managed Python (see ADR-0004). Make targets are the interface. They are filled in as slices land, so use `make help` to see which are implemented.
 `make doctor | setup | lint | format | typecheck | test | test-unit | test-contract | intent-validate | generate | lab-up-minimal | lab-up | lab-status | lab-down | validate | evidence-verify`
 
+## CLI exit codes
+0 ok · 1 validation violations · 2 usage · 3 generated drift (`--check`) · 4 fail-closed precondition (unready/stale/unauthorized fault) · 5 RECOVERY_REQUIRED.
+
 ## Code
 `src/netops360/` typed Python (Ruff, mypy, pytest, Pydantic, Typer). Subprocess calls use argument lists, never `shell=True` with interpolation. Inject transports, clock, stores and locks. UTC for persisted times, monotonic clocks for durations. Retries only for safe reads.
 pytest markers: unit, contract, offline, integration, change, failure, e2e, slow, requires_lab, requires_gnmi.

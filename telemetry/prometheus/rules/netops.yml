@@ -1,0 +1,161 @@
+# NetOps360 alert and recording rules (Slice E).
+#
+# Timing basis: exporter polls every 15 s, Prometheus scrapes every 15 s and
+# evaluates every 15 s. Detection bound for a state alert with `for: 30s` is
+# roughly poll (<=15 s) + scrape (<=15 s) + eval (<=15 s) + for (30 s) ~ 75 s.
+# Measured bounds are recorded in the Slice E evidence, not assumed.
+#
+# Every alert carries `severity` (critical | warning) and, where the source
+# metric has one, `device`, which Alertmanager uses for grouping/inhibition.
+groups:
+  - name: netops-recording
+    interval: 15s
+    rules:
+      # rate() treats a counter decrease (device redeploy) as a reset.
+      - record: netops:interface_rx_bits:rate1m
+        expr: rate(netops_interface_rx_bytes_total[1m]) * 8
+      - record: netops:interface_tx_bits:rate1m
+        expr: rate(netops_interface_tx_bytes_total[1m]) * 8
+      - record: netops:interface_rx_errors:rate5m
+        expr: rate(netops_interface_rx_errors_total[5m])
+      - record: netops:interface_tx_errors:rate5m
+        expr: rate(netops_interface_tx_errors_total[5m])
+
+  - name: netops-telemetry
+    interval: 15s
+    rules:
+      - alert: NetOpsTelemetryStale
+        # max_over_time ignores the staleness markers Prometheus writes when
+        # the exporter stops answering, so the age keeps growing (up to 1h,
+        # after which NetOpsExporterDown still covers it). 60 s = 4 x poll.
+        expr: |
+          time() - max by (device) (
+            max_over_time(netops_telemetry_last_success_timestamp_seconds[1h])
+          ) > 60
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Telemetry for {{ $labels.device }} is stale"
+          description: "Last complete poll of {{ $labels.device }} was {{ $value | humanizeDuration }} ago (threshold 60s). Automation must fail closed on stale telemetry."
+      - alert: NetOpsExporterDown
+        expr: up{job="netops-exporter"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "NetOps360 polling exporter is not being scraped"
+          description: "Prometheus cannot scrape {{ $labels.instance }}; all network telemetry is stale."
+      - alert: NetOpsCollectionErrors
+        expr: sum by (device, stage) (increase(netops_collection_errors_total[5m])) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Collection errors on {{ $labels.device }} ({{ $labels.stage }})"
+          description: "{{ $value }} failed {{ $labels.stage }} reads in 5m."
+      - alert: NetOpsMonitoringTargetDown
+        expr: up{job!="netops-exporter"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Monitoring component {{ $labels.job }} is down"
+          description: "Prometheus cannot scrape {{ $labels.job }} at {{ $labels.instance }}."
+
+  - name: netops-network
+    interval: 15s
+    rules:
+      - alert: NetOpsDeviceUnreachable
+        expr: netops_device_up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.device }} is unreachable"
+          description: "The exporter could not query {{ $labels.device }} (docker exec / supervisord). Inhibits BGP/interface/service alerts for this device."
+      - alert: NetOpsBgpNeighborDown
+        expr: netops_bgp_neighbor_up{peer_device!="unexpected"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "BGP {{ $labels.device }} -> {{ $labels.peer_device }} ({{ $labels.peer }}) down"
+          description: "Intended eBGP session is not Established."
+      - alert: NetOpsUnexpectedBgpPeer
+        expr: netops_bgp_neighbor_up{peer_device="unexpected"} >= 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Unexpected BGP peer {{ $labels.peer }} on {{ $labels.device }}"
+          description: "FRR reports a peer that intent does not define (second config writer? see ADR-0007)."
+      - alert: NetOpsInterfaceDownUnexpected
+        # The exporter exports only intent ports, and intent wants every one
+        # of them admin-up/oper-up (CONFIG_DB candidate PORT admin_status=up),
+        # so any 0 here is a deviation from intent.
+        expr: netops_interface_oper_up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.device }} {{ $labels.interface }} ({{ $labels.link_kind }} to {{ $labels.peer_device }}) is down"
+          description: "Intent expects this interface up; APPL_DB oper_status is not up."
+      - alert: NetOpsInterfaceErrors
+        expr: |
+          (netops:interface_rx_errors:rate5m + netops:interface_tx_errors:rate5m) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Errors on {{ $labels.device }} {{ $labels.interface }}"
+          description: "{{ $value | printf \"%.3f\" }} errors/s over 5m (threshold 0.01/s)."
+      - alert: NetOpsSonicServiceDown
+        expr: netops_sonic_service_up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "SONiC service {{ $labels.service }} not RUNNING on {{ $labels.device }}"
+          description: "supervisorctl reports {{ $labels.service }} is not RUNNING."
+      - alert: NetOpsConfigDrift
+        expr: netops_config_drift == 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Config drift on {{ $labels.device }} ({{ $labels.scope }})"
+          description: "Running {{ $labels.scope }} differs from the generated candidate in the managed scope."
+      - alert: NetOpsValidationFailure
+        expr: netops_validation_success == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Validation check {{ $labels.check }} failing on {{ $labels.device }}"
+          description: "Continuous read-only {{ $labels.check }} check against generated expectations fails."
+
+  # PENDING (Slice D): netops_jobs_stuck and netops_jobs_recovery_required do
+  # not exist yet. These rules are inert until the durable job worker exports
+  # them; the metric names are the planned contract.
+  - name: netops-automation
+    interval: 15s
+    rules:
+      - alert: NetOpsJobStuck
+        expr: netops_jobs_stuck > 0
+        for: 5m
+        labels:
+          severity: warning
+          pending_implementation: slice-d
+        annotations:
+          summary: "{{ $value }} NetOps360 job(s) stuck"
+          description: "Jobs exceeded their lease/heartbeat without progressing."
+      - alert: NetOpsRecoveryRequired
+        expr: netops_jobs_recovery_required > 0
+        for: 0s
+        labels:
+          severity: critical
+          pending_implementation: slice-d
+        annotations:
+          summary: "{{ $value }} job(s) in RECOVERY_REQUIRED"
+          description: "A write's postconditions were not met; operator recovery needed (never retried automatically)."

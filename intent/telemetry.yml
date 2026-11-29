@@ -2,10 +2,13 @@
 schema_version: 1
 
 polling:
-  # Project choice: one polling exporter runs on the lab host (port 9180, see
-  # docs/environment.md) and polls each switch; Prometheus uses the
-  # multi-target exporter pattern, so file_sd targets are switch mgmt IPs.
-  exporter_listen: 127.0.0.1
+  # Project choice: one polling exporter runs on the lab host as the operator
+  # (it needs docker exec; no Docker socket in containers, threat model T8) and
+  # serves a single /metrics endpoint covering every switch. It binds to the
+  # gateway of the dedicated compose bridge netops360-telemetry (172.31.250.0/24)
+  # so containerised Prometheus can scrape it without host networking and
+  # without exposing it on the host LAN (pnet0).
+  exporter_listen: 172.31.250.1
   exporter_port: 9180
   scrape_interval_seconds: 15
   # Every switch of the fabric. Per environment, the effective targets are the

@@ -1,0 +1,1 @@
+[{"dst":"192.168.20.0/24","nhid":33,"protocol":"bgp","metric":20,"flags":[],"nexthops":[{"gateway":"10.0.0.0","dev":"Ethernet0","weight":1,"flags":[]},{"gateway":"10.0.0.6","dev":"Ethernet4","weight":1,"flags":[]}]}]

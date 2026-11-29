@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "jinja2>=3.1",
+    "prometheus-client>=0.21",
     "pydantic>=2.9,<3",
     "pyyaml>=6.0",
     "typer>=0.12",
