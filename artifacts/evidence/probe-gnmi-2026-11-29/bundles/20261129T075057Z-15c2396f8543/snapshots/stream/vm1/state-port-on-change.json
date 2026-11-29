@@ -1,0 +1,178 @@
+{
+  "argv": [
+    "/home/rao/.local/bin/gnmic",
+    "-a",
+    "172.30.99.11:8080",
+    "--timeout",
+    "10s",
+    "--tls-ca",
+    "secrets/pki/ca/ca.crt",
+    "--tls-cert",
+    "secrets/pki/clients/netops360-collector/client.crt",
+    "--tls-key",
+    "secrets/pki/clients/netops360-collector/client.key",
+    "--format",
+    "json",
+    "--log",
+    "--retry",
+    "5s",
+    "subscribe",
+    "--mode",
+    "stream",
+    "--stream-mode",
+    "on-change",
+    "--target",
+    "STATE_DB",
+    "--path",
+    "PORT_TABLE/Ethernet0"
+  ],
+  "gnmic_log": [
+    "    0.000 time=2026-11-29T07:50:59.039Z level=INFO msg=\"gnmic version\" version=0.50.0 commit=674204e7 date=2026-11-21T22:07:46Z gitURL=https://github.com/openconfig/gnmic docs=https://gnmic.openconfig.net",
+    "    0.000 time=2026-11-29T07:50:59.039Z level=INFO msg=\"using config file\" path=\"\"",
+    "    0.000 time=2026-11-29T07:50:59.039Z level=INFO msg=\"starting output\" type=file",
+    "    0.001 time=2026-11-29T07:50:59.040Z level=INFO msg=\"initialized file output\" output=file name=default-stdout config=\"{\\\"Name\\\":\\\"default-stdout\\\",\\\"FileName\\\":\\\"\\\",\\\"FileType\\\":\\\"stdout\\\",\\\"Format\\\":\\\"json\\\",\\\"Multiline\\\":true,\\\"Indent\\\":\\\"  \\\",\\\"Separator\\\":\\\"\\\\n\\\",\\\"SplitEvents\\\":false,\\\"OverrideTimestamps\\\":false,\\\"AddTarget\\\":\\\"\\\",\\\"TargetTemplate\\\":\\\"\\\",\\\"EventProcessors\\\":null,\\\"MsgTemplate\\\":\\\"\\\",\\\"ConcurrencyLimit\\\":1,\\\"EnableMetrics\\\":false,\\\"Debug\\\":false,\\\"CalculateLatency\\\":false,\\\"Rotation\\\":null}\"",
+    "    0.001 time=2026-11-29T07:50:59.040Z level=INFO msg=\"queuing target\" target=172.30.99.11:8080",
+    "    0.001 time=2026-11-29T07:50:59.040Z level=INFO msg=\"subscribing to target\" target=172.30.99.11:8080",
+    "    0.002 time=2026-11-29T07:50:59.040Z level=INFO msg=\"target gNMI client created\" target=172.30.99.11:8080",
+    "    0.002 time=2026-11-29T07:50:59.040Z level=INFO msg=\"starting target listener\" target=172.30.99.11:8080",
+    "    0.003 time=2026-11-29T07:50:59.040Z level=INFO msg=\"sending gNMI SubscribeRequest\" target=172.30.99.11:8080 subscribe=\"subscribe:{prefix:{target:\\\"STATE_DB\\\"} subscription:{path:{elem:{name:\\\"PORT_TABLE\\\"} elem:{name:\\\"Ethernet0\\\"}} mode:ON_CHANGE}}\" mode=STREAM encoding=JSON",
+    "    8.908 time=2026-11-29T07:51:07.947Z level=ERROR msg=\"subscription receive error\" target=172.30.99.11:8080 subscription=default-1795938659 err=\"rpc error: code = Unavailable desc = error reading from server: EOF\"",
+    "    8.908 time=2026-11-29T07:51:07.947Z level=ERROR msg=\"subscription receive error\" target=172.30.99.11:8080 subscription=default-1795938659 err=\"retrying in 5s\""
+  ],
+  "notifications": [
+    {
+      "sync": false,
+      "t_s": 0.034,
+      "target": "STATE_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "up",
+            "fec": "N/A",
+            "host_tx_ready": "false",
+            "mtu": "9100",
+            "netdev_oper_status": "up",
+            "speed": "4294967295",
+            "state": "ok",
+            "supported_speeds": ""
+          }
+        ]
+      ]
+    },
+    {
+      "sync": true,
+      "t_s": 0.034,
+      "target": "",
+      "updates": []
+    },
+    {
+      "sync": false,
+      "t_s": 7.924,
+      "target": "STATE_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "down",
+            "fec": "N/A",
+            "host_tx_ready": "false",
+            "mtu": "9100",
+            "netdev_oper_status": "down",
+            "speed": "4294967295",
+            "state": "ok",
+            "supported_speeds": ""
+          }
+        ]
+      ]
+    },
+    {
+      "sync": false,
+      "t_s": 8.512,
+      "target": "STATE_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "up",
+            "fec": "N/A",
+            "host_tx_ready": "false",
+            "mtu": "9100",
+            "netdev_oper_status": "up",
+            "speed": "4294967295",
+            "state": "ok",
+            "supported_speeds": ""
+          }
+        ]
+      ]
+    },
+    {
+      "sync": false,
+      "t_s": 13.949,
+      "target": "STATE_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "up",
+            "fec": "N/A",
+            "host_tx_ready": "false",
+            "mtu": "9100",
+            "netdev_oper_status": "up",
+            "speed": "4294967295",
+            "state": "ok",
+            "supported_speeds": ""
+          }
+        ]
+      ]
+    },
+    {
+      "sync": true,
+      "t_s": 13.949,
+      "target": "",
+      "updates": []
+    },
+    {
+      "sync": false,
+      "t_s": 16.651,
+      "target": "STATE_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "down",
+            "fec": "N/A",
+            "host_tx_ready": "false",
+            "mtu": "9100",
+            "netdev_oper_status": "down",
+            "speed": "4294967295",
+            "state": "ok",
+            "supported_speeds": ""
+          }
+        ]
+      ]
+    },
+    {
+      "sync": false,
+      "t_s": 17.136,
+      "target": "STATE_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "up",
+            "fec": "N/A",
+            "host_tx_ready": "false",
+            "mtu": "9100",
+            "netdev_oper_status": "up",
+            "speed": "4294967295",
+            "state": "ok",
+            "supported_speeds": ""
+          }
+        ]
+      ]
+    }
+  ],
+  "notifications_total": 8,
+  "subscription": "state-port-on-change"
+}

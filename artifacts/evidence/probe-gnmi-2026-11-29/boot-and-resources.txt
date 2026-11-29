@@ -1,0 +1,26 @@
+# vrnetlab launcher (docker logs clab-netops360-probe-gnmi-vm1), timing lines only, ANSI stripped
+
+2026-11-29 07:34:34,585: vrnetlab   	INFO Launching SONiC_vm arch x86_64 with 2 SMP/VCPU and 4096 M of RAM
+
+2026-11-29 07:34:34,590: vrnetlab   	DEBUG qemu cmd: qemu-system-x86_64 -enable-kvm -display none -machine pc -chardev socket,id=monitor0,host=::,port=4000,server=on,wait=of ...
+sonic login: 2026-11-29 07:35:10,653: launch     	INFO VM started
+
+2026-11-29 07:35:11,182: launch     	INFO Login completed
+
+2026-11-29 07:35:18,358: launch     	INFO Startup complete in: 0:00:43.772812
+
+
+# containerlab deploy: started 2026-11-29T07:34:33Z, healthy + SSH key deployed 07:35:34Z (clab log); gnmi container Up at 07:36:59Z (systemctl status gnmi)
+
+# CPU cap and resources as applied by containerlab 0.83 (node field 'cpu: 1.5')
+(NanoCpus=0: containerlab applies 'cpu' as CFS quota, see below) Memory=0 Image=sha256:1d30110da7409ccdc35ec1a8a57497ef3058f75594b80e4309e1a5b8576293a1 Env=QEMU_MEMORY=4096 QEMU_SMP=2 
+
+# SECURITY: the launcher writes the node password to the serial console and logs it (docker logs).
+# lines in docker logs that carry the password after passwd prompts (values withheld):
+1
+CpuQuota=150000 CpuPeriod=100000
+cgroup cpu.max: 150000 100000
+docker stats (steady state, gNMI TLS on, no subscribers):
+clab-netops360-probe-gnmi-phost cpu=0.00% mem=672KiB / 31.31GiB
+clab-netops360-probe-gnmi-vm1 cpu=54.79% mem=2.483GiB / 31.31GiB
+ 08:01:16 up  4:01,  2 users,  load average: 1.61, 1.20, 0.84

@@ -1,0 +1,60 @@
+{
+  "encodings": [
+    "JSON",
+    "JSON_IETF",
+    "PROTO"
+  ],
+  "gnmi_version": "0.7.0",
+  "models": [
+    {
+      "name": "ietf-yang-library",
+      "organization": "IETF NETCONF (Network Configuration) Working Group",
+      "version": "2016-06-21"
+    },
+    {
+      "name": "openconfig-acl",
+      "organization": "OpenConfig working group",
+      "version": ""
+    },
+    {
+      "name": "openconfig-acl",
+      "organization": "OpenConfig working group",
+      "version": "1.0.2"
+    },
+    {
+      "name": "openconfig-interfaces",
+      "organization": "OpenConfig working group",
+      "version": ""
+    },
+    {
+      "name": "openconfig-lldp",
+      "organization": "OpenConfig working group",
+      "version": "1.0.2"
+    },
+    {
+      "name": "openconfig-mclag",
+      "organization": "OpenConfig working group",
+      "version": ""
+    },
+    {
+      "name": "openconfig-platform",
+      "organization": "OpenConfig working group",
+      "version": "1.0.2"
+    },
+    {
+      "name": "openconfig-sampling-sflow",
+      "organization": "OpenConfig working group",
+      "version": ""
+    },
+    {
+      "name": "openconfig-system",
+      "organization": "OpenConfig working group",
+      "version": "1.0.2"
+    },
+    {
+      "name": "sonic-db",
+      "organization": "SONiC",
+      "version": "0.1.0"
+    }
+  ]
+}

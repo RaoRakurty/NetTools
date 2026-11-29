@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import socket
 import threading
@@ -26,6 +27,7 @@ from netops360.config import Settings
 from netops360.deployment.executor import ChangeExecutor, ExecHooks, GenLoader, TransportFactory
 from netops360.errors import NetOps360Error
 from netops360.evidence.bundle import EvidenceRecorder
+from netops360.incidents.service import IncidentService, maintenance_guard, sync_job_transition
 from netops360.jobs.states import JobState
 from netops360.jobs.store import Job, JobStore, LeaseLostError
 from netops360.lab.generated import GeneratedEnv, load_generated
@@ -113,8 +115,38 @@ class Worker:
         self.poll_s = poll_s
         self.sleep = sleep
         self.monotonic = monotonic
-        self.hooks = hooks or ExecHooks()
+        h = hooks or ExecHooks()
+        if h.on_transition is None:
+            h = dataclasses.replace(h, on_transition=sync_job_transition)
+        if h.stale_guard is None:
+            h = dataclasses.replace(h, stale_guard=maintenance_guard)
+        self.hooks = h
         self.git = git
+        self.incidents = IncidentService(
+            store,
+            settings,
+            gen_loader=self.gen_loader,
+            switch_factory=self._switches,
+            git=git,
+            echo=lambda m: self.echo(f"[incidents] {m}"),
+        )
+
+    def _switches(self, gen: GeneratedEnv, rec: EvidenceRecorder | None) -> dict[str, SonicClient]:
+        out = {}
+        for d in gen.switches():
+            t = self.tf(gen, d.name)
+            out[d.name] = SonicClient(RecordingTransport(t, rec.record_command) if rec else t)
+        return out
+
+    def incident_pass(self) -> bool:
+        """Reconcile incidents with their jobs/alerts; auto-diagnose (read-only) if enabled."""
+        try:
+            self.incidents.reconcile("netops-worker")
+            if self.settings.incident_auto_diagnose:
+                return bool(self.incidents.auto_diagnose())
+        except NetOps360Error as exc:
+            self.echo(f"[incidents] pass failed: {exc}")
+        return False
 
     def _executor(self, job: Job, lost: threading.Event) -> ChangeExecutor:
         kwargs: dict[str, Any] = {}
@@ -317,12 +349,13 @@ class Worker:
         job = self.store.claim_job(self.worker_id, self.settings.worker_lease_s)
         if job is not None:
             self.run_job(job)
+            self.incident_pass()
             return True
         run = self.store.claim_validation_run(self.worker_id, self.settings.worker_lease_s * 20)
         if run is not None:
             self.run_validation_run(run)
             return True
-        return False
+        return self.incident_pass()
 
     def run_forever(self, stop: threading.Event) -> None:
         self.store.register_worker(self.worker_id)

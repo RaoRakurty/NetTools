@@ -20,3 +20,4 @@ Status values: Proposed → Accepted → Superseded by NNNN. An ADR whose decisi
 | [0013](0013-api-authentication.md) | API authentication (hashed bearer tokens, scoped roles) | Accepted |
 | [0014](0014-ci-runner-trust-boundary.md) | CI runner trust boundary | Accepted (not yet exercised on GitHub) |
 | [0015](0015-bgp-timers.md) | Fabric BGP timers 3/9 for failure detection | Accepted |
+| [0016](0016-incident-remediation-policy.md) | Incident and remediation policy (allowlist, escalate physical/unknown) | Accepted |

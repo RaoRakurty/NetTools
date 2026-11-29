@@ -1,0 +1,218 @@
+{
+  "alerts": [
+    {
+      "alertname": "NetOpsBgpNeighborDown",
+      "ends_at": null,
+      "fingerprint": "06b3485ea28076b5",
+      "first_seen_at": "2026-11-29T08:06:52.529Z",
+      "labels": {
+        "alertname": "NetOpsBgpNeighborDown",
+        "device": "leaf1",
+        "environment": "full",
+        "instance": "172.31.250.1:9180",
+        "job": "netops-exporter",
+        "lab": "netops360",
+        "peer": "10.0.0.0",
+        "peer_device": "spine1",
+        "severity": "critical"
+      },
+      "resolved_at": null,
+      "starts_at": "2026-11-29T08:06:37.384000Z",
+      "status": "firing"
+    },
+    {
+      "alertname": "NetOpsInterfaceDownUnexpected",
+      "ends_at": null,
+      "fingerprint": "d1ff4364e4a15921",
+      "first_seen_at": "2026-11-29T08:06:52.514Z",
+      "labels": {
+        "alertname": "NetOpsInterfaceDownUnexpected",
+        "device": "leaf1",
+        "environment": "full",
+        "instance": "172.31.250.1:9180",
+        "interface": "Ethernet0",
+        "job": "netops-exporter",
+        "lab": "netops360",
+        "link_kind": "fabric",
+        "peer_device": "spine1",
+        "severity": "critical"
+      },
+      "resolved_at": null,
+      "starts_at": "2026-11-29T08:06:37.384000Z",
+      "status": "firing"
+    },
+    {
+      "alertname": "NetOpsInterfaceDownUnexpected",
+      "ends_at": null,
+      "fingerprint": "d44c8501315941ef",
+      "first_seen_at": "2026-11-29T08:06:52.495Z",
+      "labels": {
+        "alertname": "NetOpsInterfaceDownUnexpected",
+        "device": "spine1",
+        "environment": "full",
+        "instance": "172.31.250.1:9180",
+        "interface": "Ethernet0",
+        "job": "netops-exporter",
+        "lab": "netops360",
+        "link_kind": "fabric",
+        "peer_device": "leaf1",
+        "severity": "critical"
+      },
+      "resolved_at": null,
+      "starts_at": "2026-11-29T08:06:37.384000Z",
+      "status": "firing"
+    },
+    {
+      "alertname": "NetOpsBgpNeighborDown",
+      "ends_at": null,
+      "fingerprint": "c37689e67ec29cd2",
+      "first_seen_at": "2026-11-29T08:07:07.428Z",
+      "labels": {
+        "alertname": "NetOpsBgpNeighborDown",
+        "device": "spine1",
+        "environment": "full",
+        "instance": "172.31.250.1:9180",
+        "job": "netops-exporter",
+        "lab": "netops360",
+        "peer": "10.0.0.1",
+        "peer_device": "leaf1",
+        "severity": "critical"
+      },
+      "resolved_at": null,
+      "starts_at": "2026-11-29T08:06:52.384000Z",
+      "status": "firing"
+    }
+  ],
+  "cause": null,
+  "closed_at": null,
+  "correlation_key": "link:spine1-leaf1",
+  "created_at": "2026-11-29T08:06:52.496Z",
+  "devices": [
+    "leaf1",
+    "spine1"
+  ],
+  "diag_owner": null,
+  "diag_until": null,
+  "diagnoses": [],
+  "domain_kind": "link",
+  "environment": "full",
+  "events": [
+    {
+      "actor": "alertmanager",
+      "at": "2026-11-29T08:06:52.496Z",
+      "detail": {
+        "alertname": "NetOpsInterfaceDownUnexpected",
+        "domain": "link:spine1-leaf1",
+        "fingerprint": "d44c8501315941ef",
+        "labels": {
+          "alertname": "NetOpsInterfaceDownUnexpected",
+          "device": "spine1",
+          "environment": "full",
+          "instance": "172.31.250.1:9180",
+          "interface": "Ethernet0",
+          "job": "netops-exporter",
+          "lab": "netops360",
+          "link_kind": "fabric",
+          "peer_device": "leaf1",
+          "severity": "critical"
+        },
+        "rule": "new-incident",
+        "starts_at": "2026-11-29T08:06:37.384000Z"
+      },
+      "kind": "alert-attached"
+    },
+    {
+      "actor": "alertmanager",
+      "at": "2026-11-29T08:06:52.514Z",
+      "detail": {
+        "alertname": "NetOpsInterfaceDownUnexpected",
+        "domain": "link:spine1-leaf1",
+        "fingerprint": "d1ff4364e4a15921",
+        "labels": {
+          "alertname": "NetOpsInterfaceDownUnexpected",
+          "device": "leaf1",
+          "environment": "full",
+          "instance": "172.31.250.1:9180",
+          "interface": "Ethernet0",
+          "job": "netops-exporter",
+          "lab": "netops360",
+          "link_kind": "fabric",
+          "peer_device": "spine1",
+          "severity": "critical"
+        },
+        "rule": "same-domain",
+        "starts_at": "2026-11-29T08:06:37.384000Z"
+      },
+      "kind": "alert-attached"
+    },
+    {
+      "actor": "alertmanager",
+      "at": "2026-11-29T08:06:52.530Z",
+      "detail": {
+        "alertname": "NetOpsBgpNeighborDown",
+        "domain": "link:spine1-leaf1",
+        "fingerprint": "06b3485ea28076b5",
+        "labels": {
+          "alertname": "NetOpsBgpNeighborDown",
+          "device": "leaf1",
+          "environment": "full",
+          "instance": "172.31.250.1:9180",
+          "job": "netops-exporter",
+          "lab": "netops360",
+          "peer": "10.0.0.0",
+          "peer_device": "spine1",
+          "severity": "critical"
+        },
+        "rule": "same-domain",
+        "starts_at": "2026-11-29T08:06:37.384000Z"
+      },
+      "kind": "alert-attached"
+    },
+    {
+      "actor": "alertmanager",
+      "at": "2026-11-29T08:07:07.428Z",
+      "detail": {
+        "alertname": "NetOpsBgpNeighborDown",
+        "domain": "link:spine1-leaf1",
+        "fingerprint": "c37689e67ec29cd2",
+        "labels": {
+          "alertname": "NetOpsBgpNeighborDown",
+          "device": "spine1",
+          "environment": "full",
+          "instance": "172.31.250.1:9180",
+          "job": "netops-exporter",
+          "lab": "netops360",
+          "peer": "10.0.0.1",
+          "peer_device": "leaf1",
+          "severity": "critical"
+        },
+        "rule": "same-domain",
+        "starts_at": "2026-11-29T08:06:52.384000Z"
+      },
+      "kind": "alert-attached"
+    }
+  ],
+  "evidence": {},
+  "first_alert_starts_at": "2026-11-29T08:06:37.384000Z",
+  "incident_id": "7b92bdcd5a2c466da449eb340a24584d",
+  "job_id": null,
+  "link": "spine1-leaf1",
+  "plan_id": null,
+  "remediation_action": null,
+  "resolved_at": null,
+  "state": "OPEN",
+  "timings": {
+    "alert_firing_to_incident_s": 15.112
+  },
+  "title": "link spine1-leaf1",
+  "transitions": [
+    {
+      "actor": "alertmanager",
+      "at": "2026-11-29T08:06:52.496Z",
+      "from_state": null,
+      "reason": "NetOpsInterfaceDownUnexpected firing",
+      "to_state": "OPEN"
+    }
+  ],
+  "updated_at": "2026-11-29T08:07:07.428Z"
+}

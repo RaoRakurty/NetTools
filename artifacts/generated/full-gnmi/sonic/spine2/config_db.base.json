@@ -1,0 +1,31 @@
+{
+  "DEVICE_METADATA": {
+    "localhost": {
+      "bgp_asn": "65000",
+      "hostname": "spine2"
+    }
+  },
+  "INTERFACE": {
+    "Ethernet0": {},
+    "Ethernet0|10.0.0.6/31": {},
+    "Ethernet4": {},
+    "Ethernet4|10.0.0.8/31": {},
+    "Ethernet8": {},
+    "Ethernet8|10.0.0.10/31": {}
+  },
+  "LOOPBACK_INTERFACE": {
+    "Loopback0": {},
+    "Loopback0|10.255.0.2/32": {}
+  },
+  "PORT": {
+    "Ethernet0": {
+      "admin_status": "up"
+    },
+    "Ethernet4": {
+      "admin_status": "up"
+    },
+    "Ethernet8": {
+      "admin_status": "up"
+    }
+  }
+}

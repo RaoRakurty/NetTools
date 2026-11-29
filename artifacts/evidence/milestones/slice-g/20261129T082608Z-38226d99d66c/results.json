@@ -1,0 +1,15 @@
+{
+  "checks": [
+    {
+      "check": "incident-state-intact-across-api-restart",
+      "detail": {
+        "api_pids": "2229994 -> 2251330",
+        "incident": "7b92bdcd5a2c466da449eb340a24584d",
+        "state": "OPEN"
+      },
+      "device": "",
+      "passed": true
+    }
+  ],
+  "steps": []
+}

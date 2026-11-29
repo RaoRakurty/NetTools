@@ -1,0 +1,45 @@
+# Slice G fault scenario: out-of-band drift of an owned FRR construct. DISRUPTIVE in
+# principle (policy change), chosen to be traffic-neutral: the removed match line is on
+# FABRIC-EXPORT permit 50, after the deny entries for MGMT/default/P2P, so every prefix a
+# leaf advertises is still a loopback or host subnet. Disabled by default; never in CI.
+# Hands off to remediation (reapply-owned-frr); force-restores only on timeout/abort.
+name: frr-drift
+implementation: frr-drift
+description: >-
+  Remove 'match ip address prefix-list HOST_SUBNETS' from route-map FABRIC-EXPORT
+  permit 50 on {leaf} with vtysh (out of band). Expect NetOpsConfigDrift (frr, after
+  2 min) -> incident device:{leaf} -> CONFIG_DRIFT -> reapply-owned-frr -> approval ->
+  worker -> validated -> RESOLVED -> CLOSED.
+disruptive: true
+environments: [full]
+params:
+  leaf:
+    description: leaf whose owned route-map line is removed
+    role: leaf
+blast_radius:
+  devices: ["{leaf}"]
+  links: []
+  traffic: none expected (export policy still admits only loopbacks and host subnets)
+prechecks:
+  - id: fabric-healthy
+    description: all BGP views Established, nominal routes/ECMP everywhere, all host pairs ping
+  - id: frr-owned-at-intent
+    description: "{leaf} owned FRR constructs equal intent before the drift"
+  - id: no-open-incident-on-leaf
+    description: no non-CLOSED incident already involves {leaf}
+action: "vtysh: route-map FABRIC-EXPORT permit 50 / no match ip address prefix-list HOST_SUBNETS"
+expected:
+  - NetOpsConfigDrift{scope=frr} fires and opens an incident for {leaf}
+  - diagnosis CONFIG_DRIFT, allowlisted action reapply-owned-frr
+  - after approval the worker re-applies the owned delta (fenced, validated)
+  - incident RESOLVED with job evidence, CLOSED once its alerts resolve
+restore: "only on timeout/abort: vtysh re-adds the match line; verify owned FRR == intent"
+abort_conditions:
+  - any precheck fails (nothing is changed)
+  - the vtysh change fails or the drift is not visible afterwards
+  - the pipeline does not restore intent within limits.handoff_timeout_s
+  - operator interrupt (Ctrl-C) -- restore still runs
+limits:
+  handoff_timeout_s: 900
+  handoff_poll_s: 3
+  recovery_timeout_s: 300

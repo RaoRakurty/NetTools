@@ -1,0 +1,21 @@
+{
+  "checks": [],
+  "steps": [
+    {
+      "detail": {
+        "reason": "targets ['leaf1']"
+      },
+      "device": "",
+      "status": "APPROVED->ACQUIRING_LOCKS",
+      "step": "transition"
+    },
+    {
+      "detail": {
+        "reason": "lock unavailable: leaf1 locked by job 4024608400f642049607bbff9ba8b564 until 2026-11-29T08:10:14.948Z"
+      },
+      "device": "",
+      "status": "ACQUIRING_LOCKS->FAILED",
+      "step": "transition"
+    }
+  ]
+}

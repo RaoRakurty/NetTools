@@ -79,6 +79,14 @@ def token_create(
     identity: Annotated[str, typer.Option("--identity")],
     roles: Annotated[str, typer.Option("--roles", help=f"comma-separated: {', '.join(ROLES)}")],
     token_file: Annotated[Path | None, typer.Option("--token-file")] = None,
+    out_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--out-file",
+            help="Write the token to this existing/new 0600 file IN PLACE (keeps the inode, "
+            "e.g. Alertmanager's bind-mounted credentials_file) instead of printing it",
+        ),
+    ] = None,
     profile: ProfileOpt = None,
 ) -> None:
     """Create a token; prints it ONCE (only its SHA-256 is stored)."""
@@ -90,5 +98,14 @@ def token_create(
         _err(str(exc))
         raise typer.Exit(EXIT_USAGE) from None
     typer.echo(f"token id {entry['id']} identity {entry['identity']} roles {entry['roles']}")
+    if out_file is not None:
+        import os  # noqa: PLC0415
+
+        fd = os.open(out_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(token)
+        out_file.chmod(0o600)
+        typer.echo(f"stored hash only in {path}; token written to {out_file} (not printed)")
+        return
     typer.echo(f"stored hash only in {path}; the token is shown once:")
     typer.echo(token)

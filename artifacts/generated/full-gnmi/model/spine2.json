@@ -1,0 +1,80 @@
+{
+  "asn": 65000,
+  "bgp_sessions": [
+    {
+      "export_policy": "FABRIC-EXPORT",
+      "import_policy": "FABRIC-IMPORT",
+      "local_asn": 65000,
+      "local_device": "spine2",
+      "local_ip": "10.0.0.6",
+      "local_port": "Ethernet0",
+      "peer_asn": 65001,
+      "peer_device": "leaf1",
+      "peer_ip": "10.0.0.7"
+    },
+    {
+      "export_policy": "FABRIC-EXPORT",
+      "import_policy": "FABRIC-IMPORT",
+      "local_asn": 65000,
+      "local_device": "spine2",
+      "local_ip": "10.0.0.8",
+      "local_port": "Ethernet4",
+      "peer_asn": 65002,
+      "peer_device": "leaf2",
+      "peer_ip": "10.0.0.9"
+    },
+    {
+      "export_policy": "FABRIC-EXPORT",
+      "import_policy": "FABRIC-IMPORT",
+      "local_asn": 65000,
+      "local_device": "spine2",
+      "local_ip": "10.0.0.10",
+      "local_port": "Ethernet8",
+      "peer_asn": 65003,
+      "peer_device": "leaf3",
+      "peer_ip": "10.0.0.11"
+    }
+  ],
+  "bgp_timers": [
+    3,
+    9
+  ],
+  "gateway": null,
+  "interfaces": [
+    {
+      "address": "10.0.0.6/31",
+      "clab_iface": "eth1",
+      "link": "spine2-leaf1",
+      "link_kind": "fabric",
+      "peer_device": "leaf1",
+      "peer_port": "Ethernet4",
+      "port": "Ethernet0"
+    },
+    {
+      "address": "10.0.0.8/31",
+      "clab_iface": "eth2",
+      "link": "spine2-leaf2",
+      "link_kind": "fabric",
+      "peer_device": "leaf2",
+      "peer_port": "Ethernet4",
+      "port": "Ethernet4"
+    },
+    {
+      "address": "10.0.0.10/31",
+      "clab_iface": "eth3",
+      "link": "spine2-leaf3",
+      "link_kind": "fabric",
+      "peer_device": "leaf3",
+      "peer_port": "Ethernet4",
+      "port": "Ethernet8"
+    }
+  ],
+  "loopback": "10.255.0.2/32",
+  "mgmt_ipv4": "172.30.100.12",
+  "name": "spine2",
+  "originated_prefixes": [
+    "10.255.0.2/32"
+  ],
+  "role": "spine",
+  "router_id": "10.255.0.2"
+}

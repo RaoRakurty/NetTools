@@ -1,0 +1,19 @@
+# probe ssh-auth host=172.30.99.11 utc=2026-11-29T07:48:08Z
+$ cut -d" " -f1,3 ~/.ssh/authorized_keys
+ssh-ed25519
+ssh-ed25519 netops360-lab
+
+[rc=0]
+
+$ sudo -n true && echo passwordless-sudo-ok
+passwordless-sudo-ok
+
+[rc=0]
+
+$ sudo sshd -T 2>/dev/null | grep -Ei "^(passwordauthentication|pubkeyauthentication|permitrootlogin|kbdinteractiveauthentication) "
+permitrootlogin without-password <REDACTED> yes
+passwordauthentication yes
+kbdinteractiveauthentication no
+
+[rc=0]
+

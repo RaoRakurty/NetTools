@@ -66,7 +66,7 @@ flowchart LR
 | T9 | Over-privileged runner | self-hosted runner reused for PRs | separate runner, ephemeral preferred, labels restricted to deploy workflow | workflow review | IMPLEMENTED (H design; runner not registered) |
 | T10 | Replayed approval | reuse of an old approval | approval binds plan digest + expiry + single use (consumed on execute) | failure test: replay rejected | IMPLEMENTED (D) |
 | T11 | Stale approval / TOCTOU | state changes between approve and apply | revalidate git SHA, intent digest, artifact digest, target set, current-state snapshot digest immediately before apply → STALE | failure test: changed state after approval | IMPLEMENTED (D) |
-| T12 | Duplicate/replayed webhook | Alertmanager retries, attacker replay | shared-secret auth, body-size limit, fingerprint + status + startsAt dedup key, idempotent transitions | failure tests: duplicate, out-of-order | PLANNED (G) |
+| T12 | Duplicate/replayed webhook | Alertmanager retries, attacker replay | shared-secret auth, body-size limit, fingerprint + status + startsAt dedup key, idempotent transitions | failure tests: duplicate, out-of-order | IMPLEMENTED (G: dedup/replay/out-of-order matrix live-tested) |
 | T13 | Concurrent conflicting writes | two jobs on one device | per-device lease with monotonically increasing fencing token checked before each write | failure test: lock loss | IMPLEMENTED (D) |
 | T14 | Stale worker after lease expiry | GC pause, crash | fencing token validated at write time; heartbeat; expired lease → abort before next op | failure test: worker restart | IMPLEMENTED (D) |
 | T15 | Partial configuration success | GCU rc≠0 but landed (observed race); FRR partial apply | readiness gate; postcondition verification after every write; uncertain → RECOVERY_REQUIRED; no blind retry; GCU checkpoint before change | probe evidence `gcu2-sa.txt`; failure test partial apply | IMPLEMENTED (B+D) |
@@ -75,6 +75,8 @@ flowchart LR
 | T18 | Secret leakage in backups | config backups with creds | backups git-ignored; redaction; bounded retention | retention test | IMPLEMENTED (D, backups git-ignored) |
 | T19 | Second config writer | CONFIG_DB BGP tables or hand FRR edits | ADR-0007 single writer; validator flags BGP_* keys in CONFIG_DB and unowned FRR constructs as drift | drift test | PLANNED (B/D) |
 | T20 | Lab escapes into host networking | Docker FORWARD DROP breaking EVE-NG; lab subnets colliding | `ip-forward-no-drop`; address pool 172.31/16; collision checks recorded | `host-baseline/` evidence | IMPLEMENTED |
+| T22 | Unauthenticated plaintext gNMI | sonic-vm default `telemetry --noTLS --allow_no_client_auth` on `*:8080` | mutual TLS from the lab CA, client-cert auth with a read-only role; verified that plaintext and unauthorized clients are refused | `probe-gnmi-2026-11-29/{plaintext-before-tls,after-tls-negative}.txt` | IMPLEMENTED (F) |
+| T23 | Credential leakage via launcher logs | vrnetlab writes the node password into `docker logs`; sshd accepts the default password | key-only SSH transport after bootstrap; credentials file 0600; docker logs readable only by the docker group (AR1); rotate the default password | probe evidence (values withheld) | PARTIAL (rotation not automated) |
 | T21 | AI agent overreach | Claude Code running destructive commands | permission policy (deny destructive git, prune, firewall), hooks, approvals for privileged actions; never `--dangerously-skip-permissions` | `.claude/settings.json` (proposed) | PLANNED (awaiting user review) |
 
 ## Accepted risks (lab scope)

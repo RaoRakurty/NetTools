@@ -1,0 +1,25 @@
+# Exploratory Slice F probe (NOT generated from intent): one sonic-vm node from
+# the same SONiC build as docker-sonic-vs (202511, build 1290417) plus one
+# alpine host wired to eth1/eth2 to observe the front-panel mapping.
+# CPU-capped so it cannot starve the netops360-full lab (9 s BGP hold timers).
+name: netops360-probe-gnmi
+mgmt:
+  network: netops360-probe-mgmt
+  ipv4-subnet: 172.30.99.0/24
+topology:
+  nodes:
+    vm1:
+      kind: sonic-vm
+      image: vrnetlab/sonic_sonic-vs:202511-1290417
+      mgmt-ipv4: 172.30.99.11
+      cpu: 1.5
+      env:
+        QEMU_SMP: "2"
+        QEMU_MEMORY: "4096"
+    phost:
+      kind: linux
+      image: alpine:3.22
+      mgmt-ipv4: 172.30.99.31
+  links:
+    - endpoints: ["vm1:eth1", "phost:eth1"]
+    - endpoints: ["vm1:eth2", "phost:eth2"]

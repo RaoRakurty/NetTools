@@ -1,0 +1,81 @@
+{
+  "escalated_after_s": 93.907,
+  "fault_injected_utc": "2026-11-29T08:18:11.128Z",
+  "phases": [
+    {
+      "phase": "prechecks",
+      "t_s": 0.0
+    },
+    {
+      "phase": "action",
+      "t_s": 16.144
+    },
+    {
+      "phase": "restore",
+      "t_s": 110.625
+    },
+    {
+      "phase": "postconditions",
+      "t_s": 129.008
+    },
+    {
+      "phase": "evaluate",
+      "t_s": 146.557
+    }
+  ],
+  "pipeline_at_escalation": {
+    "action": null,
+    "alerts": [
+      [
+        "NetOpsInterfaceDownUnexpected",
+        "firing"
+      ],
+      [
+        "NetOpsInterfaceDownUnexpected",
+        "firing"
+      ],
+      [
+        "NetOpsBgpNeighborDown",
+        "firing"
+      ],
+      [
+        "NetOpsBgpNeighborDown",
+        "firing"
+      ]
+    ],
+    "cause": "LINK_FAILURE",
+    "closed_at": null,
+    "correlation_key": "link:spine2-leaf3",
+    "created_at": "2026-11-29T08:19:22.511Z",
+    "first_alert_starts_at": "2026-11-29T08:19:07.384000Z",
+    "incident_id": "5c28d56e7f9942df9239455f9159e836",
+    "plan_id": null,
+    "resolved_at": null,
+    "state": "ESCALATED",
+    "transitions": [
+      [
+        "OPEN",
+        "2026-11-29T08:19:22.511Z"
+      ],
+      [
+        "DIAGNOSING",
+        "2026-11-29T08:19:43.800Z"
+      ],
+      [
+        "ESCALATED",
+        "2026-11-29T08:19:45.035Z"
+      ]
+    ]
+  },
+  "timeline": {
+    "alert_firing_s": 56.256,
+    "approved_s": null,
+    "execute_requested_s": null,
+    "incident_closed_s": null,
+    "incident_created_s": 71.383,
+    "incident_resolved_s": null,
+    "job_running_s": null,
+    "job_succeeded_s": null,
+    "plan_proposed_s": null
+  }
+}

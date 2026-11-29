@@ -68,6 +68,13 @@ class DeviceModel(_Derived):
     originated_prefixes: list[IPv4Network]
     # Fabric-wide BGP timers (keepalive, hold) in seconds; None = FRR defaults.
     bgp_timers: tuple[int, int] | None = None
+    # Effective Containerlab kind: platform.switch_kind unless the environment
+    # overrides it (platform_overrides), "linux" for hosts.
+    platform_kind: str = "sonic-vs"
+
+    @property
+    def platform_overridden(self) -> bool:
+        return self.role.is_switch and self.platform_kind != "sonic-vs"
 
 
 class LinkModel(_Derived):
@@ -112,6 +119,15 @@ def link_kind(devices: Mapping[str, Device], link: Link) -> LinkKind | None:
     if a.role is Role.LEAF and z.role is Role.HOST:
         return "host"
     return None
+
+
+def effective_platform_kind(bundle: IntentBundle, env: str, device: Device) -> str:
+    """Containerlab kind of ``device`` in ``env`` (override, else the fabric default)."""
+    if not device.role.is_switch:
+        return bundle.fabric.platform.host_kind
+    environment = bundle.environments.get(env)
+    override = environment.platform_overrides.get(device.name) if environment else None
+    return override or bundle.fabric.platform.switch_kind
 
 
 def fabric_link_ips(prefix: IPv4Network) -> tuple[IPv4Address, IPv4Address]:
@@ -301,6 +317,7 @@ def build_environment(bundle: IntentBundle, env: str) -> EnvironmentModel:
                 if fabric.bgp.timers is not None and dev.asn is not None
                 else None
             ),
+            platform_kind=effective_platform_kind(bundle, env, dev),
         )
     return EnvironmentModel(
         name=env,

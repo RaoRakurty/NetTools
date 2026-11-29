@@ -27,6 +27,7 @@ from netops360.validation.live import (
     ping_pair,
 )
 
+UNCHANGED_KEYS = ("services", "bgp", "interfaces", "routes")
 _METRIC_RE = re.compile(r"^(netops_[a-z_]+)\{([^}]*)\} ([0-9.eE+-]+)$")
 
 
@@ -87,11 +88,15 @@ def compare(
     *,
     config_may_change: set[str],
     hold_may_change: set[str],
+    unchanged_keys: tuple[str, ...] = UNCHANGED_KEYS,
 ) -> list[CheckResult]:
+    """``unchanged_keys``: state that must be identical before/after. A remediation
+    starts from a degraded fabric, so it compares only ``services`` here and proves
+    BGP/interfaces/routes against intent with the full suite instead."""
     out: list[CheckResult] = []
     for name in sorted(set(before["switches"]) | set(after["switches"])):
         b, a = before["switches"].get(name, {}), after["switches"].get(name, {})
-        for key in ("services", "bgp", "interfaces", "routes"):
+        for key in unchanged_keys:
             same = b.get(key) == a.get(key)
             out.append(
                 CheckResult(

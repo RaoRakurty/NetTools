@@ -1,0 +1,170 @@
+{
+  "fault_injected_utc": "2026-11-29T08:05:46.790Z",
+  "forced_restore": false,
+  "intent_restored_after_s": 153.203,
+  "phases": [
+    {
+      "phase": "prechecks",
+      "t_s": 0.0
+    },
+    {
+      "phase": "action",
+      "t_s": 16.257
+    },
+    {
+      "phase": "restore",
+      "t_s": 233.705
+    },
+    {
+      "phase": "postconditions",
+      "t_s": 233.902
+    },
+    {
+      "phase": "evaluate",
+      "t_s": 250.566
+    }
+  ],
+  "pipeline": {
+    "action": "restore-port-admin-state",
+    "alerts": [
+      [
+        "NetOpsBgpNeighborDown",
+        "resolved"
+      ],
+      [
+        "NetOpsInterfaceDownUnexpected",
+        "resolved"
+      ],
+      [
+        "NetOpsInterfaceDownUnexpected",
+        "resolved"
+      ],
+      [
+        "NetOpsBgpNeighborDown",
+        "resolved"
+      ],
+      [
+        "NetOpsValidationFailure",
+        "resolved"
+      ],
+      [
+        "NetOpsConfigDrift",
+        "resolved"
+      ],
+      [
+        "NetOpsValidationFailure",
+        "resolved"
+      ],
+      [
+        "NetOpsValidationFailure",
+        "resolved"
+      ],
+      [
+        "NetOpsValidationFailure",
+        "resolved"
+      ],
+      [
+        "NetOpsValidationFailure",
+        "resolved"
+      ]
+    ],
+    "approval_id": "f2491314a93c40789af4876a45e49d8d",
+    "approved_at": "2026-11-29T08:07:32.084Z",
+    "cause": "CONFIG_DRIFT",
+    "closed_at": "2026-11-29T08:09:22.546Z",
+    "correlation_key": "link:spine1-leaf1",
+    "created_at": "2026-11-29T08:06:52.496Z",
+    "execute_requested_at": "2026-11-29T08:07:54.073Z",
+    "first_alert_starts_at": "2026-11-29T08:06:37.384000Z",
+    "incident_id": "7b92bdcd5a2c466da449eb340a24584d",
+    "job_evidence": "/home/rao/projects/NetTools/artifacts/evidence/20261129T080754Z-4024608400f642049607bbff9ba8b564",
+    "job_id": "4024608400f642049607bbff9ba8b564",
+    "job_state": "SUCCEEDED",
+    "job_transitions": [
+      [
+        "CREATED",
+        "2026-11-29T08:07:15.822Z"
+      ],
+      [
+        "PLANNED",
+        "2026-11-29T08:07:15.822Z"
+      ],
+      [
+        "WAITING_APPROVAL",
+        "2026-11-29T08:07:15.823Z"
+      ],
+      [
+        "APPROVED",
+        "2026-11-29T08:07:32.085Z"
+      ],
+      [
+        "ACQUIRING_LOCKS",
+        "2026-11-29T08:07:54.855Z"
+      ],
+      [
+        "PRECHECKING",
+        "2026-11-29T08:07:54.895Z"
+      ],
+      [
+        "RUNNING",
+        "2026-11-29T08:08:14.748Z"
+      ],
+      [
+        "VALIDATING",
+        "2026-11-29T08:08:38.976Z"
+      ],
+      [
+        "SUCCEEDED",
+        "2026-11-29T08:09:20.661Z"
+      ]
+    ],
+    "plan_id": "26cb7ccc800c429cbf7e067dccdb91a9",
+    "resolved_at": "2026-11-29T08:09:22.112Z",
+    "state": "CLOSED",
+    "transitions": [
+      [
+        "OPEN",
+        "2026-11-29T08:06:52.496Z"
+      ],
+      [
+        "DIAGNOSING",
+        "2026-11-29T08:07:12.862Z"
+      ],
+      [
+        "REMEDIATION_PROPOSED",
+        "2026-11-29T08:07:15.859Z"
+      ],
+      [
+        "AWAITING_APPROVAL",
+        "2026-11-29T08:07:15.859Z"
+      ],
+      [
+        "REMEDIATING",
+        "2026-11-29T08:07:54.112Z"
+      ],
+      [
+        "VALIDATING",
+        "2026-11-29T08:08:39.001Z"
+      ],
+      [
+        "RESOLVED",
+        "2026-11-29T08:09:22.112Z"
+      ],
+      [
+        "CLOSED",
+        "2026-11-29T08:09:22.546Z"
+      ]
+    ]
+  },
+  "timeline": {
+    "alert_firing_s": 50.594,
+    "approved_s": 105.294,
+    "execute_requested_s": 127.283,
+    "incident_closed_s": 215.756,
+    "incident_created_s": 65.706,
+    "incident_resolved_s": 215.322,
+    "job_running_s": 147.958,
+    "job_succeeded_s": 213.871,
+    "plan_proposed_s": 89.069
+  }
+}

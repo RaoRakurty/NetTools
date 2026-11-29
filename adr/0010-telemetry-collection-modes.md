@@ -1,6 +1,6 @@
 # ADR-0010: Telemetry collection modes
 
-- **Status:** Accepted for polling (Slice E, live-verified); gNMI streaming BLOCKED on sonic-vs
+- **Status:** Accepted. Polling is live-verified on sonic-vs (Slice E). gNMI streaming is live-verified on a standalone sonic-vm of the same build (Slice F); it is impossible on sonic-vs
 - **Date:** 2026-11-29
 
 ## Context
@@ -30,6 +30,18 @@ Slice E live runs:
 - Grafana `/api/ds/query` returned 12.
 - Stale-telemetry drill: ExporterDown fired at +36 s and TelemetryStale at +81 s, resolving 9 s after restart.
 - BGP-down and interface-down alerts fired during the Slice C uplink-failure scenario.
+
+## gNMI outcome (Slice F, 2026-11-29)
+- On `vrnetlab/sonic_sonic-vs:202511-1290417`, gNMI is enabled by default. It **listens in plaintext with no authentication on `*:8080`**: a Capabilities call and an APPL_DB Get succeeded from the host before TLS was configured.
+- We configure mutual TLS from a lab CA (`netops pki`), plus `GNMI|gnmi client_auth=true user_auth=cert` and `GNMI_CLIENT_CERT|netops360-collector` with role `gnmi_readonly`. After that, plaintext, no-client-cert, skip-verify and unregistered-CN clients are all refused.
+- **Verified:**
+  - ON_CHANGE on APPL_DB/STATE_DB `PORT_TABLE/Ethernet0`.
+  - SAMPLE on COUNTERS_DB `COUNTERS/Ethernet*` (2 s).
+  - sync_response at 0.06 s.
+  - A real update 0.43 s after `config interface shutdown`.
+  - Reconnect and resync 5.5 s after the gNMI service restarts.
+- **Not verified:** wildcard `PORT_TABLE/Ethernet*` on APPL_DB returned empty. sonic-gnmi ignored `heartbeat_interval`, so Prometheus export of slowly changing state uses SAMPLE, with gnmic `expiration` set.
+- Evidence: `artifacts/evidence/probe-gnmi-2026-11-29/` (gate bundle `bundles/20261129T080013Z-2853a961fb31`).
 
 ## Revisit triggers
 A sonic-vm node is added (Slice F); FLEX_COUNTER enabled through intent; hardware.

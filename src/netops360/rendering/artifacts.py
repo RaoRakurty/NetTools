@@ -12,7 +12,8 @@ from jinja2 import Environment, StrictUndefined
 
 from netops360 import __version__
 from netops360.domain.derive import DeviceModel, EnvironmentModel, build_expectations
-from netops360.domain.models import PolicyIntent, Role, TelemetryIntent
+from netops360.domain.models import PORT_TOKEN, PolicyIntent, Role, TelemetryIntent
+from netops360.domain.ports import sonic_port_index
 from netops360.rendering.frr import render_frr
 from netops360.rendering.serialize import dump_json, dump_yaml
 
@@ -97,12 +98,34 @@ def host_exec_commands(host: DeviceModel) -> list[str]:
     ]
 
 
+def _vm_node(model: EnvironmentModel) -> dict[str, Any]:
+    """Containerlab node fields for a ``sonic-vm`` (vrnetlab) switch.
+
+    OBSERVED on the Slice F probe (Containerlab 0.83.0, vrnetlab a1317788):
+    the node field is ``cpu`` (``cpus`` does not exist in 0.83), vrnetlab reads
+    QEMU_SMP/QEMU_MEMORY from the env, and the front-panel mapping is the same
+    as sonic-vs (eth1 -> Ethernet0, eth2 -> Ethernet4).
+    """
+    p = model.platform
+    if p.switch_vm_image is None or p.switch_vm_resources is None:
+        raise ValueError("sonic-vm override without platform.switch_vm_*; validate intent first")
+    res = p.switch_vm_resources
+    return {
+        "kind": "sonic-vm",
+        "image": p.switch_vm_image,
+        "cpu": res.cpu_limit,
+        "env": {"QEMU_SMP": str(res.qemu_smp), "QEMU_MEMORY": str(res.qemu_memory_mb)},
+    }
+
+
 def render_containerlab(model: EnvironmentModel, digest: str) -> bytes:
     p = model.platform
     nodes: dict[str, Any] = {}
     for dev in model.devices.values():
         node: dict[str, Any] = {"mgmt-ipv4": str(dev.mgmt_ipv4)}
-        if dev.role.is_switch:
+        if dev.role.is_switch and dev.platform_kind == "sonic-vm":
+            node.update(_vm_node(model))
+        elif dev.role.is_switch:
             node.update(kind=p.switch_kind, image=p.switch_image)
         else:
             node.update(kind=p.host_kind, image=p.host_image, exec=host_exec_commands(dev))
@@ -120,6 +143,14 @@ def render_containerlab(model: EnvironmentModel, digest: str) -> bytes:
         "topology": {"nodes": nodes, "links": links},
     }
     header = _TOPOLOGY_HEADER.render(**_header_context(model, digest))
+    vm_nodes = sorted(d.name for d in model.devices.values() if d.platform_overridden)
+    if vm_nodes:
+        header += (
+            f"# sonic-vm nodes: {', '.join(vm_nodes)} -- image {p.switch_vm_image} "
+            f"(local image id: {p.switch_vm_image_id or 'not pinned yet'}). Login and\n"
+            "# commands go over SSH to the mgmt IP (docker exec reaches the vrnetlab\n"
+            "# launcher, not SONiC). Same SONiC build as the sonic-vs image.\n"
+        )
     return dump_yaml(topology, header=header)
 
 
@@ -149,7 +180,13 @@ def render_config_db(dev: DeviceModel) -> bytes:
 
 def render_ansible_inventory(model: EnvironmentModel, digest: str) -> bytes:
     def hosts(role: Role) -> dict[str, Any]:
-        return {d.name: {"ansible_host": str(d.mgmt_ipv4)} for d in model.by_role(role)}
+        out: dict[str, Any] = {}
+        for d in model.by_role(role):
+            hostvars: dict[str, Any] = {"ansible_host": str(d.mgmt_ipv4)}
+            if d.platform_overridden:
+                hostvars["netops360_platform"] = d.platform_kind
+            out[d.name] = hostvars
+        return out
 
     switch_vars = {
         # ADR-0005 option 2: Ansible only orchestrates; every task runs on the
@@ -197,6 +234,110 @@ def render_prometheus_targets(model: EnvironmentModel, telemetry: TelemetryInten
     return dump_json(groups)
 
 
+def expand_port_paths(paths: list[str], ports: list[str]) -> list[str]:
+    """Expand the ``{port}`` token once per port (paths without it pass through)."""
+    out: list[str] = []
+    for path in paths:
+        if PORT_TOKEN in path:
+            out += [path.replace(PORT_TOKEN, port) for port in ports]
+        else:
+            out.append(path)
+    return list(dict.fromkeys(out))
+
+
+def render_gnmic(model: EnvironmentModel, telemetry: TelemetryIntent, digest: str) -> bytes | None:
+    """gnmic collector config for the environment's gNMI targets (None if it has none).
+
+    TLS paths are relative to the repository root (``netops pki``); the
+    Prometheus output sets ``expiration`` so series of a dead target disappear.
+    """
+    gnmi = telemetry.gnmi
+    if gnmi is None or not gnmi.targets.get(model.name):
+        return None
+    targets = {
+        name: {
+            "address": f"{model.devices[name].mgmt_ipv4}:{gnmi.port}",
+            "tls-ca": "secrets/pki/ca/ca.crt",
+            "tls-cert": f"secrets/pki/clients/{gnmi.client_cert_cn}/client.crt",
+            "tls-key": f"secrets/pki/clients/{gnmi.client_cert_cn}/client.key",
+            "subscriptions": [s.name for s in gnmi.subscriptions],
+        }
+        for name in sorted(gnmi.targets[model.name])
+    }
+    ports = sorted(
+        {i.port for name in gnmi.targets[model.name] for i in model.devices[name].interfaces},
+        key=sonic_port_index,
+    )
+    subscriptions: dict[str, Any] = {}
+    for sub in gnmi.subscriptions:
+        entry: dict[str, Any] = {
+            "target": sub.target,
+            "paths": expand_port_paths(sub.paths, ports),
+            "mode": "stream",
+            "stream-mode": sub.mode.replace("_", "-"),
+            "encoding": "json_ietf",
+        }
+        if sub.sample_interval_seconds is not None:
+            entry["sample-interval"] = f"{sub.sample_interval_seconds}s"
+        subscriptions[sub.name] = entry
+    col = gnmi.collector
+    config = {
+        "log": True,
+        "retry": "10s",
+        "timeout": "10s",
+        "targets": targets,
+        "subscriptions": subscriptions,
+        "outputs": {
+            "prometheus": {
+                "type": "prometheus",
+                "listen": f"{col.listen}:{col.port}",
+                "path": "/metrics",
+                "metric-prefix": "netops_gnmi",
+                "append-subscription-name": True,
+                "expiration": f"{col.expiration_seconds}s",
+                "export-timestamps": True,
+                # Observed: true turns every APPL_DB value (all strings) into labels
+                # and drops the series; false parses numeric strings.
+                "strings-as-labels": False,
+                "event-processors": ["status-to-number"],
+            }
+        },
+        "processors": {
+            # APPL_DB status fields are strings; map them to 1/0 for Prometheus.
+            "status-to-number": {
+                "event-strings": {
+                    "value-names": ["oper_status$", "admin_status$"],
+                    "transforms": [
+                        {"replace": {"apply-on": "value", "old": "^up$", "new": "1"}},
+                        {"replace": {"apply-on": "value", "old": "^down$", "new": "0"}},
+                    ],
+                }
+            }
+        },
+    }
+    header = (
+        f"# GENERATED by {GENERATOR} from intent/ -- DO NOT EDIT.\n"
+        f"# environment: {model.name}\n# intent-sha256: {digest}\n"
+        "# gNMI paths below were VERIFIED on sonic-vm 202511 build 1290417\n"
+        "# (artifacts/evidence/probe-gnmi-2026-11-29/). Mutual TLS, cert user auth.\n"
+    )
+    return dump_yaml(config, header=header)
+
+
+def _vm_readme(model: EnvironmentModel) -> str:
+    vm = sorted(d.name for d in model.devices.values() if d.platform_overridden)
+    if not vm:
+        return ""
+    return (
+        f"\nsonic-vm nodes in this environment: {', '.join(vm)}\n"
+        "  The full SONiC VM image RUNS bgpcfgd (observed, Slice F probe). Before the\n"
+        "  first FRR apply, DEVICE_METADATA|localhost docker_routing_config_mode must be\n"
+        "  split-unified so netops360 stays the single FRR writer (ADR-0007), and the\n"
+        "  factory BGP config (bgp_asn 65100) must be replaced. Commands reach these\n"
+        "  nodes over SSH (SSHTransport), not docker exec.\n"
+    )
+
+
 # --------------------------------------------------------------------------- bundle
 
 
@@ -216,15 +357,22 @@ def render_all(
     """Every artifact except manifest.json, keyed by POSIX relative path."""
     files: dict[str, bytes] = {
         "containerlab/topology.clab.yml": render_containerlab(model, digest),
-        "sonic/README.txt": _SONIC_README.render(
-            generator=GENERATOR, env=model.name, digest=digest
+        "sonic/README.txt": (
+            _SONIC_README.render(generator=GENERATOR, env=model.name, digest=digest)
+            + _vm_readme(model)
         ).encode("utf-8"),
         "ansible/inventory.yml": render_ansible_inventory(model, digest),
         "validation/expectations.json": dump_json(build_expectations(model)),
         "telemetry/prometheus_targets.json": render_prometheus_targets(model, telemetry),
     }
+    gnmic = render_gnmic(model, telemetry, digest)
+    if gnmic is not None:
+        files["telemetry/gnmic.yml"] = gnmic
     for name, dev in model.devices.items():
-        files[f"model/{name}.json"] = dump_json(dev.model_dump(mode="json"))
+        # platform_kind is only written for overridden devices, so artifacts of
+        # environments without overrides stay byte-identical to pre-Slice-F output.
+        exclude = None if dev.platform_overridden else {"platform_kind"}
+        files[f"model/{name}.json"] = dump_json(dev.model_dump(mode="json", exclude=exclude))
         if dev.role.is_switch:
             files[f"sonic/{name}/config_db.base.json"] = render_config_db(dev)
             files[f"sonic/{name}/frr.conf"] = render_frr(

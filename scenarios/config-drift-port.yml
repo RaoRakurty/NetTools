@@ -1,0 +1,60 @@
+# Slice G fault scenario: out-of-band CONFIG_DB drift that the incident/remediation
+# pipeline must repair. DISRUPTIVE (one leaf uplink down). Disabled by default; never
+# run in CI. Requires --i-understand-this-is-disruptive (or NETOPS360_ALLOW_FAULTS=1).
+#
+# The scenario does NOT restore the port itself on the happy path: it hands the fault
+# off to Alertmanager -> webhook -> incident -> diagnosis -> remediation plan ->
+# approval -> worker (restore-port-admin-state) and only watches. Its finally-restore
+# force-restores (and the run FAILS, with evidence) if the pipeline has not restored
+# the port within limits.handoff_timeout_s, or on abort / Ctrl-C.
+name: config-drift-port
+implementation: config-drift-port
+description: >-
+  Out-of-band 'config interface shutdown' of the {leaf} port facing {spine} (running
+  CONFIG_DB only, intent says admin up). Expect NetOpsInterfaceDownUnexpected and
+  NetOpsBgpNeighborDown (and NetOpsConfigDrift if it lasts > 2 min) -> one incident for
+  link {spine}-{leaf} -> CONFIG_DRIFT -> restore-port-admin-state plan -> approval ->
+  execution by the worker -> validated -> RESOLVED -> alerts resolve -> CLOSED.
+disruptive: true
+environments: [full]
+params:
+  leaf:
+    description: leaf whose uplink port is shut out of band
+    role: leaf
+  spine:
+    description: spine at the far end of that uplink
+    role: spine
+blast_radius:
+  devices: ["{leaf}", "{spine}"]
+  links: ["{spine}-{leaf}"]
+  traffic: >-
+    flows hashed onto {spine} via {leaf} move to the other spine (ECMP); no host loses
+    reachability (the other uplink stays up)
+prechecks:
+  - id: fabric-healthy
+    description: all BGP views Established, nominal routes/ECMP everywhere, all host pairs ping
+  - id: leaf-two-uplinks-established
+    description: "{leaf} has exactly 2 uplinks and both sessions are Established"
+  - id: target-ports-admin-up
+    description: the port to shut is admin up in CONFIG_DB
+  - id: no-open-incident-on-leaf
+    description: no non-CLOSED incident already involves {leaf} (clean attribution)
+action: "config interface shutdown <{leaf} port facing {spine}>; then hand off to remediation"
+expected:
+  - alerts fire and are ingested (webhook), one incident is opened for link {spine}-{leaf}
+  - diagnosis CONFIG_DRIFT, allowlisted action restore-port-admin-state on {leaf}
+  - after approval the worker restores admin_status=up via GCU (fenced, validated)
+  - incident RESOLVED with job evidence, CLOSED once its alerts resolve
+restore: >-
+  only if the pipeline did not restore within the hand-off timeout (or on abort):
+  config interface startup <same port>; verify admin up, sessions, routes/ECMP, pings,
+  running == intended == saved
+abort_conditions:
+  - any precheck fails (nothing is changed)
+  - the shutdown command fails or the port is not admin down afterwards
+  - the pipeline does not restore the port within limits.handoff_timeout_s
+  - operator interrupt (Ctrl-C) -- restore still runs
+limits:
+  handoff_timeout_s: 900
+  handoff_poll_s: 2
+  recovery_timeout_s: 300

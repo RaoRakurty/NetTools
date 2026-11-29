@@ -1,0 +1,40 @@
+{
+  "cert_dir": "/etc/sonic/gnmi",
+  "files": [
+    "/etc/sonic/gnmi/ca.cer",
+    "/etc/sonic/gnmi/server.cer",
+    "/etc/sonic/gnmi/server.key"
+  ],
+  "gcu_apply": "Patch Applier: localhost: verifying patch updates are reflected on ConfigDB. | Patch Applier: localhost patch application completed. | Patch applied successfully.",
+  "gcu_dry_run": "Patch Applier: localhost: verifying patch updates are reflected on ConfigDB. | Patch Applier: localhost patch application completed. | Patch applied successfully.",
+  "patch": [
+    {
+      "op": "add",
+      "path": "/GNMI",
+      "value": {
+        "certs": {
+          "ca_crt": "/etc/sonic/gnmi/ca.cer",
+          "server_crt": "/etc/sonic/gnmi/server.cer",
+          "server_key": "/etc/sonic/gnmi/server.key"
+        },
+        "gnmi": {
+          "client_auth": "true",
+          "log_level": "2",
+          "port": "8080",
+          "user_auth": "cert"
+        }
+      }
+    },
+    {
+      "op": "add",
+      "path": "/GNMI_CLIENT_CERT",
+      "value": {
+        "netops360-collector": {
+          "role": [
+            "gnmi_readonly"
+          ]
+        }
+      }
+    }
+  ]
+}

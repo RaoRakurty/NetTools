@@ -1,0 +1,32 @@
+{
+  "source": "172.30.99.11:8080",
+  "subscription-name": "default-1795937982",
+  "timestamp": 1795937981610627851,
+  "time": "2026-11-29T07:39:41.610627851Z",
+  "target": "APPL_DB",
+  "updates": [
+    {
+      "Path": "PORT_TABLE/Ethernet0",
+      "values": {
+        "PORT_TABLE/Ethernet0": {
+          "admin_status": "up",
+          "alias": "fortyGigE0/0",
+          "description": "",
+          "dhcp_rate_limit": "300",
+          "flap_count": "1",
+          "index": "0",
+          "lanes": "25,26,27,28",
+          "last_up_time": "Sun Nov 29 07:35:38 2026",
+          "mtu": "9100",
+          "oper_status": "up",
+          "speed": "40000"
+        }
+      }
+    }
+  ]
+}
+{
+  "sync-response": true
+}
+
+received signal 'terminated'. terminating...

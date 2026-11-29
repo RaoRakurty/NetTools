@@ -1,0 +1,211 @@
+{
+  "approval_requirement": "single-approver",
+  "blast_radius": {
+    "action": "restore-port-admin-state",
+    "devices": [
+      "leaf1"
+    ],
+    "link": null,
+    "max_concurrent_actions": 1,
+    "peer_device": null,
+    "ports": [
+      "Ethernet0"
+    ],
+    "scope": "one device, one CONFIG_DB field per drifted port (admin up adds a path back; it never removes one)",
+    "traffic": "one device, one CONFIG_DB field per drifted port (admin up adds a path back; it never removes one)"
+  },
+  "created_at": "2026-11-29T08:07:14.099Z",
+  "creator": "netops-worker",
+  "current_state_snapshot_digest": "a12e31f026fc178d051e7819b84295cdfe51ad92808d7898450a3a99df9df87b",
+  "device_snapshot_digests": {
+    "leaf1": "a31cb40a5509fadeee4e6a37adf6479f85ace567a2e5a0f0ed95d8a4f7d14ba2"
+  },
+  "diff": {
+    "leaf1": {
+      "config_db_patch": [
+        {
+          "op": "replace",
+          "path": "/PORT/Ethernet0/admin_status",
+          "value": "up"
+        }
+      ],
+      "frr_delta": [],
+      "unsaved": []
+    }
+  },
+  "diff_digest": "c0aa6fa4cced82ea175efd484b01ec478a79f873227d9f7cc626df1cf0046587",
+  "digest": "a779106947c1b914bd0f3338036b58762dcab0ac9171e30b8bc588c0afdbcbb5",
+  "environment": "full",
+  "expires_at": "2026-11-29T08:37:14.099Z",
+  "generated_manifest_sha256": "08acf5d6f8022f5372880e4c82a2fb198dde5ecb45ba1ccff2bcec4655044ff6",
+  "git_dirty": true,
+  "git_sha": "0527d72772d3d23a894008840d2d4bc6408fa7db",
+  "intent_sha256": "cf75e58d9be30dc909bee7f4b7bbab85dcf8012f9a36a2b1622b0a9b9d1a4f30",
+  "operations": [
+    {
+      "detail": {
+        "path": "backups/26cb7ccc800c429cbf7e067dccdb91a9/leaf1"
+      },
+      "device": "leaf1",
+      "disruptive": false,
+      "kind": "backup",
+      "seq": 1,
+      "stage": "remediation"
+    },
+    {
+      "detail": {
+        "name": "netops360-26cb7ccc800c"
+      },
+      "device": "leaf1",
+      "disruptive": false,
+      "kind": "checkpoint",
+      "seq": 2,
+      "stage": "remediation"
+    },
+    {
+      "detail": {
+        "action": "restore-port-admin-state",
+        "ops": 1,
+        "ports": [
+          "Ethernet0"
+        ]
+      },
+      "device": "leaf1",
+      "disruptive": false,
+      "kind": "gcu-apply",
+      "seq": 3,
+      "stage": "remediation"
+    },
+    {
+      "detail": {},
+      "device": "leaf1",
+      "disruptive": false,
+      "kind": "postcheck",
+      "seq": 4,
+      "stage": "remediation"
+    },
+    {
+      "detail": {
+        "checks": [
+          "bgp-all",
+          "routes-ecmp-leaves",
+          "host-pings"
+        ]
+      },
+      "device": "",
+      "disruptive": false,
+      "kind": "stage-gate",
+      "seq": 5,
+      "stage": "remediation"
+    }
+  ],
+  "plan_id": "26cb7ccc800c429cbf7e067dccdb91a9",
+  "precheck_result_digest": "c4555d80683a0ba7faabc75fede4c4a392e15b02f88d9360408ff3614f52fc75",
+  "prechecks": [
+    {
+      "check": "sonic-identity",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "single-bgp-owner",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "gcu-available",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "ready-for-writes",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "services-running",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "frr-owned-constructs-parseable",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "not-held-for-recovery",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "fault-present:port-admin-down",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "intent-wants-port-up",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "diff-within-action-scope",
+      "device": "leaf1",
+      "passed": true
+    }
+  ],
+  "recovery_strategy": {
+    "backup": "backups/<plan_id>/<device>/ before the first write (CONFIG_DB, startup config, FRR running/saved config, version, BGP state, digests)",
+    "config_db": "GCU 'config rollback netops360-26cb7ccc800c' (checkpoint per plan)",
+    "frr": "compensating vtysh delta from current owned constructs back to the backup",
+    "never": "config reload is not a rollback; no Redis writes",
+    "on_failure": "RECOVERY_REQUIRED: device locks held; no automatic retry; operator recovers (redeploy node + re-apply intent) and resolves",
+    "remediation": "a failed postcondition rolls back (GCU checkpoint / FRR compensating delta) or goes RECOVERY_REQUIRED; the incident is ESCALATED; nothing is retried",
+    "sessions": "sessions reset during apply are reset again, one at a time",
+    "validation": "rollback succeeds only after config, services, BGP, routes/ECMP and host reachability validate"
+  },
+  "remediation": {
+    "action": "restore-port-admin-state",
+    "auto": false,
+    "cause": "CONFIG_DRIFT",
+    "diagnosis_id": 1,
+    "incident_id": "7b92bdcd5a2c466da449eb340a24584d",
+    "params": {
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/PORT/Ethernet0/admin_status",
+          "value": "up"
+        }
+      ],
+      "ports": [
+        "Ethernet0"
+      ]
+    },
+    "postconditions": [
+      "GCU postcondition: no remaining managed-scope patch",
+      "device postcheck: interfaces up, all sessions Established, routes/ECMP, running == intended, negotiated hold",
+      "fabric stage gate and full non-disruptive validation suite"
+    ],
+    "preconditions": [
+      "fault still present: the port(s) are admin down in running CONFIG_DB",
+      "intent wants the port(s) admin up",
+      "the whole managed-scope diff is exactly the planned PORT admin_status patch",
+      "no owned-FRR drift on the device",
+      "platform prechecks (identity, single BGP owner, GCU, readiness, services)",
+      "device not held for recovery; no maintenance window"
+    ],
+    "target_device": "leaf1"
+  },
+  "risk": "low",
+  "stages": [
+    {
+      "devices": [
+        "leaf1"
+      ],
+      "name": "remediation"
+    }
+  ],
+  "targets": [
+    "leaf1"
+  ]
+}

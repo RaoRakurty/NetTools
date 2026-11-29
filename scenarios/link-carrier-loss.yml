@@ -1,0 +1,51 @@
+# Slice G fault scenario: physical-style link loss that automation must NOT fix.
+# DISRUPTIVE (one leaf uplink loses carrier). Disabled by default; never in CI.
+# The leaf's container-side veth of the link is set down with 'ip link set <ethN> down'
+# inside the lab node's own network namespace (no host networking, CONFIG_DB untouched):
+# both ends stay admin up while oper goes down (observed on sonic-vs 202511). The
+# pipeline must classify LINK_FAILURE and ESCALATE with no plan; the scenario then
+# always restores the carrier itself.
+name: link-carrier-loss
+implementation: link-carrier-loss
+description: >-
+  Carrier loss on link {spine}-{leaf} (admin up both ends, oper down both ends).
+  Expect NetOpsInterfaceDownUnexpected + NetOpsBgpNeighborDown -> incident for the link
+  -> diagnosis LINK_FAILURE -> ESCALATED, no remediation plan, nothing written by
+  NetOps360; then the scenario restores the carrier.
+disruptive: true
+environments: [full]
+params:
+  leaf:
+    description: leaf whose uplink loses carrier
+    role: leaf
+  spine:
+    description: spine at the far end of that uplink
+    role: spine
+blast_radius:
+  devices: ["{leaf}", "{spine}"]
+  links: ["{spine}-{leaf}"]
+  traffic: flows via {spine} move to the other spine (ECMP); no host loses reachability
+prechecks:
+  - id: fabric-healthy
+    description: all BGP views Established, nominal routes/ECMP everywhere, all host pairs ping
+  - id: leaf-two-uplinks-established
+    description: "{leaf} has exactly 2 uplinks and both sessions are Established"
+  - id: target-ports-admin-up
+    description: the leaf port of the link is admin up in CONFIG_DB
+  - id: no-open-incident-on-leaf
+    description: no non-CLOSED incident already involves {leaf}
+action: "ip link set <clab iface of {leaf} port facing {spine}> down (inside the lab node)"
+expected:
+  - alerts fire and are ingested; one incident is opened for link {spine}-{leaf}
+  - diagnosis LINK_FAILURE (admin up both ends, oper down); incident ESCALATED, no plan
+  - no remediation job; NetOps360 writes nothing
+restore: "always: ip link set <iface> up; sessions, routes/ECMP, pings, running == intended == saved"
+abort_conditions:
+  - any precheck fails (nothing is changed)
+  - the carrier change fails or APPL_DB oper status does not follow
+  - the incident is not ESCALATED within limits.handoff_timeout_s
+  - operator interrupt (Ctrl-C) -- restore still runs
+limits:
+  handoff_timeout_s: 600
+  handoff_poll_s: 2
+  recovery_timeout_s: 300

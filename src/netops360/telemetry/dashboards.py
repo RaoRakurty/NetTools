@@ -581,7 +581,8 @@ def automation() -> Builder:
                 "failed",
             ),
         ],
-        desc="Receiver is the planned Slice G API webhook; failures are expected until it exists.",
+        desc="Receiver is the NetOps360 API webhook (Slice G); failures mean the API is down "
+        "or rejected the delivery (see webhook rejections below).",
         unit="ops",
     )
     b.timeseries(
@@ -632,6 +633,85 @@ def automation() -> Builder:
         "Jobs by state",
         [target("sum by (state) (netops_jobs_total)", "{{state}}")],
         desc="Current number of jobs in each state.",
+    )
+    b.text(
+        "Incidents and remediation (Slice G)",
+        "Alertmanager -> `POST /api/v1/alerts/webhook` (role alert-ingest only; dedup on "
+        "fingerprint+status+startsAt; replays recorded, not applied) -> incidents correlated by "
+        "failure domain -> read-only diagnosis -> allowlisted remediation plan -> approval bound "
+        "to the plan digest -> the same fenced worker as change jobs. Alerts never execute "
+        "configuration.",
+    )
+    b.stat(
+        "Open incidents",
+        "sum(netops_incidents_open)",
+        desc="Incidents not yet CLOSED (any state).",
+        thresholds=_thresholds((None, "green"), (1, "orange")),
+        no_value=pending,
+        w=6,
+    )
+    b.stat(
+        "Escalated incidents",
+        'sum(netops_incidents_open{state="ESCALATED"})',
+        desc="Refused causes (link failure, unreachable, unknown, maintenance, telemetry loss) "
+        "or failed remediation: a human must act.",
+        thresholds=_thresholds((None, "green"), (1, "red")),
+        no_value=pending,
+        w=6,
+    )
+    b.stat(
+        "Awaiting approval",
+        'sum(netops_incidents_open{state="AWAITING_APPROVAL"})',
+        desc="Remediation plans waiting for an approval bound to their digest.",
+        thresholds=_thresholds((None, "green"), (1, "yellow")),
+        no_value=pending,
+        w=6,
+    )
+    b.stat(
+        "Webhook rejections (1h)",
+        "sum(increase(netops_webhook_rejected_total[1h]))",
+        desc="Unauthenticated, forbidden, rate-limited, invalid or oversized webhook requests.",
+        thresholds=_thresholds((None, "green"), (1, "yellow")),
+        no_value=pending,
+        w=6,
+    )
+    b.timeseries(
+        "Incidents by state",
+        [target("sum by (state) (netops_incidents_open)", "{{state}}")],
+        desc="Open incidents per lifecycle state (CLOSED excluded).",
+        no_value=pending,
+    )
+    b.timeseries(
+        "Webhook ingestion (5m rate)",
+        [
+            target("rate(netops_webhook_received_total[5m])", "deliveries"),
+            target("rate(netops_webhook_deduplicated_total[5m])", "deduplicated/stale events"),
+            target(
+                "sum by (reason) (rate(netops_webhook_rejected_total[5m]))", "rejected {{reason}}"
+            ),
+        ],
+        desc="Deliveries processed, alert events not applied (duplicate, replay, out of order), "
+        "and rejected requests by reason.",
+        unit="ops",
+        no_value=pending,
+    )
+    b.timeseries(
+        "Remediation attempts",
+        [
+            target(
+                "sum by (action, result) (netops_remediation_attempts_total)",
+                "{{action}} {{result}}",
+            )
+        ],
+        desc="Executed remediation jobs by allowlisted action and job result.",
+        no_value=pending,
+    )
+    b.timeseries(
+        "Alert events by ingest outcome (1h increase)",
+        [target("sum by (outcome) (increase(netops_alert_events_total[1h]))", "{{outcome}}")],
+        desc="new_firing / resolved are applied; duplicate, stale and resolved-without-firing "
+        "are recorded and ignored (documented out-of-order rule).",
+        no_value=pending,
     )
     return b
 

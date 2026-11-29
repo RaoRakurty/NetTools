@@ -25,7 +25,33 @@ def bundle() -> IntentBundle:
 
 
 def test_repo_intent_has_both_environments(bundle: IntentBundle) -> None:
-    assert sorted(bundle.environments) == ["full", "minimal"]
+    assert sorted(bundle.environments) == ["full", "full-gnmi", "minimal"]
+
+
+def test_full_gnmi_env_runs_leaf3_as_sonic_vm(bundle: IntentBundle) -> None:
+    files = render_environment(bundle, "full-gnmi")
+    nodes = yaml.safe_load(files["containerlab/topology.clab.yml"])["topology"]["nodes"]
+    assert nodes["leaf3"]["kind"] == "sonic-vm"
+    assert nodes["leaf3"]["image"] == "vrnetlab/sonic_sonic-vs:202511-1290417"
+    assert nodes["leaf3"]["cpu"] == 1.5
+    assert {n for n, v in nodes.items() if v["kind"] == "sonic-vs"} == {
+        "spine1",
+        "spine2",
+        "leaf1",
+        "leaf2",
+    }
+    full = render_environment(bundle, "full")
+    # same links and addressing as `full`; only leaf3's node definition differs
+    exp, exp_full = (json.loads(f["validation/expectations.json"]) for f in (files, full))
+    assert {**exp, "environment": "full"} == exp_full
+    gnmic = yaml.safe_load(files["telemetry/gnmic.yml"])
+    assert set(gnmic["targets"]) == {"leaf3"}
+    assert gnmi_targets_of(bundle) == {"full-gnmi": ["leaf3"]}
+
+
+def gnmi_targets_of(bundle: IntentBundle) -> dict[str, list[str]]:
+    assert bundle.telemetry.gnmi is not None
+    return {k: list(v) for k, v in bundle.telemetry.gnmi.targets.items()}
 
 
 def test_spec_addressing(bundle: IntentBundle) -> None:

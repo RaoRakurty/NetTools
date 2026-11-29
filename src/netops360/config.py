@@ -40,6 +40,17 @@ class Settings(BaseModel):
     api_body_limit_bytes: int = Field(65536, ge=1024)
     api_token_file: Path = Path("secrets/api_tokens.json")
     telemetry_exporter_url: str | None = None
+    # Slice G: alert ingestion, incidents, remediation
+    webhook_body_limit_bytes: int = Field(262144, ge=1024, le=4194304)
+    webhook_rate_per_s: float = Field(2.0, gt=0)  # token bucket refill per source
+    webhook_burst: int = Field(30, ge=1)  # token bucket capacity per source
+    incident_auto_diagnose: bool = True  # worker diagnoses OPEN incidents (read-only)
+    incident_auto_plan: bool = True  # ...and proposes a plan; execution needs approval
+    incident_settle_s: int = Field(20, ge=0)  # let correlated alerts arrive first
+    diagnosis_lease_s: int = Field(180, ge=10)
+    # Default OFF. When on, allowlisted lab-safe actions get a SYSTEM approval
+    # (immutable plan + approval record, audit-flagged AUTO_REMEDIATION) and are queued.
+    remediation_auto_execute: bool = False
 
     def path(self, p: Path) -> Path:
         return p if p.is_absolute() else self.repo / p

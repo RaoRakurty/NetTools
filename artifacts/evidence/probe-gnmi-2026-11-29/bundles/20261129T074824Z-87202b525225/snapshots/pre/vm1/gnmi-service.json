@@ -1,0 +1,39 @@
+{
+  "GNMI|certs": {},
+  "GNMI|gnmi": {},
+  "container_running": true,
+  "feature": {
+    "auto_restart": "enabled",
+    "delayed": "True",
+    "has_global_scope": "True",
+    "has_per_asic_scope": "False",
+    "high_mem_alert": "disabled",
+    "state": "enabled",
+    "support_syslog_rate_limit": "true"
+  },
+  "listeners": [
+    "*:8080"
+  ],
+  "process": {
+    "allow_no_client_auth": true,
+    "argv": [
+      "-logtostderr",
+      "--noTLS",
+      "--port",
+      "8080",
+      "--allow_no_client_auth",
+      "-v=2",
+      "--threshold",
+      "100",
+      "--idle_conn_duration",
+      "5"
+    ],
+    "ca_crt": null,
+    "client_auth": null,
+    "config_table_name": null,
+    "no_tls_flag": true,
+    "port": 8080,
+    "server_crt": null,
+    "tls": false
+  }
+}

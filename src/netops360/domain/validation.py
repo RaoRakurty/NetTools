@@ -17,13 +17,14 @@ from itertools import combinations
 
 from netops360.domain.derive import (
     derive_sessions,
+    effective_platform_kind,
     endpoint_ips,
     environment_links,
     fabric_link_ips,
     link_kind,
     session_symmetry_problems,
 )
-from netops360.domain.models import Device, IntentBundle, Link, Role
+from netops360.domain.models import GNMI_CAPABLE_KINDS, Device, IntentBundle, Link, Role
 from netops360.domain.policy import evaluate, may_permit_within
 from netops360.domain.ports import sonic_port_index, validate_host_port
 from netops360.errors import PortNameError, Violation
@@ -55,6 +56,9 @@ BGP_NEIGHBOR_MISMATCH = "BGP_NEIGHBOR_MISMATCH"
 TELEMETRY_TARGET_UNKNOWN = "TELEMETRY_TARGET_UNKNOWN"
 TELEMETRY_TARGET_INVALID = "TELEMETRY_TARGET_INVALID"
 TELEMETRY_TARGET_MISSING = "TELEMETRY_TARGET_MISSING"
+PLATFORM_OVERRIDE_INVALID = "PLATFORM_OVERRIDE_INVALID"
+PLATFORM_IMAGE_MISSING = "PLATFORM_IMAGE_MISSING"
+GNMI_TARGET_UNSUPPORTED = "GNMI_TARGET_UNSUPPORTED"
 
 
 def _dupes(names: Iterable[str]) -> list[str]:
@@ -79,6 +83,7 @@ def check_global(bundle: IntentBundle) -> list[Violation]:
     out += _check_gateways(bundle, devices)
     out += _check_policies(bundle, devices)
     out += _check_telemetry_targets(bundle, devices)
+    out += _check_gnmi(bundle, devices)
     return out
 
 
@@ -424,6 +429,104 @@ def _check_telemetry_targets(
     return out
 
 
+def _check_gnmi(bundle: IntentBundle, devices: Mapping[str, Device]) -> list[Violation]:
+    """gNMI targets: known environment, selected switch, gNMI-capable effective platform."""
+    gnmi = bundle.telemetry.gnmi
+    if gnmi is None:
+        return []
+    out: list[Violation] = []
+    loc = "telemetry.yml: gnmi"
+    out += [
+        Violation(DUPLICATE_NAME, f"{loc}.subscriptions", f"name {n!r} is defined more than once")
+        for n in _dupes(s.name for s in gnmi.subscriptions)
+    ]
+    for env, targets in sorted(gnmi.targets.items()):
+        tloc = f"{loc}.targets.{env}"
+        environment = bundle.environments.get(env)
+        if environment is None:
+            out.append(Violation(UNKNOWN_REFERENCE, tloc, f"environment {env!r} is not defined"))
+            continue
+        out += [
+            Violation(DUPLICATE_NAME, tloc, f"target {n!r} is listed more than once")
+            for n in _dupes(targets)
+        ]
+        for name in targets:
+            dev = devices.get(name)
+            if dev is None:
+                out.append(
+                    Violation(
+                        TELEMETRY_TARGET_UNKNOWN,
+                        tloc,
+                        f"target {name!r} is not in the fabric inventory",
+                    )
+                )
+            elif not dev.role.is_switch:
+                out.append(
+                    Violation(
+                        TELEMETRY_TARGET_INVALID,
+                        tloc,
+                        f"target {name!r} is a {dev.role.value}; only switches stream gNMI",
+                    )
+                )
+            elif name not in environment.devices:
+                out.append(
+                    Violation(
+                        UNKNOWN_REFERENCE,
+                        tloc,
+                        f"target {name!r} is not selected in environment {env!r}",
+                    )
+                )
+            else:
+                kind = effective_platform_kind(bundle, env, dev)
+                if kind not in GNMI_CAPABLE_KINDS:
+                    out.append(
+                        Violation(
+                            GNMI_TARGET_UNSUPPORTED,
+                            tloc,
+                            f"target {name!r} runs {kind} in {env!r}, which has no gNMI server "
+                            f"(gNMI-capable kinds: {', '.join(sorted(GNMI_CAPABLE_KINDS))})",
+                        )
+                    )
+    return out
+
+
+def _check_platform_overrides(
+    bundle: IntentBundle, env: str, devices: Mapping[str, Device]
+) -> list[Violation]:
+    environment = bundle.environments[env]
+    loc = f"environments/{env}.yml: platform_overrides"
+    out: list[Violation] = []
+    platform = bundle.fabric.platform
+    for name, kind in sorted(environment.platform_overrides.items()):
+        dev = devices.get(name)
+        if name not in environment.devices or dev is None:
+            out.append(
+                Violation(
+                    PLATFORM_OVERRIDE_INVALID, loc, f"{name!r} is not a device of this environment"
+                )
+            )
+        elif not dev.role.is_switch:
+            out.append(
+                Violation(
+                    PLATFORM_OVERRIDE_INVALID,
+                    loc,
+                    f"{name!r} is a {dev.role.value}; only switches take platform overrides",
+                )
+            )
+        elif kind == "sonic-vm" and (
+            platform.switch_vm_image is None or platform.switch_vm_resources is None
+        ):
+            out.append(
+                Violation(
+                    PLATFORM_IMAGE_MISSING,
+                    loc,
+                    f"{name!r} -> sonic-vm needs platform.switch_vm_image and "
+                    "platform.switch_vm_resources in fabric.yml",
+                )
+            )
+    return out
+
+
 # --------------------------------------------------------------------------- environment
 
 
@@ -443,6 +546,8 @@ def check_environment(bundle: IntentBundle, env: str) -> list[Violation]:
         Violation(UNKNOWN_REFERENCE, loc, f"device {n!r} is not defined in fabric.yml")
         for n in unknown
     ]
+
+    out += _check_platform_overrides(bundle, env, devices)
 
     selected = {n: devices[n] for n in environment.devices if n in devices}
     spines = sorted(n for n, d in selected.items() if d.role is Role.SPINE)

@@ -139,11 +139,43 @@ class Role(StrEnum):
         return self in (Role.SPINE, Role.LEAF)
 
 
+# Switch platform kinds the generator knows how to render. ``sonic-vs`` is the
+# docker-sonic-vs container (primary); ``sonic-vm`` is the full SONiC VM image in
+# vrnetlab (Containerlab kind ``sonic-vm``), used per node through environment
+# ``platform_overrides`` (Slice F: gNMI exists only in the VM image, ADR-0010).
+SwitchKind = Literal["sonic-vs", "sonic-vm"]
+SWITCH_KINDS: tuple[str, ...] = ("sonic-vs", "sonic-vm")
+# Kinds whose image ships a gNMI server (observed: docker-sonic-vs has none,
+# the sonic-vm image of the same build runs sonic-gnmi; evidence
+# artifacts/evidence/probe-gnmi-2026-11-29/).
+GNMI_CAPABLE_KINDS = frozenset({"sonic-vm"})
+
+
+class VmResources(StrictModel):
+    """Per-node VM sizing and the Containerlab CPU cap for ``sonic-vm`` nodes.
+
+    vrnetlab reads QEMU_SMP / QEMU_MEMORY from the node env (defaults 2 / 4096);
+    Containerlab's node ``cpu`` field caps the launcher container (qemu included)
+    so one VM cannot starve the shared lab host (ADR-0002).
+    """
+
+    qemu_smp: Annotated[int, Field(ge=1, le=4)] = 2
+    qemu_memory_mb: Annotated[int, Field(ge=2048, le=16384)] = 4096
+    cpu_limit: Annotated[float, Field(gt=0, le=4)] = 1.5
+
+
 class Platform(StrictModel):
-    # Only sonic-vs is supported now; the port mapping in domain.ports is kind-specific.
+    # The fabric-wide default switch kind stays sonic-vs; the port mapping in
+    # domain.ports was observed for sonic-vs and (Slice F probe) for sonic-vm.
     switch_kind: Literal["sonic-vs"]
     switch_image: ImageRef
     switch_image_digest: Digest | None = None
+    # Optional sonic-vm image for nodes an environment overrides to sonic-vm.
+    switch_vm_image: ImageRef | None = None
+    # Local Docker image ID (the vrnetlab image is built locally, so there is no
+    # registry digest); recorded so a rebuilt image is noticed.
+    switch_vm_image_id: Digest | None = None
+    switch_vm_resources: VmResources | None = None
     host_kind: Literal["linux"] = "linux"
     host_image: ImageRef
     host_image_digest: Digest | None = None
@@ -332,9 +364,66 @@ class Polling(StrictModel):
     targets: list[Name]
 
 
+DbTarget = Literal["APPL_DB", "STATE_DB", "COUNTERS_DB"]
+# DB-target path elements; the token ``{port}`` expands to every SONiC port the
+# target device uses in the environment (rendering.artifacts.expand_port_paths).
+PORT_TOKEN = "{port}"  # noqa: S105 (path placeholder, not a secret)
+GnmiPath = Annotated[
+    str, Field(pattern=r"^([A-Za-z0-9_|*:.-]+|\{port\})(/([A-Za-z0-9_|*:.-]+|\{port\}))*$")
+]
+
+
+class GnmiSubscription(StrictModel):
+    """One gNMI STREAM subscription on a SONiC DB target.
+
+    Only DB-target paths VERIFIED by the Slice F probe belong here (no
+    OpenConfig path is hardcoded before target discovery). SAMPLE needs an
+    interval (sonic-gnmi minimum 1 s); ON_CHANGE takes none.
+    """
+
+    name: Name
+    target: DbTarget
+    paths: Annotated[list[GnmiPath], Field(min_length=1)]
+    mode: Literal["on_change", "sample"]
+    sample_interval_seconds: Annotated[int, Field(ge=1, le=3600)] | None = None
+
+    @model_validator(mode="after")
+    def _interval(self) -> GnmiSubscription:
+        if self.mode == "sample" and self.sample_interval_seconds is None:
+            raise ValueError("sample subscriptions require sample_interval_seconds")
+        if self.mode == "on_change" and self.sample_interval_seconds is not None:
+            raise ValueError("on_change subscriptions must not set sample_interval_seconds")
+        return self
+
+
+class GnmiCollector(StrictModel):
+    """gnmic -> Prometheus output (rendered into the environment's gnmic.yml)."""
+
+    listen: Address = IPv4Address("172.31.250.1")
+    port: Annotated[int, Field(ge=1, le=65535)] = 9273
+    # Series not refreshed within this window are dropped (spec: configure
+    # expiration so stale gNMI data disappears instead of freezing).
+    expiration_seconds: Annotated[int, Field(ge=10, le=3600)] = 60
+
+
+class Gnmi(StrictModel):
+    """gNMI streaming (Slice F). TLS with mutual cert auth is mandatory."""
+
+    port: Annotated[int, Field(ge=1, le=65535)] = 8080
+    # Client certificate CN registered in CONFIG_DB GNMI_CLIENT_CERT (user_auth cert).
+    client_cert_cn: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")]
+    client_role: Literal["gnmi_readonly"] = "gnmi_readonly"
+    # Per environment: devices to stream from. Each must be selected in that
+    # environment and have a gNMI-capable effective platform (sonic-vm).
+    targets: dict[Name, list[Name]]
+    subscriptions: Annotated[list[GnmiSubscription], Field(min_length=1)]
+    collector: GnmiCollector = GnmiCollector()
+
+
 class TelemetryIntent(StrictModel):
     schema_version: Literal[1]
     polling: Polling
+    gnmi: Gnmi | None = None
 
 
 # --------------------------------------------------------------------------- environments
@@ -345,6 +434,10 @@ class EnvironmentIntent(StrictModel):
     name: Name
     description: str = ""
     devices: Annotated[list[Name], Field(min_length=1)]
+    # Per-switch platform kind overrides (e.g. {leaf3: sonic-vm}). Validated:
+    # only switches selected in this environment, only known kinds, and the
+    # fabric must define the image for the kind.
+    platform_overrides: dict[Name, SwitchKind] = Field(default_factory=dict)
 
 
 class IntentBundle(StrictModel):

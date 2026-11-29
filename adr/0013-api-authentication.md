@@ -25,6 +25,9 @@ Option 1.
 - **Unauthenticated endpoints:** `/health`, `/ready`, `/metrics`, and `/docs` (disabled in hardened mode). The API binds to loopback or the telemetry bridge gateway only.
 - **Request hygiene:** body size limit, a correlation ID per request (`X-Request-ID`, generated if absent), structured errors, and every authn/authz decision written to the audit log.
 
+## Implementation note (Slice G)
+The webhook endpoint accepts **only** the `alert-ingest` role. `admin` is deliberately refused (403), so an admin token leaking into Alertmanager config can't be used to ingest alerts, and an ingest token can't do anything else.
+
 ## Consequences
 Rotating a token means editing the token file (there's a runbook). A token compromise is bounded by its roles. There is no multi-tenant isolation (a non-goal).
 

@@ -1,0 +1,14 @@
+{
+  "checks": [
+    {
+      "check": "gnmi-tls-enabled",
+      "detail": {
+        "client_auth": null,
+        "listeners": []
+      },
+      "device": "vm1",
+      "passed": false
+    }
+  ],
+  "steps": []
+}

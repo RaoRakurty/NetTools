@@ -1,0 +1,42 @@
+# probe routing-mode host=172.30.99.11 utc=2026-11-29T08:00:41Z
+$ grep -n -A6 "leaf docker_routing_config_mode" /usr/local/yang-models/sonic-device_metadata.yang
+58:                leaf docker_routing_config_mode {
+59-                    description "This leaf allows different configuration modes for FRR:
+60-                                - separated: FRR config generated from ConfigDB, each FRR daemon has its own config file
+61-                                - unified: FRR config generated from ConfigDB, single FRR config file
+62-                                - split: FRR config not generated from ConfigDB, each FRR daemon has its own config file
+63-                                - split-unified: FRR config not generated from ConfigDB, single FRR config file";
+64-                    type string {
+
+[rc=0]
+
+$ ls /etc/sonic/frr/
+
+ls: cannot open directory '/etc/sonic/frr/': Permission denied
+[rc=2]
+
+$ sudo docker exec bgp vtysh -c "show running-config" | grep -E "^(router bgp|service integrated|no service integrated)"
+no service integrated-vtysh-config
+router bgp 65100
+
+[rc=0]
+
+$ sudo docker exec bgp ls /usr/share/sonic/templates/bgpd/ | head
+bgpd.conf.j2
+bgpd.main.conf.j2
+bgpd.spine_chassis_frontend_router.conf.j2
+gen_bgpd.conf.j2
+idf_isolate
+radian
+suppress_prefix
+templates
+tsa
+wcmp
+
+[rc=0]
+
+$ sudo config list-checkpoints
+[]
+
+[rc=0]
+

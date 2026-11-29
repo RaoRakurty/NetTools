@@ -1,0 +1,418 @@
+{
+  "argv": [
+    "/home/rao/.local/bin/gnmic",
+    "-a",
+    "172.30.99.11:8080",
+    "--timeout",
+    "10s",
+    "--tls-ca",
+    "secrets/pki/ca/ca.crt",
+    "--tls-cert",
+    "secrets/pki/clients/netops360-collector/client.crt",
+    "--tls-key",
+    "secrets/pki/clients/netops360-collector/client.key",
+    "--format",
+    "json",
+    "--log",
+    "--retry",
+    "5s",
+    "subscribe",
+    "--mode",
+    "stream",
+    "--stream-mode",
+    "on-change",
+    "--target",
+    "APPL_DB",
+    "--path",
+    "PORT_TABLE/Ethernet0"
+  ],
+  "gnmic_log": [
+    "    0.000 time=2026-11-29T08:00:15.134Z level=INFO msg=\"gnmic version\" version=0.50.0 commit=674204e7 date=2026-11-21T22:07:46Z gitURL=https://github.com/openconfig/gnmic docs=https://gnmic.openconfig.net",
+    "    0.000 time=2026-11-29T08:00:15.134Z level=INFO msg=\"using config file\" path=\"\"",
+    "    0.000 time=2026-11-29T08:00:15.134Z level=INFO msg=\"starting output\" type=file",
+    "    0.000 time=2026-11-29T08:00:15.135Z level=INFO msg=\"initialized file output\" output=file name=default-stdout config=\"{\\\"Name\\\":\\\"default-stdout\\\",\\\"FileName\\\":\\\"\\\",\\\"FileType\\\":\\\"stdout\\\",\\\"Format\\\":\\\"json\\\",\\\"Multiline\\\":true,\\\"Indent\\\":\\\"  \\\",\\\"Separator\\\":\\\"\\\\n\\\",\\\"SplitEvents\\\":false,\\\"OverrideTimestamps\\\":false,\\\"AddTarget\\\":\\\"\\\",\\\"TargetTemplate\\\":\\\"\\\",\\\"EventProcessors\\\":null,\\\"MsgTemplate\\\":\\\"\\\",\\\"ConcurrencyLimit\\\":1,\\\"EnableMetrics\\\":false,\\\"Debug\\\":false,\\\"CalculateLatency\\\":false,\\\"Rotation\\\":null}\"",
+    "    0.000 time=2026-11-29T08:00:15.135Z level=INFO msg=\"queuing target\" target=172.30.99.11:8080",
+    "    0.000 time=2026-11-29T08:00:15.135Z level=INFO msg=\"subscribing to target\" target=172.30.99.11:8080",
+    "    0.000 time=2026-11-29T08:00:15.135Z level=INFO msg=\"starting target listener\" target=172.30.99.11:8080",
+    "    0.002 time=2026-11-29T08:00:15.135Z level=INFO msg=\"target gNMI client created\" target=172.30.99.11:8080",
+    "    0.002 time=2026-11-29T08:00:15.135Z level=INFO msg=\"sending gNMI SubscribeRequest\" target=172.30.99.11:8080 subscribe=\"subscribe:{prefix:{target:\\\"APPL_DB\\\"} subscription:{path:{elem:{name:\\\"PORT_TABLE\\\"} elem:{name:\\\"Ethernet0\\\"}} mode:ON_CHANGE}}\" mode=STREAM encoding=JSON",
+    "    6.009 time=2026-11-29T08:00:21.143Z level=ERROR msg=\"subscription receive error\" target=172.30.99.11:8080 subscription=default-1795939215 err=\"rpc error: code = Unavailable desc = error reading from server: EOF\"",
+    "    6.009 time=2026-11-29T08:00:21.143Z level=ERROR msg=\"subscription receive error\" target=172.30.99.11:8080 subscription=default-1795939215 err=\"retrying in 5s\""
+  ],
+  "notifications": [
+    {
+      "sync": false,
+      "t_s": 0.03,
+      "target": "APPL_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "up",
+            "alias": "fortyGigE0/0",
+            "description": "",
+            "dhcp_rate_limit": "300",
+            "flap_count": "9",
+            "index": "0",
+            "lanes": "25,26,27,28",
+            "last_down_time": "Sun Nov 29 07:51:14 2026",
+            "last_up_time": "Sun Nov 29 07:51:15 2026",
+            "mtu": "9100",
+            "oper_status": "up",
+            "speed": "40000"
+          }
+        ]
+      ]
+    },
+    {
+      "sync": true,
+      "t_s": 0.03,
+      "target": "",
+      "updates": []
+    },
+    {
+      "sync": false,
+      "t_s": 5.02,
+      "target": "APPL_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "up",
+            "alias": "fortyGigE0/0",
+            "description": "",
+            "dhcp_rate_limit": "300",
+            "flap_count": "9",
+            "index": "0",
+            "lanes": "25,26,27,28",
+            "last_down_time": "Sun Nov 29 07:51:14 2026",
+            "last_up_time": "Sun Nov 29 07:51:15 2026",
+            "mtu": "9100",
+            "oper_status": "up",
+            "speed": "40000"
+          }
+        ]
+      ]
+    },
+    {
+      "sync": false,
+      "t_s": 5.039,
+      "target": "APPL_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "down",
+            "alias": "fortyGigE0/0",
+            "description": "",
+            "dhcp_rate_limit": "300",
+            "flap_count": "9",
+            "index": "0",
+            "lanes": "25,26,27,28",
+            "last_down_time": "Sun Nov 29 07:51:14 2026",
+            "last_up_time": "Sun Nov 29 07:51:15 2026",
+            "mtu": "9100",
+            "oper_status": "up",
+            "speed": "40000"
+          }
+        ]
+      ]
+    },
+    {
+      "sync": false,
+      "t_s": 5.05,
+      "target": "APPL_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "down",
+            "alias": "fortyGigE0/0",
+            "description": "",
+            "dhcp_rate_limit": "300",
+            "flap_count": "9",
+            "index": "0",
+            "lanes": "25,26,27,28",
+            "last_down_time": "Sun Nov 29 07:51:14 2026",
+            "last_up_time": "Sun Nov 29 07:51:15 2026",
+            "mtu": "9100",
+            "oper_status": "down",
+            "speed": "40000"
+          }
+        ]
+      ]
+    },
+    {
+      "sync": false,
+      "t_s": 5.051,
+      "target": "APPL_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "down",
+            "alias": "fortyGigE0/0",
+            "description": "",
+            "dhcp_rate_limit": "300",
+            "flap_count": "10",
+            "index": "0",
+            "lanes": "25,26,27,28",
+            "last_down_time": "Sun Nov 29 08:00:19 2026",
+            "last_up_time": "Sun Nov 29 07:51:15 2026",
+            "mtu": "9100",
+            "oper_status": "down",
+            "speed": "40000"
+          }
+        ]
+      ]
+    },
+    {
+      "sync": false,
+      "t_s": 5.497,
+      "target": "APPL_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "up",
+            "alias": "fortyGigE0/0",
+            "description": "",
+            "dhcp_rate_limit": "300",
+            "flap_count": "10",
+            "index": "0",
+            "lanes": "25,26,27,28",
+            "last_down_time": "Sun Nov 29 08:00:19 2026",
+            "last_up_time": "Sun Nov 29 07:51:15 2026",
+            "mtu": "9100",
+            "oper_status": "down",
+            "speed": "40000"
+          }
+        ]
+      ]
+    },
+    {
+      "sync": false,
+      "t_s": 5.502,
+      "target": "APPL_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "up",
+            "alias": "fortyGigE0/0",
+            "description": "",
+            "dhcp_rate_limit": "300",
+            "flap_count": "11",
+            "index": "0",
+            "lanes": "25,26,27,28",
+            "last_down_time": "Sun Nov 29 08:00:19 2026",
+            "last_up_time": "Sun Nov 29 08:00:19 2026",
+            "mtu": "9100",
+            "oper_status": "up",
+            "speed": "40000"
+          }
+        ]
+      ]
+    },
+    {
+      "sync": false,
+      "t_s": 11.096,
+      "target": "APPL_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "up",
+            "alias": "fortyGigE0/0",
+            "description": "",
+            "dhcp_rate_limit": "300",
+            "flap_count": "11",
+            "index": "0",
+            "lanes": "25,26,27,28",
+            "last_down_time": "Sun Nov 29 08:00:19 2026",
+            "last_up_time": "Sun Nov 29 08:00:19 2026",
+            "mtu": "9100",
+            "oper_status": "up",
+            "speed": "40000"
+          }
+        ]
+      ]
+    },
+    {
+      "sync": true,
+      "t_s": 11.097,
+      "target": "",
+      "updates": []
+    },
+    {
+      "sync": false,
+      "t_s": 15.027,
+      "target": "APPL_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "up",
+            "alias": "fortyGigE0/0",
+            "description": "",
+            "dhcp_rate_limit": "300",
+            "flap_count": "11",
+            "index": "0",
+            "lanes": "25,26,27,28",
+            "last_down_time": "Sun Nov 29 08:00:19 2026",
+            "last_up_time": "Sun Nov 29 08:00:19 2026",
+            "mtu": "9100",
+            "oper_status": "up",
+            "speed": "40000"
+          }
+        ]
+      ]
+    },
+    {
+      "sync": false,
+      "t_s": 15.045,
+      "target": "APPL_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "down",
+            "alias": "fortyGigE0/0",
+            "description": "",
+            "dhcp_rate_limit": "300",
+            "flap_count": "11",
+            "index": "0",
+            "lanes": "25,26,27,28",
+            "last_down_time": "Sun Nov 29 08:00:19 2026",
+            "last_up_time": "Sun Nov 29 08:00:19 2026",
+            "mtu": "9100",
+            "oper_status": "up",
+            "speed": "40000"
+          }
+        ]
+      ]
+    },
+    {
+      "sync": false,
+      "t_s": 15.051,
+      "target": "APPL_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "down",
+            "alias": "fortyGigE0/0",
+            "description": "",
+            "dhcp_rate_limit": "300",
+            "flap_count": "11",
+            "index": "0",
+            "lanes": "25,26,27,28",
+            "last_down_time": "Sun Nov 29 08:00:19 2026",
+            "last_up_time": "Sun Nov 29 08:00:19 2026",
+            "mtu": "9100",
+            "oper_status": "down",
+            "speed": "40000"
+          }
+        ]
+      ]
+    },
+    {
+      "sync": false,
+      "t_s": 15.051,
+      "target": "APPL_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "down",
+            "alias": "fortyGigE0/0",
+            "description": "",
+            "dhcp_rate_limit": "300",
+            "flap_count": "12",
+            "index": "0",
+            "lanes": "25,26,27,28",
+            "last_down_time": "Sun Nov 29 08:00:29 2026",
+            "last_up_time": "Sun Nov 29 08:00:19 2026",
+            "mtu": "9100",
+            "oper_status": "down",
+            "speed": "40000"
+          }
+        ]
+      ]
+    },
+    {
+      "sync": false,
+      "t_s": 15.506,
+      "target": "APPL_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "up",
+            "alias": "fortyGigE0/0",
+            "description": "",
+            "dhcp_rate_limit": "300",
+            "flap_count": "12",
+            "index": "0",
+            "lanes": "25,26,27,28",
+            "last_down_time": "Sun Nov 29 08:00:29 2026",
+            "last_up_time": "Sun Nov 29 08:00:19 2026",
+            "mtu": "9100",
+            "oper_status": "down",
+            "speed": "40000"
+          }
+        ]
+      ]
+    },
+    {
+      "sync": false,
+      "t_s": 15.512,
+      "target": "APPL_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "up",
+            "alias": "fortyGigE0/0",
+            "description": "",
+            "dhcp_rate_limit": "300",
+            "flap_count": "12",
+            "index": "0",
+            "lanes": "25,26,27,28",
+            "last_down_time": "Sun Nov 29 08:00:29 2026",
+            "last_up_time": "Sun Nov 29 08:00:19 2026",
+            "mtu": "9100",
+            "oper_status": "up",
+            "speed": "40000"
+          }
+        ]
+      ]
+    },
+    {
+      "sync": false,
+      "t_s": 15.512,
+      "target": "APPL_DB",
+      "updates": [
+        [
+          "PORT_TABLE/Ethernet0",
+          {
+            "admin_status": "up",
+            "alias": "fortyGigE0/0",
+            "description": "",
+            "dhcp_rate_limit": "300",
+            "flap_count": "13",
+            "index": "0",
+            "lanes": "25,26,27,28",
+            "last_down_time": "Sun Nov 29 08:00:29 2026",
+            "last_up_time": "Sun Nov 29 08:00:29 2026",
+            "mtu": "9100",
+            "oper_status": "up",
+            "speed": "40000"
+          }
+        ]
+      ]
+    }
+  ],
+  "notifications_total": 17,
+  "subscription": "appl-port-on-change"
+}

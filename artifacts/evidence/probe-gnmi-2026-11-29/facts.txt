@@ -1,0 +1,184 @@
+# probe facts host=172.30.99.11 utc=2026-11-29T07:38:15Z
+$ sonic-db-cli CONFIG_DB hgetall "DEVICE_METADATA|localhost"
+{'bgp_asn': '65100', 'buffer_model': 'traditional', 'default_bgp_status': 'up', 'default_pfcwd_status': 'disable', 'hostname': 'sonic', 'hwsku': 'Force10-S6000', 'mac': '22:ac:28:45:20:ba', 'platform': 'x86_64-kvm_x86_64-r0', 'timezone': 'UTC', 'type': 'LeafRouter'}
+
+[rc=0]
+
+$ show interfaces status | head -12
+  Interface            Lanes       Speed    MTU    FEC           Alias    Vlan    Oper    Admin    Type    Asym PFC
+-----------  ---------------  ----------  -----  -----  --------------  ------  ------  -------  ------  ----------
+  Ethernet0      25,26,27,28  4294967.3G   9100    N/A    fortyGigE0/0  routed      up       up     N/A         N/A
+  Ethernet4      29,30,31,32  4294967.3G   9100    N/A    fortyGigE0/4  routed      up       up     N/A         N/A
+  Ethernet8      33,34,35,36         40G   9100    N/A    fortyGigE0/8  routed    down       up     N/A         N/A
+ Ethernet12      37,38,39,40         40G   9100    N/A   fortyGigE0/12  routed    down       up     N/A         N/A
+ Ethernet16      45,46,47,48         40G   9100    N/A   fortyGigE0/16  routed    down       up     N/A         N/A
+ Ethernet20      41,42,43,44         40G   9100    N/A   fortyGigE0/20  routed    down       up     N/A         N/A
+ Ethernet24          1,2,3,4         40G   9100    N/A   fortyGigE0/24  routed    down       up     N/A         N/A
+ Ethernet28          5,6,7,8         40G   9100    N/A   fortyGigE0/28  routed    down       up     N/A         N/A
+ Ethernet32      13,14,15,16         40G   9100    N/A   fortyGigE0/32  routed    down       up     N/A         N/A
+ Ethernet36       9,10,11,12         40G   9100    N/A   fortyGigE0/36  routed    down       up     N/A         N/A
+
+[rc=0]
+
+$ ip -br link | head -12
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+eth0             UP             0c:00:45:ef:61:00 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+eth1             UP             aa:c1:ab:3f:a0:26 <BROADCAST,MULTICAST,PROMISC,UP,LOWER_UP> 
+eth2             UP             aa:c1:ab:0b:39:04 <BROADCAST,MULTICAST,PROMISC,UP,LOWER_UP> 
+docker0          DOWN           e2:dc:f6:cc:f9:a4 <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+sr0              UNKNOWN        16:10:4e:13:e8:b9 <BROADCAST,NOARP,UP,LOWER_UP> 
+Ethernet0        UNKNOWN        22:ac:28:45:20:ba <BROADCAST,MULTICAST,UP,LOWER_UP> 
+Ethernet4        UNKNOWN        22:ac:28:45:20:ba <BROADCAST,MULTICAST,UP,LOWER_UP> 
+Ethernet24       UNKNOWN        22:ac:28:45:20:ba <BROADCAST,MULTICAST,UP,LOWER_UP> 
+Ethernet28       UNKNOWN        22:ac:28:45:20:ba <BROADCAST,MULTICAST,UP,LOWER_UP> 
+Ethernet36       UNKNOWN        22:ac:28:45:20:ba <BROADCAST,MULTICAST,UP,LOWER_UP> 
+Ethernet32       UNKNOWN        22:ac:28:45:20:ba <BROADCAST,MULTICAST,UP,LOWER_UP>
+
+[rc=0]
+
+$ sudo docker exec bgp supervisorctl status
+bgpcfgd                          RUNNING   pid 61, uptime 0:02:41
+bgpd                             RUNNING   pid 59, uptime 0:02:41
+bgpmon                           RUNNING   pid 62, uptime 0:02:41
+dependent-startup                EXITED    Nov 29 07:35 AM
+fpmsyncd                         RUNNING   pid 63, uptime 0:02:41
+mgmtd                            RUNNING   pid 42, uptime 0:02:43
+rsyslogd                         RUNNING   pid 38, uptime 0:02:43
+staticd                          RUNNING   pid 58, uptime 0:02:41
+staticroutebfd                   RUNNING   pid 64, uptime 0:02:41
+supervisor-proc-exit-listener    RUNNING   pid 35, uptime 0:02:44
+zebra                            RUNNING   pid 43, uptime 0:02:43
+zsocket                          EXITED    Nov 29 07:35 AM
+
+[rc=3]
+
+$ sudo docker exec bgp sh -c "ps -eo args | grep -E \"cfgd|bgpd|zebra\" | grep -v grep"
+/usr/lib/frr/zebra -A 127.0.0.1 -s 90000000 -M dplane_fpm_sonic -M snmp --asic-offload=notify_on_offload
+/usr/lib/frr/bgpd -A 127.0.0.1 -P 0 -M snmp
+/usr/bin/python3 /usr/local/bin/bgpcfgd
+
+[rc=0]
+
+$ ls /usr/share/sonic/templates/ | head -30
+90-dhcp6-systcl.conf.j2
+backend_acl.j2
+bridge-midplane.netdev
+buffers_config.j2
+chrony.conf.j2
+chrony.keys.j2
+common-auth-sonic.j2
+common-password.j2
+containercfgd.conf
+copp_cfg.j2
+ctr_image_names.json
+dhclient.conf.j2
+dns.j2
+docker_image_ctl.j2
+dummy-midplane.netdev
+dump.sh.j2
+interfaces.j2
+ldap.conf.j2
+limits.conf.j2
+nslcd.conf.j2
+on_demand_archived_log_clean_up.j2
+pam_limits.j2
+pam_radius_auth.conf.j2
+qos_config.j2
+radius_nss.conf.j2
+resolv.conf.j2
+rsyslog.conf.j2
+rsyslog-container.conf.j2
+rsyslog.j2
+service_mgmt.sh.j2
+
+[rc=0]
+
+$ sudo config apply-patch --help | head -20
+Usage: config apply-patch [OPTIONS] PATCH_FILE_PATH
+
+  Apply given patch of updates to Config. A patch is a JsonPatch which follows
+  rfc6902. This command can be used do partial updates to the config with
+  minimum disruption to running processes. It allows addition as well as
+  deletion of configs. The patch file represents a diff of ConfigDb(ABNF)
+  format or SonicYang format.
+
+  <patch-file-path>: Path to the patch file on the file-system.
+
+Options:
+  -f, --format [CONFIGDB|SONICYANG]
+                                  format of config of the patch is either
+                                  ConfigDb(ABNF) or SonicYang  [default:
+                                  CONFIGDB]
+  -d, --dry-run                   test out the command without affecting
+                                  config state
+  -p, --parallel                  applying the change to all ASICs parallelly
+  -v, --verbose                   print additional details of what the
+                                  operation is doing
+
+[rc=0]
+
+$ sudo config checkpoint --help | head -8
+Usage: config checkpoint [OPTIONS] CHECKPOINT_NAME
+
+  Take a checkpoint of the whole current config with the specified checkpoint
+  name.
+
+  <checkpoint-name>: The checkpoint name, use `config list-checkpoints`
+  command to see available checkpoints.
+
+[rc=0]
+
+$ cat /etc/ssh/sshd_config | grep -Ei "^(PasswordAuthentication|PermitRootLogin|PubkeyAuthentication|KbdInteractiveAuthentication)"
+KbdInteractiveAuthentication no
+
+[rc=0]
+
+$ cat ~/.ssh/authorized_keys | cut -d" " -f1,3
+ssh-ed25519
+
+[rc=0]
+
+$ sudo docker exec bgp vtysh -c "show running-config" | head -40
+Building configuration...
+
+Current configuration:
+!
+frr version 10.4.1
+frr defaults traditional
+hostname sonic
+log syslog informational
+log facility local4
+zebra nexthop-group keep 1
+fpm address 127.0.0.1
+no fpm use-next-hop-groups
+agentx
+hostname vm1
+no service integrated-vtysh-config
+!
+ip prefix-list DEFAULT_IPV4 seq 5 permit 0.0.0.0/0
+ip prefix-list PL_LoopbackV4 seq 5 permit 10.1.0.1/32
+!
+ipv6 prefix-list DEFAULT_IPV6 seq 5 permit ::/0
+!
+route-map ALLOW_LIST_DEPLOYMENT_ID_0_V4 permit 65535
+ set community 5060:12345 additive
+exit
+!
+route-map ALLOW_LIST_DEPLOYMENT_ID_0_V6 permit 65535
+ set community 5060:12345 additive
+exit
+!
+route-map CHECK_IDF_ISOLATION permit 10
+exit
+!
+route-map FROM_BGP_PEER_V4 permit 10
+ call ALLOW_LIST_DEPLOYMENT_ID_0_V4
+ on-match next
+exit
+!
+route-map FROM_BGP_PEER_V4 permit 11
+ match community allow_list_default_community
+exit
+
+[rc=0]
+
