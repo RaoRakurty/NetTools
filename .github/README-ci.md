@@ -27,19 +27,27 @@ yet.**
   `pytest -m requires_lab -k "not bypass"` with faults disabled. `make validate`
   shuts uplinks (it restores them afterwards) and runs only with `disruptive: true`.
 
-## Owner setup still required (GitHub settings)
+## GitHub settings (applied 2026-11-29)
 
-1. Create environment `lab`. Set required reviewers to the owner and restrict
-   deployment branches to `main`. It needs no secrets.
-2. Register the lab runner with labels `self-hosted,netops360-lab`. Prefer
-   `--ephemeral`, run it as a non-root user in groups `docker` and `clab_admins`,
-   and put it in a runner group limited to this repository.
-3. Set Actions > General > Workflow permissions to "Read repository contents".
-   Require approval for fork PR workflows from outside contributors.
-4. Enable Dependabot alerts and security updates, code scanning (CodeQL results),
-   private vulnerability reporting, and branch protection on `main` that requires
-   the `ci` jobs and code-owner review.
-5. Confirm the license: `LICENSE` is Apache-2.0 as a placeholder.
+1. Environment `lab`: the owner is the required reviewer; deployment limited to protected branches (`main`); no secrets.
+2. Actions: workflow permissions "Read repository contents"; fork PR workflows from outside contributors need approval.
+3. Branch protection on `main`: the 10 required checks (strict), PR required, conversation resolution, linear history, no force-push or deletion. Dependabot alerts and security updates, secret scanning and push protection are on.
+4. Still open: confirm the license (`LICENSE` is an Apache-2.0 placeholder); private vulnerability reporting is optional.
+
+## Running the live lab from GitHub
+
+The runner exists only for one job at a time (ADR-0014 addendum, threat model T24):
+
+```bash
+scripts/ci/lab-runner.sh install                      # once: pinned runner, SHA-256 verified
+NETOPS360_LAB_SECRETS_DIR=$PWD/secrets \
+  scripts/ci/lab-runner.sh run-once                   # registers, waits for ONE job, deregisters
+# in another terminal (or the Actions tab > live-lab > Run workflow):
+gh workflow run live-lab.yml --ref main -f sha=$(git rev-parse origin/main) -f target=full-gnmi
+# then approve the pending `lab` deployment on the run page
+```
+
+Run it as a user in the `docker` and `clab_admins` groups. The runner's `.env` carries `NETOPS360_LAB_SECRETS_DIR`, and the job links that directory into its checkout as `secrets/`. Nothing secret goes to GitHub.
 
 ## Pins (resolved from the GitHub API on 2026-11-29; all lightweight tags except CodeQL)
 

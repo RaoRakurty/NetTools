@@ -32,7 +32,7 @@ A **pull request** is a GitHub proposal: *"take the commits on my branch into `m
 
 ### CI and CD
 - **CI (continuous integration):** every change is automatically built and tested *before* it is integrated into `main`. On GitHub this is **GitHub Actions**: YAML workflows in `.github/workflows/` that run on **runners**, which are fresh throwaway VMs hosted by GitHub.
-- **CD (continuous delivery/deployment):** what passes CI is automatically packaged and released (here: `release.yml`). In some setups it is also deployed (here: `live-lab.yml`, which is **not enabled**).
+- **CD (continuous delivery/deployment):** what passes CI is automatically packaged and released (here: `release.yml`). It can also drive real infrastructure (here: `live-lab.yml`, which runs the live fabric validation on the lab host through an on-demand self-hosted runner, after the owner approves).
 
 A workflow has a **trigger** (`on:`), which says *when* it runs, and **jobs → steps**, which say *what* runs. Every job reports a **check** (✅/❌) on the commit.
 
@@ -64,7 +64,9 @@ flowchart TB
   MAIN --> TAG["git tag v0.1.0 + push"]
   TAG -- "on: push tags v*" --> REL["release.yml<br/>build · SBOM · checksums ·<br/>signed provenance attestation"]
   REL -- "artifacts verified, then published" --> GHR["GitHub Release (assets)"]
-  WD["Run workflow (manual)"] -. "on: workflow_dispatch<br/>(self-hosted runner + approval:<br/>NOT enabled)" .-> LL["live-lab.yml"]
+  WD["Run workflow (manual)"] -- "on: workflow_dispatch" --> APR{{"lab environment:<br/>owner approves"}}
+  APR --> LL["live-lab.yml on the ephemeral<br/>self-hosted runner (lab host)"]
+  LL --> EVD["live validation + evidence artifact"]
 ```
 
 **In one sentence:** commit → push → PR → **triggers** start workflows → workflows produce **checks** → **branch protection** reads the checks and either allows or blocks the merge → merging to `main` **triggers** the next round (CI on `main`, Dependabot) → a **tag** triggers the release.
@@ -76,7 +78,7 @@ flowchart TB
 | `ci.yml` | `pull_request`, push to `main` | GitHub-hosted `ubuntu-24.04` | `contents: read` | The 10 quality and security jobs below |
 | `codeql.yml` | `pull_request`, push to `main`, weekly (Mon 04:17 UTC) | GitHub-hosted | read + `security-events: write` (analysis job) | Static security analysis → code-scanning alerts |
 | `release.yml` | push of a tag `v*` | GitHub-hosted | `contents: read`; attest job adds `id-token` + `attestations: write` | Offline gate, build wheel/sdist, SBOM, checksums, Sigstore-signed provenance |
-| `live-lab.yml` | `workflow_dispatch` (manual) only | self-hosted `netops360-lab` | `contents: read` | Validate the real fabric. **Not enabled**: needs a runner on the lab host plus an approval environment (ADR-0014, threat model T9/T24) |
+| `live-lab.yml` | `workflow_dispatch` (manual) only | self-hosted `netops360-lab` | `contents: read` | Validate the real fabric: gates, offline checks, lab health, the 50 live checks, live pytest, evidence upload. Runs only after the owner approves the `lab` environment, on a runner started on demand (`scripts/ci/lab-runner.sh run-once`) (ADR-0014, T9/T24) |
 | `dependabot.yml` (config, not a workflow) | weekly, Monday, 7-day cooldown | GitHub | n/a | Grouped update PRs for Actions and Python (uv) |
 
 ### The 10 required checks (`ci.yml`)
@@ -128,7 +130,7 @@ flowchart LR
   - Each Action is pinned to a full commit SHA, not `@v4`. A moved or hijacked tag cannot swap code in, and a policy test enforces this.
   - Python dependencies come from a hashed `uv.lock` (`--locked`), and tool images are pinned by digest.
 - **Least privilege per job.** Only the attest job may request an OIDC token, and only to sign the provenance.
-- **The lab host is root-equivalent and shares a kernel with EVE-NG.** That is why live-lab is manual-only, gated by approval, limited to one exact SHA, and currently not enabled.
+- **The lab host is root-equivalent and shares a kernel with EVE-NG.** That is why live-lab is manual-only, gated by approval, limited to one exact SHA, and served by a runner that exists only for one job at a time. With a public repo, the residual risk is accepted by the owner for this lab (T24). In production: private repo, Enterprise runner groups, vault-issued credentials.
 - **Humans make the decisions:** merging, dismissing security alerts, tagging releases and running live-lab. When an AI assistant tried to bulk-dismiss CodeQL alerts, the permission system blocked it until the owner explicitly authorized it.
 
 ---
@@ -165,7 +167,7 @@ git tag -a v0.2.0 -m "..." && git push origin v0.2.0   # release (version must m
 
 ## 6. Interview questions
 
-1. **CI vs CD?** CI integrates and tests every change before it is merged. CD packages, releases or deploys what passed. Here: `ci.yml`/`codeql.yml` vs `release.yml` (and `live-lab.yml`, not enabled).
+1. **CI vs CD?** CI integrates and tests every change before it is merged. CD packages, releases or deploys what passed. Here: `ci.yml`/`codeql.yml` vs `release.yml` and `live-lab.yml`.
 2. **What makes a check "required"?** Branch protection lists the check names. GitHub blocks the merge until those exact checks succeed on the PR's latest commit. Other checks are advisory.
 3. **Why pin Actions to a SHA instead of `@v4`?** Tags can be moved or hijacked; a SHA is immutable. It's a supply-chain control.
 4. **Why `pull_request` and never `pull_request_target`?** `pull_request_target` runs with the base repo's token and secrets while touching PR content, which is a classic way to compromise a repository.

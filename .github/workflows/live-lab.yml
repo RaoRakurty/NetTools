@@ -47,7 +47,7 @@ on:
         description: Lab environment (allowlist)
         required: true
         type: choice
-        options: [minimal, full]
+        options: [minimal, full, full-gnmi]
         default: minimal
       disruptive:
         description: Also run `make validate` (disruptive but restoring; shuts uplinks)
@@ -83,7 +83,7 @@ jobs:
         run: |
           [[ "$INPUT_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be 40-hex"; exit 1; }
           [[ "$INPUT_SHA" == "$GITHUB_SHA" ]] || { echo "::error::sha $INPUT_SHA != dispatched $GITHUB_SHA"; exit 1; }
-          case "$INPUT_TARGET" in minimal|full) ;; *) echo "::error::target not allowlisted"; exit 1 ;; esac
+          case "$INPUT_TARGET" in minimal|full|full-gnmi) ;; *) echo "::error::target not allowlisted"; exit 1 ;; esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
@@ -91,6 +91,8 @@ jobs:
           clean: true
       - name: Verify checkout is the approved commit
         run: scripts/ci/live-lab-gate.sh --verify-checkout
+      - name: Link host-side lab secrets (never in Git; path set in the runner's .env)
+        run: scripts/ci/live-lab-gate.sh --link-secrets
       - name: Start marker for evidence collection
         run: |
           mkdir -p artifacts/evidence
