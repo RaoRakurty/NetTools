@@ -1,0 +1,29 @@
+{
+  "10.0.0.11": {
+    "description": "leaf3:Ethernet4",
+    "local_as": 65000,
+    "peer_ip": "10.0.0.11",
+    "pfx_rcd": 2,
+    "pfx_snt": 7,
+    "remote_as": 65003,
+    "state": "Established"
+  },
+  "10.0.0.7": {
+    "description": "leaf1:Ethernet4",
+    "local_as": 65000,
+    "peer_ip": "10.0.0.7",
+    "pfx_rcd": 2,
+    "pfx_snt": 7,
+    "remote_as": 65001,
+    "state": "Established"
+  },
+  "10.0.0.9": {
+    "description": "leaf2:Ethernet4",
+    "local_as": 65000,
+    "peer_ip": "10.0.0.9",
+    "pfx_rcd": 2,
+    "pfx_snt": 7,
+    "remote_as": 65002,
+    "state": "Established"
+  }
+}

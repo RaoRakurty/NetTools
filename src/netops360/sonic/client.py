@@ -291,6 +291,26 @@ class SonicClient:
 
     # ------------------------------------------------------------------ readiness
 
+    def unrendered_features(self) -> list[str]:
+        """FEATURE entries whose ``state`` is still a Jinja template.
+
+        A freshly booted node starts with templated FEATURE states (observed on
+        sonic-vm 202511: ``FEATURE|teamd|state`` = ``{% if not
+        DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] %}...``) that SONiC's
+        feature daemon renders shortly after boot. A ``config save`` in that window
+        is overwritten in running CONFIG_DB a moment later, so the persist
+        postcondition (saved == running) fails. Read via ``sonic-cfggen -d
+        --var-json FEATURE`` (verified on sonic-vs and sonic-vm 202511).
+        """
+        data = parse_json(self._out(["sonic-cfggen", "-d", "--var-json", "FEATURE"]), "FEATURE")
+        if not isinstance(data, dict):
+            raise CommandError("FEATURE table is not an object")
+        return sorted(
+            name
+            for name, fields in data.items()
+            if isinstance(fields, dict) and "{%" in str(fields.get("state", ""))
+        )
+
     def readiness(self, expected_ports: list[str]) -> dict[str, Any]:
         """One readiness probe (no waiting). ``ready`` is True when writes are safe."""
         services = self.services()
@@ -298,11 +318,13 @@ class SonicClient:
         init_done = bool(self.redis_keys(APPL_DB, "PORT_TABLE:PortInitDone"))
         missing_ports = sorted(set(expected_ports) - ports)
         not_running = [s for s in READY_SERVICES if services.get(s) != "RUNNING"]
+        unrendered = self.unrendered_features()
         return {
-            "ready": not missing_ports and init_done and not not_running,
+            "ready": not missing_ports and init_done and not not_running and not unrendered,
             "missing_ports": missing_ports,
             "port_init_done": init_done,
             "services_not_running": not_running,
+            "features_unrendered": unrendered,
         }
 
     def wait_ready(

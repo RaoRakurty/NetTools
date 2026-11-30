@@ -2,14 +2,18 @@
 
 Newest entry first. Each entry covers: current slice, completed work, test results, blockers, next smallest step, uncommitted work.
 
-## 2026-11-30 — `lab redeploy-node` handles sonic-vm (offline only)
+## 2026-11-30 — `lab redeploy-node` handles sonic-vm (TESTED_LIVE_VM)
 
-- **Branch** `feat/redeploy-node-sonic-vm`. Live test still pending, so there are no live timings.
+- **Live on `full-gnmi` leaf3:**
+  - **First attempt** failed closed: RECOVERY_REQUIRED at persist. A freshly booted node still had a templated `FEATURE|teamd|state` that SONiC rendered just after `config save`; the FRR delta was empty. Fix: readiness requires no templated FEATURE state (`sonic-cfggen -d --var-json FEATURE`, verified on vs and vm), plus 2 unit tests.
+  - **Second attempt** passed: recreate 61.8 s, rekey 0.5 s, bootstrap done at 197.2 s, gNMI mTLS 22.2 s (cert reused), 50/50, total 254.2 s.
+  - Both bundles were copied to `milestones/slice-f-fabric/`, verified, and gitleaks-clean.
 - **What it does:** for a sonic-vm target (`full-gnmi` leaf3) the command adds steps around the existing ones. Before any change it runs a precheck: `ssh`/`ssh-keygen` installed, valid credentials file, lab CA present, and a reusable server cert or the CA key. After the reconcile: forget the node's pinned host key, wait for sshd (`--vm-ssh-wait-s`, default 600) and install the project key, bootstrap, re-install gNMI mTLS (reusing the server cert when it is still valid), validate. sonic-vs is unchanged.
 - **Failure semantics:** an SSH rekey failure is RECOVERY_REQUIRED (exit 5). A TLS failure is exit 1, with validation skipped.
 - **Refactor:** the `ssh bootstrap` and `telemetry gnmi-tls` CLI bodies moved into library functions (`transports.ssh.bootstrap_key_auth`/`retry_connect`, `telemetry.gnmi_device.enable_mutual_tls`) so the CLI and redeploy share them. New `LabPki.server_cert_problem`/`ensure_server`; new module `lab/redeploy_vm.py`.
-- **Tests:** 1013 passed offline (28 new), ruff and mypy clean. ADR-0008 addendum, Slice F row and runbooks updated.
-- **Next smallest step:** run it live on `full-gnmi` leaf3 (owner approval: disruptive), then record timings and change the status to TESTED_LIVE_VM.
+- **Tests:** 1015 passed offline (30 new), ruff and mypy clean. ADR-0008 addendum, Slice F row and runbooks updated.
+- **reset-bgp-session:** ADR-0016 addendum explains why it stays simulated-only. With FRR's 30 s connect-retry, no realistic fault leaves a session stuck in a way a clear can fix.
+- **Next smallest step:** a real non-empty change live (F2 binding), then a final status pass.
 
 ## 2026-11-29 (night, last) — second live-lab run; runner cleanup fixed
 

@@ -398,6 +398,8 @@ class SimTransport:
             return 0, "\n".join(f"PORT|{p}" for p in sorted(d.config_db.get("PORT", {}))) + "\n"
         if a == ("redis-cli", "-n", "0", "KEYS", "PORT_TABLE:PortInitDone"):
             return 0, "PORT_TABLE:PortInitDone\n"
+        if a == ("sonic-cfggen", "-d", "--var-json", "FEATURE"):
+            return 0, json.dumps({"bgp": {"state": "enabled"}, "teamd": {"state": "enabled"}})
         raise TransportError(f"SimTransport({d.name}): unmodelled command {a}")
 
 
