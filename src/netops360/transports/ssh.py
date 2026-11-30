@@ -377,3 +377,105 @@ def forget_host_key(
     if runner is not None:
         return runner(argv) == 0
     return subprocess.run(argv, capture_output=True, check=False).returncode == 0  # noqa: S603
+
+
+# --------------------------------------------------------------------------- key-auth bootstrap
+
+# ssh's own connection-level failures while a node boots. Authentication and
+# host-key failures are deliberately absent: those are never retried.
+CONNECT_ERRORS = (
+    "Connection refused",
+    "timed out",
+    "Connection reset",
+    "No route to host",
+    "Connection closed",
+    "kex_exchange_identification",
+)
+DEFAULT_ASKPASS_DIR = Path("tmp/ssh")
+
+
+def retry_connect(
+    fn: Callable[[], object],
+    wait_s: float,
+    poll_s: float = 5.0,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> None:
+    """Call ``fn`` until it succeeds, retrying only connection-level ssh failures
+    (:data:`CONNECT_ERRORS`) for up to ``wait_s`` seconds. Anything else raises."""
+    deadline = clock() + wait_s
+    while True:
+        try:
+            fn()
+            return
+        except TransportError as exc:
+            if clock() >= deadline or not any(e in str(exc) for e in CONNECT_ERRORS):
+                raise
+        sleep(poll_s)
+
+
+@dataclass(frozen=True)
+class KeyAuthResult:
+    user: str
+    host: str
+    sudo_ok: bool
+
+
+def bootstrap_key_auth(
+    device: str,
+    host: str,
+    *,
+    credentials: Path = DEFAULT_CREDENTIALS,
+    identity: Path = DEFAULT_IDENTITY,
+    known_hosts: Path = DEFAULT_KNOWN_HOSTS,
+    askpass_dir: Path = DEFAULT_ASKPASS_DIR,
+    wait_s: float = 0,
+    poll_s: float = 5.0,
+    runner: SshRunner = ssh_subprocess_runner,
+    wrap: Callable[[Transport], Transport] = lambda t: t,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> KeyAuthResult:
+    """Install the project key on a node with the 0600 credentials file, then prove
+    key-only auth and report passwordless sudo (``netops ssh bootstrap``).
+
+    The password is read by the SSH_ASKPASS helper; it never appears on a command
+    line, in the environment, or in output. ``wait_s`` waits for a booting node's
+    sshd by retrying only connection-level failures, never authentication or a
+    changed host key (the key install is an idempotent append). ``wrap`` lets a
+    caller record the commands (e.g. ``RecordingTransport``). Raises
+    TransportError/ValueError on failure.
+    """
+    creds = FileCredentialProvider(credentials)
+    user = creds.username
+    key = ensure_keypair(identity)
+    known_hosts.parent.mkdir(parents=True, exist_ok=True)
+    known_hosts.parent.chmod(0o700)
+    askpass = write_askpass_wrapper(askpass_dir)
+    opts = SshOptions(known_hosts=known_hosts)
+    pw_transport = wrap(
+        SSHTransport(
+            device,
+            host,
+            user,
+            identity_file=None,
+            password_credentials=creds,
+            askpass_program=askpass.resolve(),
+            options=opts,
+            runner=runner,
+        )
+    )
+    public_key = key.with_suffix(".pub").read_text(encoding="utf-8")
+    retry_connect(
+        lambda: bootstrap_authorized_key(pw_transport, public_key),
+        wait_s,
+        poll_s,
+        sleep=sleep,
+        clock=clock,
+    )
+    key_transport = wrap(
+        SSHTransport(device, host, user, identity_file=key, options=opts, runner=runner)
+    )
+    res = key_transport.run(["sudo", "-n", "true"])
+    return KeyAuthResult(user, host, res.ok)

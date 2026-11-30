@@ -24,7 +24,7 @@ import secrets
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 from netops360.errors import CommandError
 from netops360.transports.base import CommandResult, Transport
@@ -235,6 +235,57 @@ def wait_for_server(
         if clock() >= deadline:
             return state
         sleep(poll_s)
+
+
+class TlsRecorder(Protocol):
+    """The part of :class:`~netops360.evidence.bundle.EvidenceRecorder` used here."""
+
+    def snapshot(self, phase: str, device: str, name: str, content: Any) -> None: ...
+
+    def result(self, name: str, passed: bool, device: str = "", **detail: Any) -> bool: ...
+
+
+def enable_mutual_tls(
+    transport: Transport,
+    rec: TlsRecorder,
+    device: str,
+    *,
+    ca_pem: str,
+    cert_pem: str,
+    key_pem: str,
+    port: int,
+    client_cn: str,
+    phase_prefix: str = "",
+    wait_timeout_s: float = 180.0,
+) -> bool:
+    """The whole lab TLS setup (``netops telemetry gnmi-tls``): discover, install the
+    certs + GNMI tables, restart gNMI, wait, verify TLS with mandatory client auth,
+    and persist (``config save -y``) only a verified config.
+
+    Snapshots go to ``<phase_prefix>pre|apply|post``. Returns whether TLS with client
+    auth is verified (and persisted). Device errors (NetOps360Error) propagate; the
+    caller records them. Writes are never retried here.
+    """
+    before = discover_service(transport, port)
+    rec.snapshot(f"{phase_prefix}pre", device, "gnmi-service.json", before.to_json())
+    summary = install_tls(
+        transport, ca_pem=ca_pem, cert_pem=cert_pem, key_pem=key_pem, port=port,
+        client_cn=client_cn,
+    )  # fmt: skip
+    rec.snapshot(f"{phase_prefix}apply", device, "summary.json", summary)
+    restart_gnmi_service(transport)
+    after = wait_for_server(transport, port, timeout_s=wait_timeout_s)
+    rec.snapshot(f"{phase_prefix}post", device, "gnmi-service.json", after.to_json())
+    proc = after.process or {}
+    ok = bool(proc.get("tls")) and not proc.get("allow_no_client_auth")
+    rec.result(
+        "gnmi-tls-enabled", ok, device, client_auth=proc.get("client_auth"),
+        listeners=after.listeners,
+    )  # fmt: skip
+    if ok:  # persist only a verified TLS config (saved == running afterwards)
+        save_config(transport)
+        rec.result("gnmi-tls-persisted", True, device, command="config save -y")
+    return ok
 
 
 def restart_gnmi_process(transport: Transport) -> CommandResult:

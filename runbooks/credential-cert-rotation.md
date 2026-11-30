@@ -83,7 +83,7 @@ E. **CA rotation**: `netops pki init --rotate-ca` moves the old CA to `secrets/p
 
 F. **Grafana admin password**: `netops telemetry init-env` only creates `.env` values when absent. Changing an existing Grafana admin password is `UNVERIFIED` in this repository (the env var seeds a new Grafana database only). Grafana is bound to 127.0.0.1.
 
-G. **SSH to sonic-vm**: after a deliberate node redeploy, `netops ssh forget --address <node-ip>` then `netops ssh bootstrap --device <dev> --address <node-ip>` (reads the 0600 `secrets/sonic_vm_credentials` through an askpass helper). Replacing the project key pair itself, and rotating the node's default password, have no command (`UNVERIFIED`; threat T23 is PARTIAL).
+G. **SSH to sonic-vm**: after a deliberate node redeploy, `netops ssh forget --address <node-ip>` then `netops ssh bootstrap --device <dev> --address <node-ip>` (reads the 0600 `secrets/sonic_vm_credentials` through an askpass helper). `netops lab redeploy-node` does both for its one node, and also reuses or re-issues the gNMI server cert (live test pending). Replacing the project key pair itself, and rotating the node's default password, have no command (`UNVERIFIED`; threat T23 is PARTIAL).
 
 ## Stop / escalation conditions
 

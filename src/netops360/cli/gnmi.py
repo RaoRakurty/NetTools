@@ -3,25 +3,17 @@
 from __future__ import annotations
 
 import json
-import time
-from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
 from netops360.config import load_settings
-from netops360.errors import NetOps360Error, TransportError
+from netops360.errors import NetOps360Error
 from netops360.evidence.bundle import EvidenceRecorder
 from netops360.lab.pki import DEFAULT_PKI_DIR, LabPki
 from netops360.telemetry.gnmi import DEFAULT_GNMIC, VERIFIED, GnmiClient
-from netops360.telemetry.gnmi_device import (
-    discover_service,
-    install_tls,
-    restart_gnmi_service,
-    save_config,
-    wait_for_server,
-)
+from netops360.telemetry.gnmi_device import enable_mutual_tls
 from netops360.telemetry.gnmi_probe import GATE, ProbeConfig, run_probe
 from netops360.telemetry.gnmi_target import GnmiTargetError, ResolvedTarget, resolve
 from netops360.transports.base import CommandResult, RecordingTransport, TransportIdentity
@@ -29,14 +21,9 @@ from netops360.transports.ssh import (
     DEFAULT_CREDENTIALS,
     DEFAULT_IDENTITY,
     DEFAULT_KNOWN_HOSTS,
-    FileCredentialProvider,
-    SshOptions,
-    SSHTransport,
-    bootstrap_authorized_key,
-    ensure_keypair,
+    bootstrap_key_auth,
     forget_host_key,
     validate_host,
-    write_askpass_wrapper,
 )
 
 EXIT_FAILED = 1
@@ -229,32 +216,16 @@ def gnmi_tls_cmd(  # noqa: PLR0917 (typer options)
     recorded = RecordingTransport(transport, rec.record_command)
     ok = False
     try:
-        before = discover_service(recorded, target.port)
-        rec.snapshot("pre", device, "gnmi-service.json", before.to_json())
-        summary = install_tls(
+        ok = enable_mutual_tls(
             recorded,
+            rec,
+            device,
             ca_pem=pki.ca_cert.read_text(),
             cert_pem=server.cert.read_text(),
             key_pem=server.key.read_text(),
             port=target.port,
             client_cn=target.client_cn,
         )
-        rec.snapshot("apply", device, "summary.json", summary)
-        restart_gnmi_service(recorded)
-        after = wait_for_server(recorded, target.port)
-        rec.snapshot("post", device, "gnmi-service.json", after.to_json())
-        proc = after.process or {}
-        ok = bool(proc.get("tls")) and not proc.get("allow_no_client_auth")
-        rec.result(
-            "gnmi-tls-enabled",
-            ok,
-            device,
-            client_auth=proc.get("client_auth"),
-            listeners=after.listeners,
-        )
-        if ok:  # persist only a verified TLS config (saved == running afterwards)
-            save_config(recorded)
-            rec.result("gnmi-tls-persisted", True, device, command="config save -y")
     except NetOps360Error as exc:
         rec.result("gnmi-tls-error", False, device, error=str(exc))
         _err(f"FAIL: {exc}")
@@ -359,22 +330,6 @@ SshEnvOpt = Annotated[
 ]
 
 
-_CONNECT_ERRORS = ("Connection refused", "timed out", "Connection reset", "No route to host",
-                   "Connection closed", "kex_exchange_identification")  # fmt: skip
-
-
-def _retry_connect(fn: Callable[[], object], wait_s: int, poll_s: float = 5.0) -> None:
-    deadline = time.monotonic() + wait_s
-    while True:
-        try:
-            fn()
-            return
-        except TransportError as exc:
-            if time.monotonic() >= deadline or not any(e in str(exc) for e in _CONNECT_ERRORS):
-                raise
-        time.sleep(poll_s)
-
-
 @ssh_app.command("bootstrap")
 def ssh_bootstrap(  # noqa: PLR0917 (typer options)
     device: DeviceOpt,
@@ -396,34 +351,20 @@ def ssh_bootstrap(  # noqa: PLR0917 (typer options)
     """
     try:
         host = _node_address(intent_dir, env, device, address)
-        creds = FileCredentialProvider(credentials)
-        user = creds.username
-        key = ensure_keypair(identity)
-        known_hosts.parent.mkdir(parents=True, exist_ok=True)
-        known_hosts.parent.chmod(0o700)
-        askpass = write_askpass_wrapper(Path("tmp/ssh"))
-        pw_transport = SSHTransport(
+        res = bootstrap_key_auth(
             device,
             host,
-            user,
-            identity_file=None,
-            password_credentials=creds,
-            askpass_program=askpass.resolve(),
-            options=SshOptions(known_hosts=known_hosts),
+            credentials=credentials,
+            identity=identity,
+            known_hosts=known_hosts,
+            wait_s=wait_s,
         )
-        _retry_connect(
-            lambda: bootstrap_authorized_key(pw_transport, key.with_suffix(".pub").read_text()),
-            wait_s,
-        )
-        key_transport = SSHTransport(
-            device, host, user, identity_file=key, options=SshOptions(known_hosts=known_hosts)
-        )
-        res = key_transport.run(["sudo", "-n", "true"])
     except (ValueError, NetOps360Error) as exc:
         _err(f"FAIL: {exc}")
         raise typer.Exit(EXIT_FAILED) from None
     typer.echo(
-        f"OK: key auth to {user}@{host} works; passwordless sudo: {'yes' if res.ok else 'no'}"
+        f"OK: key auth to {res.user}@{res.host} works; "
+        f"passwordless sudo: {'yes' if res.sudo_ok else 'no'}"
     )
 
 

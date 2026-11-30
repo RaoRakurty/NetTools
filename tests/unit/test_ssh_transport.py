@@ -6,6 +6,7 @@ import os
 import shlex
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -16,11 +17,14 @@ from netops360.transports.mock import MockTransport
 from netops360.transports.ssh import (
     ASKPASS_CREDENTIALS_ENV,
     FileCredentialProvider,
+    KeyAuthResult,
     SshOptions,
     SSHTransport,
     bootstrap_authorized_key,
+    bootstrap_key_auth,
     ensure_keypair,
     forget_host_key,
+    retry_connect,
     sudo,
     write_askpass_wrapper,
     write_credentials_file,
@@ -216,3 +220,112 @@ def test_ensure_keypair_and_forget_use_argv(tmp_path: Path) -> None:
     assert forgot
     assert seen[0] == ["ssh-keygen", "-q", "-f", str(kh), "-R", "172.30.99.11"]
     assert os.access(kh, os.R_OK)
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.sleeps: list[float] = []
+
+    def sleep(self, s: float) -> None:
+        self.sleeps.append(s)
+        self.now += s
+
+
+def test_retry_connect_retries_only_connection_errors() -> None:
+    clock = FakeClock()
+    attempts: list[int] = []
+
+    def flaky() -> None:
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise TransportError("ssh to admin@172.30.99.11 failed: Connection refused")
+
+    retry_connect(flaky, 60, 5.0, sleep=clock.sleep, clock=lambda: clock.now)
+    assert len(attempts) == 3 and clock.sleeps == [5.0, 5.0]
+
+    def denied() -> None:
+        raise TransportError("ssh to admin@172.30.99.11 failed: Permission denied (password).")
+
+    with pytest.raises(TransportError, match="Permission denied"):
+        retry_connect(denied, 60, sleep=clock.sleep, clock=lambda: clock.now)
+
+    def changed_key() -> None:
+        raise TransportError("ssh to admin@172.30.99.11 failed: Host key verification failed.")
+
+    with pytest.raises(TransportError, match="Host key"):
+        retry_connect(changed_key, 60, sleep=clock.sleep, clock=lambda: clock.now)
+
+    def down() -> None:
+        raise TransportError("ssh to admin@172.30.99.11 failed: Connection timed out")
+
+    clock = FakeClock()
+    with pytest.raises(TransportError, match="timed out"):
+        retry_connect(down, 20, 5.0, sleep=clock.sleep, clock=lambda: clock.now)
+    assert clock.now == 20.0  # gave up at the deadline
+
+
+class ScriptedSsh(FakeSsh):
+    """Unit-test fixture: answers ssh invocations from a list, in order."""
+
+    def __init__(self, answers: list[tuple[int, str, str]]) -> None:
+        super().__init__()
+        self.answers = answers
+
+    def __call__(
+        self, argv: list[str], stdin: str | None, timeout: float, env: Mapping[str, str] | None
+    ) -> tuple[int, str, str]:
+        self.calls.append((argv, stdin, timeout, env))
+        return self.answers.pop(0)
+
+
+def test_bootstrap_key_auth_waits_for_sshd_then_proves_key_auth(tmp_path: Path) -> None:
+    creds = _creds(tmp_path)
+    key = tmp_path / "ssh" / "id"
+    key.parent.mkdir()
+    key.write_text("private")
+    pub = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyMaterial netops360-lab"
+    key.with_suffix(".pub").write_text(pub + "\n")
+    refused = (255, "", "ssh: connect to host 172.30.99.11 port 22: Connection refused")
+    runner = ScriptedSsh([refused, refused, (0, "", ""), (0, "", "")])
+    recorded: list[str] = []
+
+    class Rec:
+        def __init__(self, inner: Transport) -> None:
+            self.inner = inner
+            self.identity, self.capabilities = inner.identity, inner.capabilities
+
+        def run(self, argv: Any, **kw: Any) -> Any:
+            recorded.append(argv[0])
+            return self.inner.run(argv, **kw)
+
+    clock = FakeClock()
+    res = bootstrap_key_auth(
+        "vm1", "172.30.99.11", credentials=creds.path, identity=key,
+        known_hosts=tmp_path / "kh" / "known_hosts", askpass_dir=tmp_path / "askpass",
+        wait_s=300, runner=runner, wrap=Rec, sleep=clock.sleep, clock=lambda: clock.now,
+    )  # fmt: skip
+    assert res == KeyAuthResult("admin", "172.30.99.11", True)
+    assert len(runner.calls) == 4 and len(clock.sleeps) == 2
+    pw_argv, stdin, _, env = runner.calls[2]
+    assert "PreferredAuthentications=password" in pw_argv and stdin == pub + "\n"
+    assert env is not None and SECRET not in " ".join([*pw_argv, *env.values()])
+    key_argv = runner.calls[3][0]
+    assert "BatchMode=yes" in key_argv and str(key) in key_argv
+    assert key_argv[-1] == "sudo -n true"
+    assert recorded == ["sh", "sh", "sh", "sudo"]  # every attempt went through the wrap
+
+
+def test_bootstrap_key_auth_never_retries_auth_failure(tmp_path: Path) -> None:
+    creds = _creds(tmp_path)
+    key = tmp_path / "id"
+    key.write_text("private")
+    key.with_suffix(".pub").write_text("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFake x\n")
+    runner = ScriptedSsh([(255, "", "admin@172.30.99.11: Permission denied (password).")])
+    with pytest.raises(TransportError, match="Permission denied"):
+        bootstrap_key_auth(
+            "vm1", "172.30.99.11", credentials=creds.path, identity=key,
+            known_hosts=tmp_path / "kh", askpass_dir=tmp_path / "askpass", wait_s=300,
+            runner=runner, sleep=lambda s: None,
+        )  # fmt: skip
+    assert len(runner.calls) == 1

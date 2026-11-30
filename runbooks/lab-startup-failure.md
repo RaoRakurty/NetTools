@@ -65,7 +65,7 @@ B. **Bootstrap only** when every container is running but configuration is incom
 
 After either path, restart the consumers that hold stale views if needed: `telemetry/exporter-ctl.sh restart`, `scripts/netops-ctl.sh restart api`.
 
-C. **Single SONiC switch** while the rest of the lab runs: `netops lab redeploy-node --env <env> --node <switch> --i-understand-this-is-disruptive` recreates only that container through a Containerlab 0.83 single-node reconcile (links to running peers are kept), bootstraps only that node and runs the full validation suite. It refuses (exit 4) when another node is not running, the device is locked, the host is busy or artifacts are stale, and refuses hosts (exit 2). Details: [sonic-service-unhealthy](sonic-service-unhealthy.md) recovery 2a. `netops lab up` still refuses a partially running lab, and `containerlab deploy --node-filter` is rejected on a deployed lab, so do not try either for one node.
+C. **Single SONiC switch** while the rest of the lab runs: `netops lab redeploy-node --env <env> --node <switch> --i-understand-this-is-disruptive` recreates only that container through a Containerlab 0.83 single-node reconcile (links to running peers are kept), bootstraps only that node and runs the full validation suite. It refuses (exit 4) when another node is not running, the device is locked, the host is busy or artifacts are stale, and refuses hosts (exit 2). For a sonic-vm switch it also re-keys SSH and re-installs gNMI mutual TLS (live test pending). Details: [sonic-service-unhealthy](sonic-service-unhealthy.md) recovery 2a. `netops lab up` still refuses a partially running lab, and `containerlab deploy --node-filter` is rejected on a deployed lab, so do not try either for one node.
 
 ## Stop / escalation conditions
 

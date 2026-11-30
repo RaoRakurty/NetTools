@@ -44,7 +44,28 @@ The spec prefers a validated incremental mechanism and checkpoint/rollback where
 `netops lab redeploy-node --node X` recreates one dead sonic-vs node. Containerlab 0.83 refuses `deploy --node-filter` on a running lab, so the tool sets a per-node env value in the runtime topology copy, previews with `deploy --dry-run` (which must recreate only that node), deploys, then bootstraps and validates only that node. Live on leaf3: recreated in 2.1 s, back to 50/50 and drift 0 in 85.3 s total.
 
 ## Addendum (2026-11-29): sonic-vm
-The GCU rc=2 "verifying patch updates" race also occurs on sonic-vm. The same readiness gate and postcondition handling apply. Node recovery for sonic-vm via `lab redeploy-node` is **not yet supported**: the node gets a new SSH host key, and gNMI comes back plaintext until `make gnmi-tls` runs.
+The GCU rc=2 "verifying patch updates" race also occurs on sonic-vm. The same readiness gate and postcondition handling apply. Node recovery for sonic-vm via `lab redeploy-node` was at first **not supported**: the node gets a new SSH host key, and gNMI comes back plaintext until `make gnmi-tls` runs.
+
+## Addendum (2026-11-30): sonic-vm single-node recovery
+Status: **IMPLEMENTED, TESTED_OFFLINE; live test pending** (no live run yet, so there are no timings for it).
+
+`lab redeploy-node` now handles a sonic-vm target (in `full-gnmi`: leaf3). It picks the path from the node's effective platform kind in the generated environment. sonic-vs nodes keep the path described above unchanged. For a sonic-vm node the tool runs the steps of the fresh-deploy path (`make lab-up-gnmi`, then `make gnmi-tls`) for that one node. It calls the same library functions as those CLI commands:
+
+1. Preconditions as above, plus a sonic-vm precheck before anything changes: `ssh` and `ssh-keygen` are installed, the 0600 credentials file is valid, and (if the node is a gNMI target) the lab CA exists and either the server cert can be reused or the CA key exists to issue a new one.
+2. Reconcile preview and apply, same as sonic-vs.
+3. Forget only that node's pinned host key in `tmp/ssh/known_hosts` (`netops ssh forget`).
+4. Wait for the VM's sshd (`--vm-ssh-wait-s`, default 600 s; only connection-level errors are retried), install the project key using the credentials file, and prove key-only auth plus passwordless sudo (`netops ssh bootstrap --wait-s`).
+5. Bootstrap that node only, same as sonic-vs.
+6. Re-install gNMI mutual TLS. The existing `secrets/pki/servers/<node>` cert is reused if it chains to the current CA, is valid for at least 7 more days, has the node's IP and name in its SAN, and matches its key. Otherwise a new one is issued like `netops pki server`. The certs are installed, the GNMI tables applied through GCU, gNMI restarted, TLS with client auth verified, then `config save -y` (`netops telemetry gnmi-tls`).
+7. Full validation.
+
+Each phase is a result with timings in the one `lab-redeploy-node-<node>` evidence bundle (`vm-host-key-forget`, `vm-ssh-rekey`, `node-bootstrap`, `gnmi-server-cert`, `vm-gnmi-tls`, plus `redeploy_timings`).
+
+Failure semantics. After the reconcile has started, the node's state is unknown:
+- If the host key cannot be dropped, or the SSH rekey fails (no SSH within the wait, auth or host-key failure, no passwordless sudo), the result is **RECOVERY_REQUIRED (exit 5)**. The VM was recreated but cannot be managed at all, and the cause needs an operator.
+- If the bootstrap fails, the result is exit 1 with validation skipped, as on sonic-vs.
+- If gNMI TLS fails, the result is exit 1 with validation skipped. The node is reachable and bootstrapped, but gNMI may still serve plaintext. Re-run `make gnmi-tls`.
+- No write is retried. Only the read-only wait for sshd polls.
 
 ## Revisit triggers
 Upstream fixes the VS `switch_type`; `-i` disappears; we move to sonic-vm; FRR gains frr-reload in the image.

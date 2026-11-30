@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
@@ -20,7 +21,8 @@ from netops360.evidence.bundle import EvidenceRecorder, verify_bundle
 from netops360.lab.bootstrap import run_bootstrap
 from netops360.lab.generated import GeneratedEnv, load_generated
 from netops360.lab.lifecycle import Lab, check_host_resources, clab_runner, read_host_resources
-from netops360.lab.redeploy import RedeployHooks, RedeployUsageError, execute, prepare
+from netops360.lab.redeploy import SONIC_VM, RedeployHooks, RedeployUsageError, execute, prepare
+from netops360.lab.redeploy_vm import DEFAULT_SSH_WAIT_S, gnmi_target, sonic_vm_hooks
 from netops360.lab.session import make_clients, new_recorder
 from netops360.scenarios.framework import authorize
 from netops360.scenarios.runner import run_scenario
@@ -217,6 +219,12 @@ def lab_redeploy_node(  # noqa: PLR0917 (typer options)
     profile: Annotated[
         str | None, typer.Option("--profile", help="Profile (job store for the lock check).")
     ] = None,
+    vm_ssh_wait_s: Annotated[
+        int,
+        typer.Option(
+            "--vm-ssh-wait-s", min=0, help="sonic-vm only: wait this long for the VM's sshd."
+        ),
+    ] = DEFAULT_SSH_WAIT_S,
     intent_dir: IntentDir = Path("intent"),
     generated_dir: GenDir = Path("artifacts/generated"),
     evidence_dir: EvidenceDir = Path("artifacts/evidence"),
@@ -225,8 +233,11 @@ def lab_redeploy_node(  # noqa: PLR0917 (typer options)
 
     Uses a Containerlab single-node reconcile (links to running peers are kept),
     previewed with --dry-run and refused unless it recreates exactly NODE. Hosts are
-    refused. Exit 2 unknown/host node, 4 unauthorized or precondition failed,
-    1 bootstrap/validation failed, 5 RECOVERY_REQUIRED.
+    refused. A sonic-vm node is also re-keyed (forget its old host key, wait for SSH,
+    install the project key) before the bootstrap and gets gNMI mutual TLS re-installed
+    after it. Exit 2 unknown/host node, 4 unauthorized or precondition failed,
+    1 bootstrap/gNMI TLS/validation failed, 5 RECOVERY_REQUIRED (incl. a recreated
+    sonic-vm that is unreachable over SSH).
     """
     try:
         how = authorize(disruptive)
@@ -247,6 +258,13 @@ def lab_redeploy_node(  # noqa: PLR0917 (typer options)
 
     hooks = RedeployHooks(bootstrap, validate, lambda: _held_locks(profile))
     try:  # refuse before anything changes (the reconcile preview is a --dry-run)
+        dev = gen.devices.get(node)
+        if dev is not None and dev.platform_kind == SONIC_VM:  # new host key, plaintext gNMI
+            vm = sonic_vm_hooks(
+                gen, node, gnmi_target(intent_dir, env, node), ssh_wait_s=vm_ssh_wait_s,
+                echo=typer.echo,
+            )  # fmt: skip
+            hooks = replace(hooks, vm=vm)
         prepared = prepare(lab, gen, node, hooks)
     except RedeployUsageError as exc:
         _err(f"usage: {exc}")

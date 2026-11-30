@@ -217,6 +217,38 @@ def test_install_tls_sends_key_only_on_stdin() -> None:
     assert next(a for a, _ in other.calls if "apply-patch" in a)[-1] != path  # unpredictable
 
 
+@pytest.mark.parametrize(("tls_on", "persisted"), [(True, True), (False, False)])
+def test_enable_mutual_tls_persists_only_verified_tls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tls_on: bool, persisted: bool
+) -> None:
+    from netops360.telemetry import gnmi_device as gd
+
+    steps: list[str] = []
+    state = gd.GnmiServiceState(
+        {}, {}, {}, True, {"tls": tls_on, "client_auth": "cert"}, ["*:8080"]
+    )
+    monkeypatch.setattr(gd, "discover_service", lambda t, p: steps.append("discover") or state)
+    monkeypatch.setattr(gd, "install_tls", lambda t, **kw: steps.append("install") or {"ok": 1})
+    monkeypatch.setattr(gd, "restart_gnmi_service", lambda t: steps.append("restart"))
+    monkeypatch.setattr(gd, "wait_for_server", lambda t, p, **kw: steps.append("wait") or state)
+    monkeypatch.setattr(gd, "save_config", lambda t: steps.append("save"))
+    rec = EvidenceRecorder(tmp_path, environment="e", operation="t", git=lambda _: {})
+    ok = gd.enable_mutual_tls(
+        MockTransport("vm1"), rec, "vm1", ca_pem="C", cert_pem="C", key_pem="K", port=8080,
+        client_cn="netops360-collector", phase_prefix="gnmi-tls-",
+    )  # fmt: skip
+    assert ok is tls_on
+    assert steps == ["discover", "install", "restart", "wait", *(["save"] if persisted else [])]
+    assert set(rec._snapshots) == {
+        "snapshots/gnmi-tls-pre/vm1/gnmi-service.json",
+        "snapshots/gnmi-tls-apply/vm1/summary.json",
+        "snapshots/gnmi-tls-post/vm1/gnmi-service.json",
+    }
+    assert [r["check"] for r in rec.results] == [
+        "gnmi-tls-enabled", *(["gnmi-tls-persisted"] if persisted else []),
+    ]  # fmt: skip
+
+
 # --------------------------------------------------------------------------- streaming
 
 

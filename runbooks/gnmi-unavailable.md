@@ -77,7 +77,7 @@ Re-running is supported (`bundles/20261129T075940Z-...` is a passing re-run).
 
 B. **Missing certificates on the host**: `make pki-init` (creates the CA and the `netops360-collector` client cert if absent), `netops pki server --name <dev> --ip <node-ip>`, then A.
 
-C. **Node unreachable over SSH after a redeploy** (new host key): `netops ssh forget --env full-gnmi --device leaf3` then `netops ssh bootstrap --env full-gnmi --device leaf3 --wait-s 300` (uses the 0600 credentials file through askpass), then `netops lab bootstrap --env full-gnmi` and A. A redeployed sonic-vm boots with the factory CONFIG_DB: gNMI is plaintext again until A runs.
+C. **Node unreachable over SSH after a redeploy** (new host key): `netops ssh forget --env full-gnmi --device leaf3` then `netops ssh bootstrap --env full-gnmi --device leaf3 --wait-s 300` (uses the 0600 credentials file through askpass), then `netops lab bootstrap --env full-gnmi` and A. A redeployed sonic-vm boots with the factory CONFIG_DB: gNMI is plaintext again until A runs. If you redeployed only that node with `netops lab redeploy-node --env full-gnmi --node leaf3 --i-understand-this-is-disruptive`, these steps and A are already part of it (IMPLEMENTED, TESTED_OFFLINE; live test pending). Use C manually only after a full lab redeploy, or if `redeploy-node` exited 1 at the gNMI TLS step (then run A).
 
 D. **Collector restart** after A or a lab redeploy: `make gnmic-down gnmic-up`; `make gnmic-status` should report about 140 samples for leaf3.
 
