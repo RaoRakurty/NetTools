@@ -1,0 +1,131 @@
+{
+  "config_db_managed": {
+    "INTERFACE": {
+      "Ethernet0": {},
+      "Ethernet0|10.0.0.1/31": {},
+      "Ethernet4": {},
+      "Ethernet4|10.0.0.7/31": {},
+      "Ethernet8": {},
+      "Ethernet8|192.168.10.1/24": {}
+    },
+    "LOOPBACK_INTERFACE": {
+      "Loopback0": {},
+      "Loopback0|10.255.0.11/32": {}
+    },
+    "PORT": {
+      "Ethernet0": {
+        "admin_status": "up"
+      },
+      "Ethernet4": {
+        "admin_status": "up"
+      },
+      "Ethernet8": {
+        "admin_status": "up"
+      }
+    }
+  },
+  "frr_owned": {
+    "bgp": {
+      "address_families": {
+        "ipv4 unicast": [
+          "network 10.255.0.11/32",
+          "network 192.168.10.0/24",
+          "neighbor 10.0.0.0 route-map FABRIC-IMPORT in",
+          "neighbor 10.0.0.0 route-map FABRIC-EXPORT out",
+          "neighbor 10.0.0.6 route-map FABRIC-IMPORT in",
+          "neighbor 10.0.0.6 route-map FABRIC-EXPORT out",
+          "maximum-paths 8"
+        ]
+      },
+      "asn": 65001,
+      "global": [
+        "bgp router-id 10.255.0.11",
+        "timers bgp 3 12",
+        "neighbor 10.0.0.0 remote-as 65000",
+        "neighbor 10.0.0.0 description spine1:Ethernet0",
+        "neighbor 10.0.0.6 remote-as 65000",
+        "neighbor 10.0.0.6 description spine2:Ethernet0"
+      ]
+    },
+    "prefix_lists": {
+      "DEFAULT_ROUTE|10": "ip prefix-list DEFAULT_ROUTE seq 10 permit 0.0.0.0/0",
+      "FABRIC_P2P|10": "ip prefix-list FABRIC_P2P seq 10 permit 10.0.0.0/24 ge 31",
+      "HOST_SUBNETS|10": "ip prefix-list HOST_SUBNETS seq 10 permit 192.168.10.0/24",
+      "HOST_SUBNETS|20": "ip prefix-list HOST_SUBNETS seq 20 permit 192.168.20.0/24",
+      "HOST_SUBNETS|30": "ip prefix-list HOST_SUBNETS seq 30 permit 192.168.30.0/24",
+      "LOOPBACKS|10": "ip prefix-list LOOPBACKS seq 10 permit 10.255.0.0/24 ge 32",
+      "MGMT|10": "ip prefix-list MGMT seq 10 permit 172.30.100.0/24 le 32"
+    },
+    "route_maps": {
+      "FABRIC-EXPORT|10": {
+        "action": "deny",
+        "body": [
+          "match ip address prefix-list MGMT"
+        ]
+      },
+      "FABRIC-EXPORT|20": {
+        "action": "deny",
+        "body": [
+          "match ip address prefix-list DEFAULT_ROUTE"
+        ]
+      },
+      "FABRIC-EXPORT|30": {
+        "action": "deny",
+        "body": [
+          "match ip address prefix-list FABRIC_P2P"
+        ]
+      },
+      "FABRIC-EXPORT|40": {
+        "action": "permit",
+        "body": [
+          "match ip address prefix-list LOOPBACKS"
+        ]
+      },
+      "FABRIC-EXPORT|50": {
+        "action": "permit",
+        "body": [
+          "match ip address prefix-list HOST_SUBNETS"
+        ]
+      },
+      "FABRIC-EXPORT|65535": {
+        "action": "deny",
+        "body": []
+      },
+      "FABRIC-IMPORT|10": {
+        "action": "deny",
+        "body": [
+          "match ip address prefix-list MGMT"
+        ]
+      },
+      "FABRIC-IMPORT|20": {
+        "action": "deny",
+        "body": [
+          "match ip address prefix-list DEFAULT_ROUTE"
+        ]
+      },
+      "FABRIC-IMPORT|30": {
+        "action": "deny",
+        "body": [
+          "match ip address prefix-list FABRIC_P2P"
+        ]
+      },
+      "FABRIC-IMPORT|40": {
+        "action": "permit",
+        "body": [
+          "match ip address prefix-list LOOPBACKS"
+        ]
+      },
+      "FABRIC-IMPORT|50": {
+        "action": "permit",
+        "body": [
+          "match ip address prefix-list HOST_SUBNETS"
+        ]
+      },
+      "FABRIC-IMPORT|65535": {
+        "action": "deny",
+        "body": []
+      }
+    },
+    "unsupported": []
+  }
+}

@@ -1,0 +1,1138 @@
+{
+  "bundle_version": 1,
+  "capabilities": {},
+  "environment": "full-gnmi",
+  "files": [
+    {
+      "path": "operations.jsonl",
+      "sha256": "f5d5463fc33869ea68277db931e55768a3af3cc3a3a1209b9446f56ddbc2fc51"
+    },
+    {
+      "path": "results.json",
+      "sha256": "464d318e34462e5c6914a088986016da26c61d78d5ac9ecc121e04af23052b00"
+    },
+    {
+      "path": "snapshots/plan/fabric/plan.json",
+      "sha256": "3ef28125ffe8136633d3eca932cbe3b46d43b093db1380a6ab8317f51470608c"
+    },
+    {
+      "path": "snapshots/plan/fabric/prechecks.json",
+      "sha256": "b0e158906617316135c9a3c75df8c7e135742c57b29db5396122c754a045e6c0"
+    }
+  ],
+  "finished_utc": "2026-11-30T00:43:58Z",
+  "generated_manifest_sha256": "77952486d14b79f2375064f91b71cfe1f05857dd99ba9b5172706025296485d2",
+  "git": {
+    "dirty": false,
+    "revision": "b1e3e5c72d9cf98a9ffb9f38e2df613f05a91c10"
+  },
+  "intent_sha256": "6fe58c9ddaaefc9ffd64dee8f0d2c694d7146c7d4b56d46aa8e7b49e091c3932",
+  "limitations": [
+    "virtual switch: no ASIC hashing claims",
+    "virtual switch: no line-rate, QoS/PFC/ECN, optics or platform telemetry claims",
+    "SONiC show commands unusable on this image (no sudo); structured sources used instead",
+    "docker restart of a sonic-vs node kills it (supervisord not restarted, links lost); recovery = `netops lab redeploy-node` (single-node recreate + bootstrap + validate)",
+    "gNMI/telemetry service absent on docker-sonic-vs",
+    "sonic-vm (vrnetlab QEMU, same SONiC build): reached over key-only SSH with sonic-vm command variants (sudo config, per-container supervisorctl, bgp-container vtysh)",
+    "sonic-vm: bgpcfgd is stopped at runtime (single BGP writer); it restarts with the bgp container, which the services check and drift detection report until bootstrap re-runs"
+  ],
+  "operation": "plan",
+  "operations": [
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 1
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 2
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 3
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 4
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 5
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 6
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 7
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 8
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 9
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 10
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 11
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 12
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 13
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 14
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 15
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 16
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "--help"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 17
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "leaf1",
+      "rc": 3,
+      "seq": 18
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "4",
+        "KEYS",
+        "PORT|*"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 19
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "KEYS",
+        "PORT_TABLE:PortInitDone"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 20
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--var-json",
+        "FEATURE"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 21
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "leaf1",
+      "rc": 3,
+      "seq": 22
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 23
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "addr"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 24
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "PORT_TABLE:Ethernet0"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 25
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "PORT_TABLE:Ethernet4"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 26
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "PORT_TABLE:Ethernet8"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 27
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 28
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 29
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 30
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 31
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 32
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 33
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "--help"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 34
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "leaf2",
+      "rc": 3,
+      "seq": 35
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "4",
+        "KEYS",
+        "PORT|*"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 36
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "KEYS",
+        "PORT_TABLE:PortInitDone"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 37
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--var-json",
+        "FEATURE"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 38
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "leaf2",
+      "rc": 3,
+      "seq": 39
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 40
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "addr"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 41
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "PORT_TABLE:Ethernet0"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 42
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "PORT_TABLE:Ethernet4"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 43
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "PORT_TABLE:Ethernet8"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 44
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 45
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 46
+    },
+    {
+      "argv": [
+        "docker",
+        "exec",
+        "bgp",
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 47
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 48
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 49
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 50
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "apply-patch",
+        "--help"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 51
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "rc=0; for c in \"$@\"; do docker exec \"$c\" supervisorctl status </dev/null; r=$?; if [ \"$r\" -eq 3 ]; then rc=3; elif [ \"$r\" -ne 0 ] && [ \"$r\" -ne 1 ]; then rc=$r; fi; done; exit $rc",
+        "sh",
+        "database",
+        "swss",
+        "syncd",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 3,
+      "seq": 52
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "4",
+        "KEYS",
+        "PORT|*"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 53
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "KEYS",
+        "PORT_TABLE:PortInitDone"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 54
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--var-json",
+        "FEATURE"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 55
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "rc=0; for c in \"$@\"; do docker exec \"$c\" supervisorctl status </dev/null; r=$?; if [ \"$r\" -eq 3 ]; then rc=3; elif [ \"$r\" -ne 0 ] && [ \"$r\" -ne 1 ]; then rc=$r; fi; done; exit $rc",
+        "sh",
+        "database",
+        "swss",
+        "syncd",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 3,
+      "seq": 56
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 57
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 58
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 59
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "addr"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 60
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "PORT_TABLE:Ethernet0"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 61
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "PORT_TABLE:Ethernet4"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 62
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "PORT_TABLE:Ethernet8"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 63
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 64
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 65
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 66
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 67
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 68
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 69
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "--help"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 70
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "spine1",
+      "rc": 3,
+      "seq": 71
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "4",
+        "KEYS",
+        "PORT|*"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 72
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "KEYS",
+        "PORT_TABLE:PortInitDone"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 73
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--var-json",
+        "FEATURE"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 74
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "spine1",
+      "rc": 3,
+      "seq": 75
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 76
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "addr"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 77
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "PORT_TABLE:Ethernet0"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 78
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "PORT_TABLE:Ethernet4"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 79
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "PORT_TABLE:Ethernet8"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 80
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 81
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 82
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 83
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 84
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 85
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 86
+    },
+    {
+      "argv": [
+        "config",
+        "apply-patch",
+        "--help"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 87
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "spine2",
+      "rc": 3,
+      "seq": 88
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "4",
+        "KEYS",
+        "PORT|*"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 89
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "KEYS",
+        "PORT_TABLE:PortInitDone"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 90
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--var-json",
+        "FEATURE"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 91
+    },
+    {
+      "argv": [
+        "supervisorctl",
+        "status"
+      ],
+      "device": "spine2",
+      "rc": 3,
+      "seq": 92
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp ipv4 unicast summary json"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 93
+    },
+    {
+      "argv": [
+        "ip",
+        "-j",
+        "addr"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 94
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "PORT_TABLE:Ethernet0"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 95
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "PORT_TABLE:Ethernet4"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 96
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "HGETALL",
+        "PORT_TABLE:Ethernet8"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 97
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp neighbors json"
+      ],
+      "device": "leaf1",
+      "rc": 0,
+      "seq": 98
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp neighbors json"
+      ],
+      "device": "leaf2",
+      "rc": 0,
+      "seq": 99
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp neighbors json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 100
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp neighbors json"
+      ],
+      "device": "spine1",
+      "rc": 0,
+      "seq": 101
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show bgp neighbors json"
+      ],
+      "device": "spine2",
+      "rc": 0,
+      "seq": 102
+    }
+  ],
+  "plan": {
+    "digest": "709ce7e126be5caba3b3b9d0b3b4904d7fe040d29813d971cfd9f702daa021b4",
+    "job_id": "b7beda6a433841f3b89e16e937c74d6d",
+    "plan_id": "8f674cebf999422691bdb18ca842e261"
+  },
+  "platform": "sonic-vm+sonic-vs",
+  "results_summary": {
+    "checks_passed": 45,
+    "checks_total": 45,
+    "steps": []
+  },
+  "run_id": "f5a039057fa9",
+  "snapshots": [
+    "snapshots/plan/fabric/plan.json",
+    "snapshots/plan/fabric/prechecks.json"
+  ],
+  "sonic_build": {},
+  "started_utc": "2026-11-30T00:43:43Z",
+  "status": "passed",
+  "targets": [
+    "host1",
+    "host2",
+    "host3",
+    "leaf1",
+    "leaf2",
+    "leaf3",
+    "spine1",
+    "spine2"
+  ]
+}

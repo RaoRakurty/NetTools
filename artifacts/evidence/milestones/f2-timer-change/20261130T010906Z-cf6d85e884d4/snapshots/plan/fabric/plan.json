@@ -1,0 +1,815 @@
+{
+  "approval_requirement": "single-approver",
+  "blast_radius": {
+    "devices": [
+      "leaf1",
+      "leaf2",
+      "leaf3",
+      "spine1",
+      "spine2"
+    ],
+    "max_concurrent_session_resets": 1,
+    "redundancy": {
+      "leaf1": {
+        "fabric_uplinks": 2,
+        "role": "leaf"
+      },
+      "leaf2": {
+        "fabric_uplinks": 2,
+        "role": "leaf"
+      },
+      "leaf3": {
+        "fabric_uplinks": 2,
+        "role": "leaf"
+      },
+      "spine1": {
+        "fabric_uplinks": 3,
+        "role": "spine"
+      },
+      "spine2": {
+        "fabric_uplinks": 3,
+        "role": "spine"
+      }
+    },
+    "session_resets": [
+      {
+        "device": "spine1",
+        "peer_device": "leaf1",
+        "peer_ip": "10.0.0.1"
+      },
+      {
+        "device": "spine1",
+        "peer_device": "leaf2",
+        "peer_ip": "10.0.0.3"
+      },
+      {
+        "device": "spine1",
+        "peer_device": "leaf3",
+        "peer_ip": "10.0.0.5"
+      },
+      {
+        "device": "spine2",
+        "peer_device": "leaf1",
+        "peer_ip": "10.0.0.7"
+      },
+      {
+        "device": "spine2",
+        "peer_device": "leaf2",
+        "peer_ip": "10.0.0.9"
+      },
+      {
+        "device": "spine2",
+        "peer_device": "leaf3",
+        "peer_ip": "10.0.0.11"
+      }
+    ],
+    "traffic": "each session reset withdraws one of a dual-homed leaf's two paths; traffic shifts to the other spine (ECMP) and returns when the session re-establishes; no host loses all paths (one reset at a time, never both spines)",
+    "unchanged_targets": []
+  },
+  "created_at": "2026-11-30T01:09:06.544Z",
+  "creator": "rao",
+  "current_state_snapshot_digest": "1f6898d0b585e868da998a59d0734f893687fc64f0c508daafbcc8618868c617",
+  "device_snapshot_digests": {
+    "leaf1": "4ffff040f318f864ed2554a8bf8a12502d2e4238b5253cada81e6db59878f134",
+    "leaf2": "53f68a8b8814915273aecb42de0a5bfcd0e8aaf7f997c325b2d6ce87e9d1cb7f",
+    "leaf3": "6df7f0c7aa33d2b797d5bb0a8df530fdf903c86491f935c63d0da8710c9bc287",
+    "spine1": "1dbb5f2b6b232174b5e7bb75049a298641973c69c5b154507a9cdf1d59100473",
+    "spine2": "e43252d5d4ad3254302f25239338721d61d72fedece90c123c465116c62f3887"
+  },
+  "diff": {
+    "leaf1": {
+      "config_db_patch": [],
+      "frr_delta": [
+        "router bgp 65001",
+        " no timers bgp 3 9",
+        " timers bgp 3 12",
+        "exit"
+      ],
+      "unsaved": []
+    },
+    "leaf2": {
+      "config_db_patch": [],
+      "frr_delta": [
+        "router bgp 65002",
+        " no timers bgp 3 9",
+        " timers bgp 3 12",
+        "exit"
+      ],
+      "unsaved": []
+    },
+    "leaf3": {
+      "config_db_patch": [],
+      "frr_delta": [
+        "router bgp 65003",
+        " no timers bgp 3 9",
+        " timers bgp 3 12",
+        "exit"
+      ],
+      "unsaved": []
+    },
+    "spine1": {
+      "config_db_patch": [],
+      "frr_delta": [
+        "router bgp 65000",
+        " no timers bgp 3 9",
+        " timers bgp 3 12",
+        "exit"
+      ],
+      "unsaved": []
+    },
+    "spine2": {
+      "config_db_patch": [],
+      "frr_delta": [
+        "router bgp 65000",
+        " no timers bgp 3 9",
+        " timers bgp 3 12",
+        "exit"
+      ],
+      "unsaved": []
+    }
+  },
+  "diff_digest": "19197aa7f0c266f326c8da4c3eeaa45285c8a78f6c7a349d96abe10d45cfd698",
+  "digest": "a768bedd2078bd62ae0081f321d981a515613c35e50282769a02c4472e3f2a41",
+  "environment": "full-gnmi",
+  "expires_at": "2026-11-30T01:39:06.544Z",
+  "generated_manifest_sha256": "77952486d14b79f2375064f91b71cfe1f05857dd99ba9b5172706025296485d2",
+  "git_dirty": false,
+  "git_sha": "ee68bbc8c3104c2b8f358366c0d2193225623356",
+  "intent_sha256": "6fe58c9ddaaefc9ffd64dee8f0d2c694d7146c7d4b56d46aa8e7b49e091c3932",
+  "operations": [
+    {
+      "detail": {
+        "path": "backups/4f4a88f1da9f46e1ae70205b119c5790/leaf1"
+      },
+      "device": "leaf1",
+      "disruptive": false,
+      "kind": "backup",
+      "seq": 1,
+      "stage": "canary"
+    },
+    {
+      "detail": {
+        "name": "netops360-4f4a88f1da9f"
+      },
+      "device": "leaf1",
+      "disruptive": false,
+      "kind": "checkpoint",
+      "seq": 2,
+      "stage": "canary"
+    },
+    {
+      "detail": {
+        "lines": 4
+      },
+      "device": "leaf1",
+      "disruptive": false,
+      "kind": "frr-apply",
+      "seq": 3,
+      "stage": "canary"
+    },
+    {
+      "detail": {},
+      "device": "leaf1",
+      "disruptive": false,
+      "kind": "postcheck",
+      "seq": 4,
+      "stage": "canary"
+    },
+    {
+      "detail": {},
+      "device": "leaf1",
+      "disruptive": false,
+      "kind": "persist",
+      "seq": 5,
+      "stage": "canary"
+    },
+    {
+      "detail": {
+        "checks": [
+          "bgp-all",
+          "routes-ecmp-leaves",
+          "host-pings"
+        ]
+      },
+      "device": "",
+      "disruptive": false,
+      "kind": "stage-gate",
+      "seq": 6,
+      "stage": "canary"
+    },
+    {
+      "detail": {
+        "path": "backups/4f4a88f1da9f46e1ae70205b119c5790/leaf2"
+      },
+      "device": "leaf2",
+      "disruptive": false,
+      "kind": "backup",
+      "seq": 7,
+      "stage": "batch-1"
+    },
+    {
+      "detail": {
+        "name": "netops360-4f4a88f1da9f"
+      },
+      "device": "leaf2",
+      "disruptive": false,
+      "kind": "checkpoint",
+      "seq": 8,
+      "stage": "batch-1"
+    },
+    {
+      "detail": {
+        "lines": 4
+      },
+      "device": "leaf2",
+      "disruptive": false,
+      "kind": "frr-apply",
+      "seq": 9,
+      "stage": "batch-1"
+    },
+    {
+      "detail": {},
+      "device": "leaf2",
+      "disruptive": false,
+      "kind": "postcheck",
+      "seq": 10,
+      "stage": "batch-1"
+    },
+    {
+      "detail": {},
+      "device": "leaf2",
+      "disruptive": false,
+      "kind": "persist",
+      "seq": 11,
+      "stage": "batch-1"
+    },
+    {
+      "detail": {
+        "path": "backups/4f4a88f1da9f46e1ae70205b119c5790/leaf3"
+      },
+      "device": "leaf3",
+      "disruptive": false,
+      "kind": "backup",
+      "seq": 12,
+      "stage": "batch-1"
+    },
+    {
+      "detail": {
+        "name": "netops360-4f4a88f1da9f"
+      },
+      "device": "leaf3",
+      "disruptive": false,
+      "kind": "checkpoint",
+      "seq": 13,
+      "stage": "batch-1"
+    },
+    {
+      "detail": {
+        "lines": 4
+      },
+      "device": "leaf3",
+      "disruptive": false,
+      "kind": "frr-apply",
+      "seq": 14,
+      "stage": "batch-1"
+    },
+    {
+      "detail": {},
+      "device": "leaf3",
+      "disruptive": false,
+      "kind": "postcheck",
+      "seq": 15,
+      "stage": "batch-1"
+    },
+    {
+      "detail": {},
+      "device": "leaf3",
+      "disruptive": false,
+      "kind": "persist",
+      "seq": 16,
+      "stage": "batch-1"
+    },
+    {
+      "detail": {
+        "checks": [
+          "bgp-all",
+          "routes-ecmp-leaves",
+          "host-pings"
+        ]
+      },
+      "device": "",
+      "disruptive": false,
+      "kind": "stage-gate",
+      "seq": 17,
+      "stage": "batch-1"
+    },
+    {
+      "detail": {
+        "path": "backups/4f4a88f1da9f46e1ae70205b119c5790/spine1"
+      },
+      "device": "spine1",
+      "disruptive": false,
+      "kind": "backup",
+      "seq": 18,
+      "stage": "batch-2"
+    },
+    {
+      "detail": {
+        "name": "netops360-4f4a88f1da9f"
+      },
+      "device": "spine1",
+      "disruptive": false,
+      "kind": "checkpoint",
+      "seq": 19,
+      "stage": "batch-2"
+    },
+    {
+      "detail": {
+        "lines": 4
+      },
+      "device": "spine1",
+      "disruptive": false,
+      "kind": "frr-apply",
+      "seq": 20,
+      "stage": "batch-2"
+    },
+    {
+      "detail": {
+        "command": [
+          "vtysh",
+          "-c",
+          "clear bgp ipv4 unicast 10.0.0.1"
+        ],
+        "negotiated_hold_after_ms": 12000,
+        "negotiated_hold_before_ms": 9000,
+        "peer_device": "leaf1",
+        "peer_ip": "10.0.0.1",
+        "reason": "negotiated hold 9000 ms -> 12000 ms: once spine1 is configured, min(spine1 12000 ms, leaf1 12000 ms) differs from the negotiated value (hold time is negotiated in OPEN; it changes only when the session re-establishes)"
+      },
+      "device": "spine1",
+      "disruptive": true,
+      "kind": "bgp-session-reset",
+      "seq": 21,
+      "stage": "batch-2"
+    },
+    {
+      "detail": {
+        "command": [
+          "vtysh",
+          "-c",
+          "clear bgp ipv4 unicast 10.0.0.3"
+        ],
+        "negotiated_hold_after_ms": 12000,
+        "negotiated_hold_before_ms": 9000,
+        "peer_device": "leaf2",
+        "peer_ip": "10.0.0.3",
+        "reason": "negotiated hold 9000 ms -> 12000 ms: once spine1 is configured, min(spine1 12000 ms, leaf2 12000 ms) differs from the negotiated value (hold time is negotiated in OPEN; it changes only when the session re-establishes)"
+      },
+      "device": "spine1",
+      "disruptive": true,
+      "kind": "bgp-session-reset",
+      "seq": 22,
+      "stage": "batch-2"
+    },
+    {
+      "detail": {
+        "command": [
+          "vtysh",
+          "-c",
+          "clear bgp ipv4 unicast 10.0.0.5"
+        ],
+        "negotiated_hold_after_ms": 12000,
+        "negotiated_hold_before_ms": 9000,
+        "peer_device": "leaf3",
+        "peer_ip": "10.0.0.5",
+        "reason": "negotiated hold 9000 ms -> 12000 ms: once spine1 is configured, min(spine1 12000 ms, leaf3 12000 ms) differs from the negotiated value (hold time is negotiated in OPEN; it changes only when the session re-establishes)"
+      },
+      "device": "spine1",
+      "disruptive": true,
+      "kind": "bgp-session-reset",
+      "seq": 23,
+      "stage": "batch-2"
+    },
+    {
+      "detail": {},
+      "device": "spine1",
+      "disruptive": false,
+      "kind": "postcheck",
+      "seq": 24,
+      "stage": "batch-2"
+    },
+    {
+      "detail": {},
+      "device": "spine1",
+      "disruptive": false,
+      "kind": "persist",
+      "seq": 25,
+      "stage": "batch-2"
+    },
+    {
+      "detail": {
+        "checks": [
+          "bgp-all",
+          "routes-ecmp-leaves",
+          "host-pings"
+        ]
+      },
+      "device": "",
+      "disruptive": false,
+      "kind": "stage-gate",
+      "seq": 26,
+      "stage": "batch-2"
+    },
+    {
+      "detail": {
+        "path": "backups/4f4a88f1da9f46e1ae70205b119c5790/spine2"
+      },
+      "device": "spine2",
+      "disruptive": false,
+      "kind": "backup",
+      "seq": 27,
+      "stage": "batch-3"
+    },
+    {
+      "detail": {
+        "name": "netops360-4f4a88f1da9f"
+      },
+      "device": "spine2",
+      "disruptive": false,
+      "kind": "checkpoint",
+      "seq": 28,
+      "stage": "batch-3"
+    },
+    {
+      "detail": {
+        "lines": 4
+      },
+      "device": "spine2",
+      "disruptive": false,
+      "kind": "frr-apply",
+      "seq": 29,
+      "stage": "batch-3"
+    },
+    {
+      "detail": {
+        "command": [
+          "vtysh",
+          "-c",
+          "clear bgp ipv4 unicast 10.0.0.7"
+        ],
+        "negotiated_hold_after_ms": 12000,
+        "negotiated_hold_before_ms": 9000,
+        "peer_device": "leaf1",
+        "peer_ip": "10.0.0.7",
+        "reason": "negotiated hold 9000 ms -> 12000 ms: once spine2 is configured, min(spine2 12000 ms, leaf1 12000 ms) differs from the negotiated value (hold time is negotiated in OPEN; it changes only when the session re-establishes)"
+      },
+      "device": "spine2",
+      "disruptive": true,
+      "kind": "bgp-session-reset",
+      "seq": 30,
+      "stage": "batch-3"
+    },
+    {
+      "detail": {
+        "command": [
+          "vtysh",
+          "-c",
+          "clear bgp ipv4 unicast 10.0.0.9"
+        ],
+        "negotiated_hold_after_ms": 12000,
+        "negotiated_hold_before_ms": 9000,
+        "peer_device": "leaf2",
+        "peer_ip": "10.0.0.9",
+        "reason": "negotiated hold 9000 ms -> 12000 ms: once spine2 is configured, min(spine2 12000 ms, leaf2 12000 ms) differs from the negotiated value (hold time is negotiated in OPEN; it changes only when the session re-establishes)"
+      },
+      "device": "spine2",
+      "disruptive": true,
+      "kind": "bgp-session-reset",
+      "seq": 31,
+      "stage": "batch-3"
+    },
+    {
+      "detail": {
+        "command": [
+          "vtysh",
+          "-c",
+          "clear bgp ipv4 unicast 10.0.0.11"
+        ],
+        "negotiated_hold_after_ms": 12000,
+        "negotiated_hold_before_ms": 9000,
+        "peer_device": "leaf3",
+        "peer_ip": "10.0.0.11",
+        "reason": "negotiated hold 9000 ms -> 12000 ms: once spine2 is configured, min(spine2 12000 ms, leaf3 12000 ms) differs from the negotiated value (hold time is negotiated in OPEN; it changes only when the session re-establishes)"
+      },
+      "device": "spine2",
+      "disruptive": true,
+      "kind": "bgp-session-reset",
+      "seq": 32,
+      "stage": "batch-3"
+    },
+    {
+      "detail": {},
+      "device": "spine2",
+      "disruptive": false,
+      "kind": "postcheck",
+      "seq": 33,
+      "stage": "batch-3"
+    },
+    {
+      "detail": {},
+      "device": "spine2",
+      "disruptive": false,
+      "kind": "persist",
+      "seq": 34,
+      "stage": "batch-3"
+    },
+    {
+      "detail": {
+        "checks": [
+          "bgp-all",
+          "routes-ecmp-leaves",
+          "host-pings"
+        ]
+      },
+      "device": "",
+      "disruptive": false,
+      "kind": "stage-gate",
+      "seq": 35,
+      "stage": "batch-3"
+    }
+  ],
+  "plan_id": "4f4a88f1da9f46e1ae70205b119c5790",
+  "precheck_result_digest": "0b464e731b9f6b9194f2988fa6ce12fcabd6f82b4c70ef5b6bc9a631dfc610d9",
+  "prechecks": [
+    {
+      "check": "sonic-identity",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "single-bgp-owner",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "gcu-available",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "ready-for-writes",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "services-running",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "bgp-established",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "interfaces-and-ips",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "frr-owned-constructs-parseable",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "not-held-for-recovery",
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "sonic-identity",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "single-bgp-owner",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "gcu-available",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "ready-for-writes",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "services-running",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "bgp-established",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "interfaces-and-ips",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "frr-owned-constructs-parseable",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "not-held-for-recovery",
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "sonic-identity",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "single-bgp-owner",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "gcu-available",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "ready-for-writes",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "services-running",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "bgp-established",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "interfaces-and-ips",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "frr-owned-constructs-parseable",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "not-held-for-recovery",
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "sonic-identity",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "single-bgp-owner",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "gcu-available",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "ready-for-writes",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "services-running",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "bgp-established",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "interfaces-and-ips",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "frr-owned-constructs-parseable",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "not-held-for-recovery",
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "sonic-identity",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "single-bgp-owner",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "gcu-available",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "ready-for-writes",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "services-running",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "bgp-established",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "interfaces-and-ips",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "frr-owned-constructs-parseable",
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "not-held-for-recovery",
+      "device": "spine2",
+      "passed": true
+    }
+  ],
+  "recovery_strategy": {
+    "backup": "backups/<plan_id>/<device>/ before the first write (CONFIG_DB, startup config, FRR running/saved config, version, BGP state, digests)",
+    "config_db": "GCU 'config rollback netops360-4f4a88f1da9f' (checkpoint per plan)",
+    "frr": "compensating vtysh delta from current owned constructs back to the backup",
+    "never": "config reload is not a rollback; no Redis writes",
+    "on_failure": "RECOVERY_REQUIRED: device locks held; no automatic retry; operator recovers (redeploy node + re-apply intent) and resolves",
+    "sessions": "sessions reset during apply are reset again, one at a time, from the end that reset them; each must then negotiate min(both ends' configured hold)",
+    "validation": "rollback succeeds only after config, services, BGP, routes/ECMP and host reachability validate"
+  },
+  "remediation": null,
+  "risk": "medium",
+  "stages": [
+    {
+      "devices": [
+        "leaf1"
+      ],
+      "name": "canary"
+    },
+    {
+      "devices": [
+        "leaf2",
+        "leaf3"
+      ],
+      "name": "batch-1"
+    },
+    {
+      "devices": [
+        "spine1"
+      ],
+      "name": "batch-2"
+    },
+    {
+      "devices": [
+        "spine2"
+      ],
+      "name": "batch-3"
+    }
+  ],
+  "targets": [
+    "leaf1",
+    "leaf2",
+    "leaf3",
+    "spine1",
+    "spine2"
+  ]
+}

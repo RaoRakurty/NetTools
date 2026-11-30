@@ -1,0 +1,478 @@
+{
+  "leaf1": {
+    "bgp-established": {
+      "peers": [
+        {
+          "peer_device": "spine1",
+          "peer_ip": "10.0.0.0",
+          "pfx_rcd": 5,
+          "remote_as": 65000,
+          "state": "Established"
+        },
+        {
+          "peer_device": "spine2",
+          "peer_ip": "10.0.0.6",
+          "pfx_rcd": 5,
+          "remote_as": 65000,
+          "state": "Established"
+        }
+      ],
+      "unexpected": []
+    },
+    "frr-owned-constructs-parseable": {
+      "unsupported": []
+    },
+    "gcu-available": {
+      "gcu_available": true
+    },
+    "interfaces-and-ips": {
+      "interfaces": [
+        {
+          "address": "10.0.0.1/31",
+          "admin_status": "up",
+          "ip_present": true,
+          "oper_status": "up",
+          "port": "Ethernet0"
+        },
+        {
+          "address": "10.0.0.7/31",
+          "admin_status": "up",
+          "ip_present": true,
+          "oper_status": "up",
+          "port": "Ethernet4"
+        },
+        {
+          "address": "192.168.10.1/24",
+          "admin_status": "up",
+          "ip_present": true,
+          "oper_status": "up",
+          "port": "Ethernet8"
+        },
+        {
+          "address": "10.255.0.11/32",
+          "ip_present": true,
+          "port": "Loopback0"
+        }
+      ]
+    },
+    "not-held-for-recovery": {
+      "recovery_job": null
+    },
+    "ready-for-writes": {
+      "features_unrendered": [],
+      "missing_ports": [],
+      "port_init_done": true,
+      "ready": true,
+      "services_not_running": []
+    },
+    "services-running": {
+      "bad": {},
+      "required": [
+        "redis-server",
+        "syncd",
+        "orchagent",
+        "portsyncd",
+        "portmgrd",
+        "intfmgrd",
+        "fpmsyncd",
+        "zebra",
+        "bgpd"
+      ]
+    },
+    "single-bgp-owner": {
+      "bgp_config_daemons": []
+    },
+    "sonic-identity": {
+      "asic_type": "vs",
+      "branch": "202511",
+      "build_date": "Sat Nov 28 14:55:42 UTC 2026",
+      "build_number": 1290417,
+      "commit_id": "199608ef8",
+      "sonic_os_version": "13"
+    }
+  },
+  "leaf2": {
+    "bgp-established": {
+      "peers": [
+        {
+          "peer_device": "spine1",
+          "peer_ip": "10.0.0.2",
+          "pfx_rcd": 5,
+          "remote_as": 65000,
+          "state": "Established"
+        },
+        {
+          "peer_device": "spine2",
+          "peer_ip": "10.0.0.8",
+          "pfx_rcd": 5,
+          "remote_as": 65000,
+          "state": "Established"
+        }
+      ],
+      "unexpected": []
+    },
+    "frr-owned-constructs-parseable": {
+      "unsupported": []
+    },
+    "gcu-available": {
+      "gcu_available": true
+    },
+    "interfaces-and-ips": {
+      "interfaces": [
+        {
+          "address": "10.0.0.3/31",
+          "admin_status": "up",
+          "ip_present": true,
+          "oper_status": "up",
+          "port": "Ethernet0"
+        },
+        {
+          "address": "10.0.0.9/31",
+          "admin_status": "up",
+          "ip_present": true,
+          "oper_status": "up",
+          "port": "Ethernet4"
+        },
+        {
+          "address": "192.168.20.1/24",
+          "admin_status": "up",
+          "ip_present": true,
+          "oper_status": "up",
+          "port": "Ethernet8"
+        },
+        {
+          "address": "10.255.0.12/32",
+          "ip_present": true,
+          "port": "Loopback0"
+        }
+      ]
+    },
+    "not-held-for-recovery": {
+      "recovery_job": null
+    },
+    "ready-for-writes": {
+      "features_unrendered": [],
+      "missing_ports": [],
+      "port_init_done": true,
+      "ready": true,
+      "services_not_running": []
+    },
+    "services-running": {
+      "bad": {},
+      "required": [
+        "redis-server",
+        "syncd",
+        "orchagent",
+        "portsyncd",
+        "portmgrd",
+        "intfmgrd",
+        "fpmsyncd",
+        "zebra",
+        "bgpd"
+      ]
+    },
+    "single-bgp-owner": {
+      "bgp_config_daemons": []
+    },
+    "sonic-identity": {
+      "asic_type": "vs",
+      "branch": "202511",
+      "build_date": "Sat Nov 28 14:55:42 UTC 2026",
+      "build_number": 1290417,
+      "commit_id": "199608ef8",
+      "sonic_os_version": "13"
+    }
+  },
+  "leaf3": {
+    "bgp-established": {
+      "peers": [
+        {
+          "peer_device": "spine2",
+          "peer_ip": "10.0.0.10",
+          "pfx_rcd": 5,
+          "remote_as": 65000,
+          "state": "Established"
+        },
+        {
+          "peer_device": "spine1",
+          "peer_ip": "10.0.0.4",
+          "pfx_rcd": 5,
+          "remote_as": 65000,
+          "state": "Established"
+        }
+      ],
+      "unexpected": []
+    },
+    "frr-owned-constructs-parseable": {
+      "unsupported": []
+    },
+    "gcu-available": {
+      "gcu_available": true
+    },
+    "interfaces-and-ips": {
+      "interfaces": [
+        {
+          "address": "10.0.0.5/31",
+          "admin_status": "up",
+          "ip_present": true,
+          "oper_status": "up",
+          "port": "Ethernet0"
+        },
+        {
+          "address": "10.0.0.11/31",
+          "admin_status": "up",
+          "ip_present": true,
+          "oper_status": "up",
+          "port": "Ethernet4"
+        },
+        {
+          "address": "192.168.30.1/24",
+          "admin_status": "up",
+          "ip_present": true,
+          "oper_status": "up",
+          "port": "Ethernet8"
+        },
+        {
+          "address": "10.255.0.13/32",
+          "ip_present": true,
+          "port": "Loopback0"
+        }
+      ]
+    },
+    "not-held-for-recovery": {
+      "recovery_job": null
+    },
+    "ready-for-writes": {
+      "features_unrendered": [],
+      "missing_ports": [],
+      "port_init_done": true,
+      "ready": true,
+      "services_not_running": []
+    },
+    "services-running": {
+      "bad": {},
+      "bgp_config_daemons_running": [],
+      "docker_routing_config_mode": "split-unified",
+      "required": [
+        "redis-server",
+        "syncd",
+        "orchagent",
+        "portsyncd",
+        "portmgrd",
+        "intfmgrd",
+        "fpmsyncd",
+        "zebra",
+        "bgpd"
+      ]
+    },
+    "single-bgp-owner": {
+      "bgp_config_daemons": []
+    },
+    "sonic-identity": {
+      "asic_type": "vs",
+      "branch": "202511",
+      "build_date": "Sat Nov 28 15:37:07 UTC 2026",
+      "build_number": 1290417,
+      "commit_id": "199608ef8",
+      "sonic_os_version": "13"
+    }
+  },
+  "spine1": {
+    "bgp-established": {
+      "peers": [
+        {
+          "peer_device": "leaf1",
+          "peer_ip": "10.0.0.1",
+          "pfx_rcd": 2,
+          "remote_as": 65001,
+          "state": "Established"
+        },
+        {
+          "peer_device": "leaf2",
+          "peer_ip": "10.0.0.3",
+          "pfx_rcd": 2,
+          "remote_as": 65002,
+          "state": "Established"
+        },
+        {
+          "peer_device": "leaf3",
+          "peer_ip": "10.0.0.5",
+          "pfx_rcd": 2,
+          "remote_as": 65003,
+          "state": "Established"
+        }
+      ],
+      "unexpected": []
+    },
+    "frr-owned-constructs-parseable": {
+      "unsupported": []
+    },
+    "gcu-available": {
+      "gcu_available": true
+    },
+    "interfaces-and-ips": {
+      "interfaces": [
+        {
+          "address": "10.0.0.0/31",
+          "admin_status": "up",
+          "ip_present": true,
+          "oper_status": "up",
+          "port": "Ethernet0"
+        },
+        {
+          "address": "10.0.0.2/31",
+          "admin_status": "up",
+          "ip_present": true,
+          "oper_status": "up",
+          "port": "Ethernet4"
+        },
+        {
+          "address": "10.0.0.4/31",
+          "admin_status": "up",
+          "ip_present": true,
+          "oper_status": "up",
+          "port": "Ethernet8"
+        },
+        {
+          "address": "10.255.0.1/32",
+          "ip_present": true,
+          "port": "Loopback0"
+        }
+      ]
+    },
+    "not-held-for-recovery": {
+      "recovery_job": null
+    },
+    "ready-for-writes": {
+      "features_unrendered": [],
+      "missing_ports": [],
+      "port_init_done": true,
+      "ready": true,
+      "services_not_running": []
+    },
+    "services-running": {
+      "bad": {},
+      "required": [
+        "redis-server",
+        "syncd",
+        "orchagent",
+        "portsyncd",
+        "portmgrd",
+        "intfmgrd",
+        "fpmsyncd",
+        "zebra",
+        "bgpd"
+      ]
+    },
+    "single-bgp-owner": {
+      "bgp_config_daemons": []
+    },
+    "sonic-identity": {
+      "asic_type": "vs",
+      "branch": "202511",
+      "build_date": "Sat Nov 28 14:55:42 UTC 2026",
+      "build_number": 1290417,
+      "commit_id": "199608ef8",
+      "sonic_os_version": "13"
+    }
+  },
+  "spine2": {
+    "bgp-established": {
+      "peers": [
+        {
+          "peer_device": "leaf3",
+          "peer_ip": "10.0.0.11",
+          "pfx_rcd": 2,
+          "remote_as": 65003,
+          "state": "Established"
+        },
+        {
+          "peer_device": "leaf1",
+          "peer_ip": "10.0.0.7",
+          "pfx_rcd": 2,
+          "remote_as": 65001,
+          "state": "Established"
+        },
+        {
+          "peer_device": "leaf2",
+          "peer_ip": "10.0.0.9",
+          "pfx_rcd": 2,
+          "remote_as": 65002,
+          "state": "Established"
+        }
+      ],
+      "unexpected": []
+    },
+    "frr-owned-constructs-parseable": {
+      "unsupported": []
+    },
+    "gcu-available": {
+      "gcu_available": true
+    },
+    "interfaces-and-ips": {
+      "interfaces": [
+        {
+          "address": "10.0.0.6/31",
+          "admin_status": "up",
+          "ip_present": true,
+          "oper_status": "up",
+          "port": "Ethernet0"
+        },
+        {
+          "address": "10.0.0.8/31",
+          "admin_status": "up",
+          "ip_present": true,
+          "oper_status": "up",
+          "port": "Ethernet4"
+        },
+        {
+          "address": "10.0.0.10/31",
+          "admin_status": "up",
+          "ip_present": true,
+          "oper_status": "up",
+          "port": "Ethernet8"
+        },
+        {
+          "address": "10.255.0.2/32",
+          "ip_present": true,
+          "port": "Loopback0"
+        }
+      ]
+    },
+    "not-held-for-recovery": {
+      "recovery_job": null
+    },
+    "ready-for-writes": {
+      "features_unrendered": [],
+      "missing_ports": [],
+      "port_init_done": true,
+      "ready": true,
+      "services_not_running": []
+    },
+    "services-running": {
+      "bad": {},
+      "required": [
+        "redis-server",
+        "syncd",
+        "orchagent",
+        "portsyncd",
+        "portmgrd",
+        "intfmgrd",
+        "fpmsyncd",
+        "zebra",
+        "bgpd"
+      ]
+    },
+    "single-bgp-owner": {
+      "bgp_config_daemons": []
+    },
+    "sonic-identity": {
+      "asic_type": "vs",
+      "branch": "202511",
+      "build_date": "Sat Nov 28 14:55:42 UTC 2026",
+      "build_number": 1290417,
+      "commit_id": "199608ef8",
+      "sonic_os_version": "13"
+    }
+  }
+}
