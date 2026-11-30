@@ -2,6 +2,15 @@
 
 Newest entry first. Each entry covers: current slice, completed work, test results, blockers, next smallest step, uncommitted work.
 
+## 2026-11-30 — `lab redeploy-node` handles sonic-vm (offline only)
+
+- **Branch** `feat/redeploy-node-sonic-vm`. Live test still pending, so there are no live timings.
+- **What it does:** for a sonic-vm target (`full-gnmi` leaf3) the command adds steps around the existing ones. Before any change it runs a precheck: `ssh`/`ssh-keygen` installed, valid credentials file, lab CA present, and a reusable server cert or the CA key. After the reconcile: forget the node's pinned host key, wait for sshd (`--vm-ssh-wait-s`, default 600) and install the project key, bootstrap, re-install gNMI mTLS (reusing the server cert when it is still valid), validate. sonic-vs is unchanged.
+- **Failure semantics:** an SSH rekey failure is RECOVERY_REQUIRED (exit 5). A TLS failure is exit 1, with validation skipped.
+- **Refactor:** the `ssh bootstrap` and `telemetry gnmi-tls` CLI bodies moved into library functions (`transports.ssh.bootstrap_key_auth`/`retry_connect`, `telemetry.gnmi_device.enable_mutual_tls`) so the CLI and redeploy share them. New `LabPki.server_cert_problem`/`ensure_server`; new module `lab/redeploy_vm.py`.
+- **Tests:** 1013 passed offline (28 new), ruff and mypy clean. ADR-0008 addendum, Slice F row and runbooks updated.
+- **Next smallest step:** run it live on `full-gnmi` leaf3 (owner approval: disruptive), then record timings and change the status to TESTED_LIVE_VM.
+
 ## 2026-11-29 (night, last) — second live-lab run; runner cleanup fixed
 
 - **Run 46315211567** at `main`@`3b312bc` (PR #5 merged), owner-run runner, `full-gnmi`.

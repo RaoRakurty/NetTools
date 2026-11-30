@@ -65,3 +65,36 @@ def test_private_keys_are_never_printed(tmp_path: Path, capsys: pytest.CaptureFi
     pki.info(pki.client("c1").cert)
     out = capsys.readouterr()
     assert "PRIVATE KEY" not in out.out + out.err
+
+
+def test_server_cert_reuse_checks_and_ensure_server(tmp_path: Path) -> None:
+    pki = LabPki(tmp_path / "pki")
+    pki.init_ca()
+    assert pki.server_cert_problem("leaf3", "172.30.100.23") == "no server certificate/key"
+    paths, action = pki.ensure_server("leaf3", "172.30.100.23")
+    assert action == "issued: no server certificate/key"
+    first = pki.info(paths.cert).fingerprint_sha256
+    assert pki.server_cert_problem("leaf3", "172.30.100.23") is None
+    assert pki.ensure_server("leaf3", "172.30.100.23") == (paths, "reused")
+    assert pki.info(paths.cert).fingerprint_sha256 == first  # untouched when reusable
+    # wrong IP: not reusable, re-issued for the new address
+    assert "SAN lacks IP Address:172.30.100.99" in (
+        pki.server_cert_problem("leaf3", "172.30.100.99") or ""
+    )
+    _, action = pki.ensure_server("leaf3", "172.30.100.99")
+    assert action.startswith("issued: SAN lacks")
+    assert pki.server_cert_problem("leaf3", "172.30.100.99") is None
+    # about to expire
+    pki.issue_server("vm1", ["172.30.99.11"], days=1)
+    assert "expires within" in (pki.server_cert_problem("vm1", "172.30.99.11") or "")
+    # key swapped for another key
+    other = pki.issue_server("vm2", ["172.30.99.12"])
+    pki.server("vm1").key.write_bytes(other.key.read_bytes())
+    assert pki.server_cert_problem("vm1", "172.30.99.11", min_valid_s=0) == (
+        "private key does not match the certificate"
+    )
+    # new CA: old leaves no longer chain
+    pki.init_ca(rotate=True)
+    assert pki.server_cert_problem("leaf3", "172.30.100.99") == (
+        "does not chain to the current lab CA"
+    )

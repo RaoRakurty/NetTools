@@ -36,6 +36,7 @@ from netops360.errors import NetOps360Error
 DEFAULT_PKI_DIR = Path("secrets/pki")
 CA_DAYS = 365
 LEAF_DAYS = 90
+MIN_REUSE_VALIDITY_S = 7 * 86400  # a reused server cert must outlive the next week
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,62}$")
 _CN_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
@@ -246,3 +247,45 @@ class LabPki:
         if not self.root.exists():
             return []
         return sorted(p for p in self.root.rglob("*.crt") if "retired-" not in str(p))
+
+    # ------------------------------------------------------------ reuse checks
+
+    def server_cert_problem(  # noqa: PLR0911 (one return per reuse criterion)
+        self, name: str, ip: str, *, min_valid_s: int = MIN_REUSE_VALIDITY_S
+    ) -> str | None:
+        """Why the existing server cert/key for ``name`` cannot be reused for ``ip``
+        (None = reusable): both files present, chains to the current CA, valid for at
+        least ``min_valid_s`` more, SAN has ``IP:<ip>`` and ``DNS:<name>``, and the key
+        matches the certificate (public keys compared; the private key is never output).
+        """
+        paths = self.server(name)
+        if not (paths.cert.exists() and paths.key.exists()):
+            return "no server certificate/key"
+        if not self.ca_cert.exists():
+            return f"no lab CA certificate {self.ca_cert}"
+        if not self.verify(paths.cert):
+            return "does not chain to the current lab CA"
+        rc, _out, _err = self._run(
+            ["openssl", "x509", "-in", str(paths.cert), "-noout", "-checkend", str(min_valid_s)]
+        )
+        if rc != 0:
+            return f"expires within {min_valid_s}s (or already expired)"
+        sans = {s.strip() for s in self.info(paths.cert).san.split(",")}
+        missing = {f"IP Address:{IPv4Address(ip)}", f"DNS:{name}"} - sans
+        if missing:
+            return f"SAN lacks {', '.join(sorted(missing))}"
+        cert_pub = self._openssl("x509", "-in", str(paths.cert), "-noout", "-pubkey")
+        key_pub = self._openssl("pkey", "-in", str(paths.key), "-pubout")
+        if cert_pub.strip() != key_pub.strip():
+            return "private key does not match the certificate"
+        return None
+
+    def ensure_server(self, name: str, ip: str) -> tuple[LeafPaths, str]:
+        """Reuse a valid server cert for ``name``/``ip``, else issue one exactly like
+        ``netops pki server --name NAME --ip IP`` (replacing an unusable one).
+        Returns the paths and what was done (``reused`` / ``issued: <reason>``)."""
+        problem = self.server_cert_problem(name, ip)
+        if problem is None:
+            return self.server(name), "reused"
+        paths = self.issue_server(name, [ip], force=True)
+        return paths, f"issued: {problem}"
