@@ -8,8 +8,7 @@ Every slice in `docs/project_spec.md` is implemented and tested at the level sho
 Open by design, not unfinished work:
 - self-approval (single engineer, audit-flagged);
 - `reset-bgp-session` live drill (ADR-0016: not reproducible without a contrived fault);
-- API TLS (F6) and SSH host-key pinning before bootstrap (F15): ACCEPTED-RISK on this host-local lab;
-- the license choice (`LICENSE` is an Apache-2.0 placeholder).
+- API TLS (F6) and SSH host-key pinning before bootstrap (F15): ACCEPTED-RISK on this host-local lab.
 
 
 | Slice | Scope | Status | Gate evidence | Blockers |

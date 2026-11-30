@@ -89,5 +89,4 @@ Rules:
 ## License
 
 Apache-2.0 (`LICENSE`). By contributing, you agree that your contributions are
-licensed under it. *(The owner chose this license as a placeholder and has not yet
-confirmed it.)*
+licensed under it.

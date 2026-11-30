@@ -33,7 +33,7 @@ lab host through an ephemeral runner (below).
 1. Environment `lab`: the owner is the required reviewer; deployment limited to protected branches (`main`); no secrets.
 2. Actions: workflow permissions "Read repository contents"; fork PR workflows from outside contributors need approval.
 3. Branch protection on `main`: the 10 required checks (strict), PR required, conversation resolution, linear history, no force-push or deletion. Dependabot alerts and security updates, secret scanning and push protection are on.
-4. Still open: confirm the license (`LICENSE` is an Apache-2.0 placeholder); private vulnerability reporting is optional.
+4. License: Apache-2.0, confirmed by the owner on 2026-11-30. Private vulnerability reporting is optional.
 
 ## Running the live lab from GitHub
 

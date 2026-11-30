@@ -78,4 +78,4 @@ Disruptive actions (fault scenarios, bypass tests, live drills) refuse to run wi
 
 ## License
 
-Apache-2.0 (placeholder; see `LICENSE`).
+Apache-2.0, see `LICENSE` and `NOTICE`.
