@@ -46,5 +46,10 @@ We looked for a live drill and decided not to stage one:
 
 Status stays **simulated fabric only**. Treat it as an escalation path (runbooks/bgp-failure.md).
 
+## Addendum (2026-11-30): a held change lock counts as maintenance
+Live finding during a real change (hold timer 9 → 12 s, job `b7beda6a`): ConfigDrift fired on switches that had not yet been changed. The intent on disk already said 12 s, while the switches still ran 9 s. Diagnosis classified CONFIG_DRIFT and proposed four `reapply-owned-frr` plans, which waited for approval and never ran. They were bound to the 12 s intent digest, so the stale guard would have refused them after the intent went back to 9 s. All four incidents closed automatically when the alerts resolved.
+
+Rule now: a device whose lock is **held** by an in-flight job is an implicit maintenance window (`change-job:<id>`). Diagnosis classifies it MAINTENANCE: ESCALATED, no plan, no writes. Expired lock rows and recovery holds are excluded. A drift that remains after the job finishes, for example after a rollback, is diagnosed normally, because by definition it really is drift from the checked-out intent.
+
 ## Revisit triggers
 More actions proposed; auto-execute requested; BFD or hardware making LINK_FAILURE distinguishable more precisely.
