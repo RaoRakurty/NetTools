@@ -142,7 +142,7 @@ def sim_postcheck(ctx: LiveContext, device: str, *, intended: bool) -> list[Chec
     c = ctx.switches[device]
     out = [bgp_established(c, ctx.gen.expectations["bgp"]["devices"][device])]
     if intended:
-        out += [check_running_vs_intended(c, ctx.gen), check_bgp_hold(c, ctx.gen)]
+        out += [check_running_vs_intended(c, ctx.gen), check_bgp_hold(ctx, device)]
     return out
 
 

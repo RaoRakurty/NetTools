@@ -79,17 +79,24 @@ def test_redundancy_violations_rejected(stages: list[Stage]) -> None:
         check_stages(full_gen(), stages)
 
 
-def test_resets_issued_once_per_session_from_leaf_end() -> None:
-    fab = SimFabric()
+def test_decrease_resets_issued_once_per_session_from_leaf_end() -> None:
+    fab = SimFabric()  # every switch runs FRR's default 180 s; intent is 9 s (a decrease)
     gen = fab.gen
-    resets = plan_session_resets(gen, [d.name for d in gen.switches()], sim_clients(fab))
+    every = [d.name for d in gen.switches()]
+    resets = plan_session_resets(gen, every, sim_clients(fab), order_stages(gen, every, 2))
     assert len(resets) == 6
     assert {r.device for r in resets} == {"leaf1", "leaf2", "leaf3"}
     assert all(r.observed_hold_ms == 180000 and r.expected_hold_ms == 9000 for r in resets)
-    only_spine = plan_session_resets(gen, ["spine1"], sim_clients(fab))
+    # Only spine1 targeted while the leaves still run 180 s: OPEN negotiates
+    # min(9, 180) = 9, so each spine1 session is reset once, from spine1.
+    only_spine = plan_session_resets(
+        gen, ["spine1"], sim_clients(fab), order_stages(gen, ["spine1"], 2)
+    )
     assert {r.device for r in only_spine} == {"spine1"} and len(only_spine) == 3
+    assert all(r.expected_hold_ms == 9000 for r in only_spine)
     deployed = SimFabric(deployed=True)
-    assert plan_session_resets(gen, ["leaf1"], sim_clients(deployed)) == []
+    stages = order_stages(gen, ["leaf1"], 2)
+    assert plan_session_resets(gen, ["leaf1"], sim_clients(deployed), stages) == []
 
 
 def test_risk_classification() -> None:

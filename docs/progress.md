@@ -2,6 +2,20 @@
 
 Newest entry first. Each entry covers: current slice, completed work, test results, blockers, next smallest step, uncommitted work.
 
+## 2026-11-30 — BGP timer increase rollout fixed (TESTED_OFFLINE)
+
+- **Live finding:** job b7beda6a raised the hold timer 9 → 12 s on all 5 switches. It was ROLLED_BACK at the canary leaf1 postcheck (`bgp-hold-time`); the rollback validated and the other devices got 0 writes.
+  - Root cause: the expectation was min(both ends' *intended* hold), but mid-rollout the peer still runs its old value.
+  - Second defect: resets were always planned from the leaf. For an increase, the session only renegotiates upward once the later end, the spine, has changed.
+- **Fix (ADR-0015 addendum):**
+  - Expectation: min(local intended, the peer's live configured hold); fail closed when the peer is unreadable.
+  - Planner: simulates each session's configured holds across the stages and places a reset wherever the negotiated value changes, issued from the end changed in that stage. Increase → spine-side resets (guarded, one at a time). Decrease → leaf-side, as before. Partial rollouts reset only when the value actually changes.
+  - Executor: the reset no-op test uses the live peer value and refuses on a mismatch with the plan.
+  - Rollback: adds `bgp-hold-consistent`.
+- **Simulator:** gained `initial_timers`, `gen_with_timers`, renegotiation when a session comes back up, and a log of clears. The old sim was not wrong about min(); it was only ever exercised with decreases.
+- **Tests:** 1028 passed offline (13 new in `test_bgp_timer_rollout.py`). One existing test was updated for the new `plan_session_resets(..., stages)` signature. Ruff and mypy clean.
+- **Next smallest step:** re-plan the 9 → 12 s change live. Expect the resets in batch-2/batch-3, issued from the spines.
+
 ## 2026-11-30 — `lab redeploy-node` handles sonic-vm (TESTED_LIVE_VM)
 
 - **Live on `full-gnmi` leaf3:**
