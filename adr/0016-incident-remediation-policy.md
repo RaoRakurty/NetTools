@@ -37,5 +37,14 @@ Alerts must never execute configuration directly. Remediation must be narrow, ap
 - Webhook reconcile now does read, decide and transition inside one `BEGIN IMMEDIATE` transaction. The perf suite had found 5–8% HTTP 500s under 32 concurrent deliveries, caused by a lost-race `CLOSED → RESOLVED` transition.
 - `NetOpsIncidentOpenTooLong` routes to an `operator-attention` receiver, not the webhook, so it can't open an incident that keeps itself firing.
 
+## Addendum (2026-11-30): why `reset-bgp-session` stays simulated-only
+We looked for a live drill and decided not to stage one:
+- **FRR recovers by itself.** The fabric's BGP connect-retry timer is 30 s (`show bgp neighbors`, FRR 10.4.1, `frr defaults traditional`). After any transient fault (a dropped TCP session, a blocked port that is unblocked again), FRR re-establishes within about 30 s, before the alert `for:` window ends. The pipeline then sees a recovered session, so the action takes its NOOP path ("already Established").
+- **A persistent fault can't be fixed by a clear.** An ACL drop, a dead process or wrong config doesn't go away after a reset, so the postcondition fails into RECOVERY_REQUIRED, which is the correct fail-closed outcome.
+- **The only drill that would reach the clear branch is contrived.** It would need a fault that is lifted at exactly the right moment between approval and execute. That tests the scenario's timing, not the product.
+- **What is verified live:** the single command it issues, `clear bgp ipv4 unicast <peer>`, in the ADR-0015 timer reset (Slice D, 191/191); the diagnosis and redundancy guard, via LINK_FAILURE live drills and unit tests; the full action, on the simulated fabric.
+
+Status stays **simulated fabric only**. Treat it as an escalation path (runbooks/bgp-failure.md).
+
 ## Revisit triggers
 More actions proposed; auto-execute requested; BFD or hardware making LINK_FAILURE distinguishable more precisely.

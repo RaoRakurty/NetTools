@@ -47,7 +47,9 @@ The spec prefers a validated incremental mechanism and checkpoint/rollback where
 The GCU rc=2 "verifying patch updates" race also occurs on sonic-vm. The same readiness gate and postcondition handling apply. Node recovery for sonic-vm via `lab redeploy-node` was at first **not supported**: the node gets a new SSH host key, and gNMI comes back plaintext until `make gnmi-tls` runs.
 
 ## Addendum (2026-11-30): sonic-vm single-node recovery
-Status: **IMPLEMENTED, TESTED_OFFLINE; live test pending** (no live run yet, so there are no timings for it).
+Status: **TESTED_LIVE_VM.** Live on `full-gnmi` leaf3 (2026-11-30): recreate 61.8 s, SSH rekey 0.5 s, bootstrap done at 197.2 s, gNMI mTLS 22.2 s (server cert reused), validation 50/50, total 254.2 s (`milestones/slice-f-fabric/20261130T003109Z-afb0b361496f`).
+
+**The first live attempt failed closed and found a readiness gap** (`20261130T002422Z-45ade3d274b6`): RECOVERY_REQUIRED at persist. On a freshly booted node, running CONFIG_DB still holds templated FEATURE states (`FEATURE|teamd|state` = `{% if not DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] %}...`). SONiC's feature daemon renders them moments later, so a `config save` in that window no longer matched running config. The FRR delta was empty and nothing failed to write. Fix: the readiness gate (`SonicClient.readiness`, used by every bootstrap and change precheck) now also requires `features_unrendered == []`, read with `sonic-cfggen -d --var-json FEATURE` (verified on sonic-vs and sonic-vm 202511). The second attempt passed.
 
 `lab redeploy-node` now handles a sonic-vm target (in `full-gnmi`: leaf3). It picks the path from the node's effective platform kind in the generated environment. sonic-vs nodes keep the path described above unchanged. For a sonic-vm node the tool runs the steps of the fresh-deploy path (`make lab-up-gnmi`, then `make gnmi-tls`) for that one node. It calls the same library functions as those CLI commands:
 

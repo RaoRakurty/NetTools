@@ -1,0 +1,753 @@
+{
+  "bundle_version": 1,
+  "capabilities": {
+    "leaf3": {
+      "bgp_config_daemons": [],
+      "bgp_owner": "netops360 (FRR via vtysh)",
+      "gcu_available": true,
+      "gnmi_present": false,
+      "hwsku": "Force10-S6000",
+      "notes": [
+        "full SONiC image: commands via sonic-vm variants (sudo config, per-container supervisorctl, bgp-container vtysh)",
+        "single BGP writer needs docker_routing_config_mode=split-unified, empty CONFIG_DB BGP peer tables and bgpcfgd stopped"
+      ],
+      "platform": "sonic-vm",
+      "routing_config_mode": "split-unified",
+      "version": {
+        "asic_type": "vs",
+        "branch": "202511",
+        "build_date": "Sat Nov 28 15:37:07 UTC 2026",
+        "build_number": 1290417,
+        "commit_id": "199608ef8",
+        "sonic_os_version": "13"
+      }
+    }
+  },
+  "environment": "full-gnmi",
+  "files": [
+    {
+      "path": "operations.jsonl",
+      "sha256": "32d2e26a69cdb42ae48e0bc6065dbe116b022c2aa1870b1094afeb87abdc3a83"
+    },
+    {
+      "path": "results.json",
+      "sha256": "2cde9bed793e4e0df7d491913b5ecf10cdb7cf2e30e1b60878ec337fa0ef5371"
+    },
+    {
+      "path": "snapshots/pre/leaf3/config_db.managed.json",
+      "sha256": "be4aadcb0f44cfa0a2b7a305cc133384a12ce9d8e17130a67080560c32cc8885"
+    },
+    {
+      "path": "snapshots/pre/leaf3/frr.running.conf",
+      "sha256": "19e3a98732e73a6da6718fe060d39a267aef770cca6502cbac8da72b9267b1d7"
+    },
+    {
+      "path": "snapshots/pre/leaf3/services.json",
+      "sha256": "4618260531db4bfef29997eb57be3b37520845bb0fda018acb37ed12f1bc383b"
+    }
+  ],
+  "finished_utc": "2026-11-30T00:26:40Z",
+  "generated_manifest_sha256": "7e4e497bdd234cd3d0c4acaa1edf803703db82e02e79bf48b5c86f93b3d8fdb7",
+  "git": {
+    "dirty": false,
+    "revision": "27a508432c097dd0289059e3e7a215646e1f809c"
+  },
+  "intent_sha256": "4cfaa6bbdc4738242b1cf7131a18597e0929222ab5af160201a4b7e7426189cf",
+  "limitations": [
+    "virtual switch: no ASIC hashing claims",
+    "virtual switch: no line-rate, QoS/PFC/ECN, optics or platform telemetry claims",
+    "SONiC show commands unusable on this image (no sudo); structured sources used instead",
+    "docker restart of a sonic-vs node kills it (supervisord not restarted, links lost); recovery = `netops lab redeploy-node` (single-node recreate + bootstrap + validate)",
+    "gNMI/telemetry service absent on docker-sonic-vs",
+    "sonic-vm (vrnetlab QEMU, same SONiC build): reached over key-only SSH with sonic-vm command variants (sudo config, per-container supervisorctl, bgp-container vtysh)",
+    "sonic-vm: bgpcfgd is stopped at runtime (single BGP writer); it restarts with the bgp container, which the services check and drift detection report until bootstrap re-runs"
+  ],
+  "operation": "lab-redeploy-node-leaf3",
+  "operations": [
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "umask 077; mkdir -p ~/.ssh; k=$(cat); grep -qxF \"$k\" ~/.ssh/authorized_keys 2>/dev/null || printf \"%s\\n\" \"$k\" >> ~/.ssh/authorized_keys"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 1
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "true"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 2
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "rc=0; for c in \"$@\"; do docker exec \"$c\" supervisorctl status </dev/null; r=$?; if [ \"$r\" -eq 3 ]; then rc=3; elif [ \"$r\" -ne 0 ] && [ \"$r\" -ne 1 ]; then rc=$r; fi; done; exit $rc",
+        "sh",
+        "database",
+        "swss",
+        "syncd",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 3,
+      "seq": 3
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "4",
+        "KEYS",
+        "PORT|*"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 4
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "KEYS",
+        "PORT_TABLE:PortInitDone"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 5
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "rc=0; for c in \"$@\"; do docker exec \"$c\" supervisorctl status </dev/null; r=$?; if [ \"$r\" -eq 3 ]; then rc=3; elif [ \"$r\" -ne 0 ] && [ \"$r\" -ne 1 ]; then rc=$r; fi; done; exit $rc",
+        "sh",
+        "database",
+        "swss",
+        "syncd",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 3,
+      "seq": 6
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "4",
+        "KEYS",
+        "PORT|*"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 7
+    },
+    {
+      "argv": [
+        "redis-cli",
+        "-n",
+        "0",
+        "KEYS",
+        "PORT_TABLE:PortInitDone"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 8
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 9
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 10
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 11
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "rc=0; for c in \"$@\"; do docker exec \"$c\" supervisorctl status </dev/null; r=$?; if [ \"$r\" -eq 3 ]; then rc=3; elif [ \"$r\" -ne 0 ] && [ \"$r\" -ne 1 ]; then rc=$r; fi; done; exit $rc",
+        "sh",
+        "database",
+        "swss",
+        "syncd",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 3,
+      "seq": 12
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 13
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 14
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/bgp-writer-45ade3d274b6.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 15
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "apply-patch",
+        "-d",
+        "/tmp/netops360/bgp-writer-45ade3d274b6.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 16
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "apply-patch",
+        "/tmp/netops360/bgp-writer-45ade3d274b6.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 17
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 18
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "systemctl",
+        "reset-failed",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 19
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "systemctl",
+        "restart",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 20
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "rc=0; for c in \"$@\"; do docker exec \"$c\" supervisorctl status </dev/null; r=$?; if [ \"$r\" -eq 3 ]; then rc=3; elif [ \"$r\" -ne 0 ] && [ \"$r\" -ne 1 ]; then rc=$r; fi; done; exit $rc",
+        "sh",
+        "database",
+        "swss",
+        "syncd",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 3,
+      "seq": 21
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 1,
+      "seq": 22
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "rc=0; for c in \"$@\"; do docker exec \"$c\" supervisorctl status </dev/null; r=$?; if [ \"$r\" -eq 3 ]; then rc=3; elif [ \"$r\" -ne 0 ] && [ \"$r\" -ne 1 ]; then rc=$r; fi; done; exit $rc",
+        "sh",
+        "database",
+        "swss",
+        "syncd",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 3,
+      "seq": 23
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 24
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 25
+    },
+    {
+      "argv": [
+        "docker",
+        "exec",
+        "bgp",
+        "supervisorctl",
+        "stop",
+        "bgpcfgd"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 26
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 27
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/sonic_version.yml"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 28
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 29
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 30
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "apply-patch",
+        "--help"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 31
+    },
+    {
+      "argv": [
+        "which",
+        "gnmi_server",
+        "telemetry"
+      ],
+      "device": "leaf3",
+      "rc": 1,
+      "seq": 32
+    },
+    {
+      "argv": [
+        "ps",
+        "-eo",
+        "args"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 33
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "rc=0; for c in \"$@\"; do docker exec \"$c\" supervisorctl status </dev/null; r=$?; if [ \"$r\" -eq 3 ]; then rc=3; elif [ \"$r\" -ne 0 ] && [ \"$r\" -ne 1 ]; then rc=$r; fi; done; exit $rc",
+        "sh",
+        "database",
+        "swss",
+        "syncd",
+        "bgp"
+      ],
+      "device": "leaf3",
+      "rc": 3,
+      "seq": 34
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 35
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 36
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 37
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/configdb-45ade3d274b6.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 38
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "apply-patch",
+        "-d",
+        "/tmp/netops360/configdb-45ade3d274b6.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 39
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "checkpoint",
+        "netops360-pre-45ade3d274b6"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 40
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "apply-patch",
+        "/tmp/netops360/configdb-45ade3d274b6.json"
+      ],
+      "device": "leaf3",
+      "rc": 2,
+      "seq": 41
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 42
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 43
+    },
+    {
+      "argv": [
+        "mkdir",
+        "-p",
+        "/tmp/netops360"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 44
+    },
+    {
+      "argv": [
+        "tee",
+        "/tmp/netops360/frr-delta-45ade3d274b6.conf"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 45
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "f=\"/tmp/$(basename \"$1\")\"; docker exec -i bgp sh -c 'cat > \"$1\"' sh \"$f\" < \"$1\" || exit 2; vtysh -f \"$f\" </dev/null; rc=$?; docker exec bgp rm -f \"$f\" </dev/null; exit $rc",
+        "sh",
+        "/tmp/netops360/frr-delta-45ade3d274b6.conf"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 46
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 47
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 48
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 49
+    },
+    {
+      "argv": [
+        "docker",
+        "exec",
+        "bgp",
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 50
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 51
+    },
+    {
+      "argv": [
+        "sudo",
+        "-n",
+        "config",
+        "save",
+        "-y"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 52
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "write memory"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 53
+    },
+    {
+      "argv": [
+        "cat",
+        "/etc/sonic/config_db.json"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 54
+    },
+    {
+      "argv": [
+        "sonic-cfggen",
+        "-d",
+        "--print-data"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 55
+    },
+    {
+      "argv": [
+        "docker",
+        "exec",
+        "bgp",
+        "cat",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 56
+    },
+    {
+      "argv": [
+        "vtysh",
+        "-c",
+        "show running-config"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 57
+    },
+    {
+      "argv": [
+        "sh",
+        "-c",
+        "sha256sum \"$1\" && docker exec bgp sha256sum \"$2\" </dev/null",
+        "sh",
+        "/etc/sonic/config_db.json",
+        "/etc/frr/frr.conf"
+      ],
+      "device": "leaf3",
+      "rc": 0,
+      "seq": 58
+    }
+  ],
+  "platform": "sonic-vm+sonic-vs",
+  "redeploy_known_hosts": {
+    "address": "172.30.100.23",
+    "file": "tmp/ssh/known_hosts"
+  },
+  "redeploy_node": {
+    "authorized_by": "flag --i-understand-this-is-disruptive",
+    "node": "leaf3",
+    "platform": "sonic-vm"
+  },
+  "results_summary": {
+    "checks_passed": 6,
+    "checks_total": 7,
+    "steps": [
+      "leaf3:bgp-single-writer=applied",
+      "leaf3:start-bgpd=noop",
+      "leaf3:gcu-normalize-switch-type=noop",
+      "leaf3:gcu-apply-config-db=applied-with-warning",
+      "leaf3:frr-apply=applied"
+    ]
+  },
+  "run_id": "45ade3d274b6",
+  "snapshots": [
+    "snapshots/pre/leaf3/config_db.managed.json",
+    "snapshots/pre/leaf3/frr.running.conf",
+    "snapshots/pre/leaf3/services.json"
+  ],
+  "sonic_build": {
+    "leaf3": {
+      "asic_type": "vs",
+      "branch": "202511",
+      "build_date": "Sat Nov 28 15:37:07 UTC 2026",
+      "build_number": 1290417,
+      "commit_id": "199608ef8",
+      "sonic_os_version": "13"
+    }
+  },
+  "started_utc": "2026-11-30T00:24:22Z",
+  "status": "recovery-required",
+  "targets": [
+    "leaf3"
+  ]
+}

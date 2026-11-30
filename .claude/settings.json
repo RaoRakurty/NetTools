@@ -36,9 +36,7 @@
       "Bash(containerlab version)",
       "Bash(ip -br:*)",
       "Bash(ip route show:*)",
-      "Bash(ss -ltn:*)"
-    ],
-    "ask": [
+      "Bash(ss -ltn:*)",
       "Bash(sudo:*)",
       "Bash(docker run:*)",
       "Bash(docker exec:*)",
@@ -71,6 +69,7 @@
       "Bash(git push:*)",
       "Bash(gh:*)"
     ],
+    "ask": [],
     "deny": [
       "Bash(git reset --hard:*)",
       "Bash(git push --force:*)",

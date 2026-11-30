@@ -175,11 +175,39 @@ class FakeClock:
         self.now += s
 
 
-def _ready_mock(port_keys: str, init_done: str) -> MockTransport:
+FEATURE_ARGV = ("sonic-cfggen", "-d", "--var-json", "FEATURE")
+TEAMD_TEMPLATE = (
+    "{% if not DEVICE_RUNTIME_METADATA['ETHERNET_PORTS_PRESENT'] %}disabled"
+    "{% else %}enabled{% endif %}"
+)
+
+
+def _ready_mock(
+    port_keys: str, init_done: str, features: dict[str, Any] | None = None
+) -> MockTransport:
     m = MockTransport("leaf1", {STATUS: (3, fixture_text("supervisorctl_status.leaf1.txt"))})
     m.add(("redis-cli", "-n", "4", "KEYS", "PORT|*"), (0, port_keys))
     m.add(("redis-cli", "-n", "0", "KEYS", "PORT_TABLE:PortInitDone"), (0, init_done))
+    m.add(FEATURE_ARGV, (0, json.dumps(features or {"teamd": {"state": "enabled"}})))
     return m
+
+
+def test_readiness_waits_for_feature_templates_to_render() -> None:
+    """Fresh sonic-vm boot (redeploy-node leaf3, 2026-11-30): a templated FEATURE
+    state is rendered moments later, so saving before that fails persist."""
+    m = _ready_mock(
+        "PORT|Ethernet0\n", "PORT_TABLE:PortInitDone\n",
+        {"teamd": {"state": TEAMD_TEMPLATE}, "bgp": {"state": "enabled"}},
+    )  # fmt: skip
+    state = SonicClient(m).readiness(["Ethernet0"])
+    assert not state["ready"]
+    assert state["features_unrendered"] == ["teamd"]
+
+
+def test_readiness_ready_once_features_rendered() -> None:
+    m = _ready_mock("PORT|Ethernet0\n", "PORT_TABLE:PortInitDone\n")
+    state = SonicClient(m).readiness(["Ethernet0"])
+    assert state["ready"] and state["features_unrendered"] == []
 
 
 def test_wait_ready_settles_after_gate() -> None:

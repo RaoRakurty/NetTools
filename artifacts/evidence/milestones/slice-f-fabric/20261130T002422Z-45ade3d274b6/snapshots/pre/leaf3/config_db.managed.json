@@ -1,0 +1,83 @@
+{
+  "INTERFACE": {
+    "Ethernet0": {},
+    "Ethernet0|10.0.0.0/31": {},
+    "Ethernet100": {},
+    "Ethernet100|10.0.0.50/31": {},
+    "Ethernet104": {},
+    "Ethernet104|10.0.0.52/31": {},
+    "Ethernet108": {},
+    "Ethernet108|10.0.0.54/31": {},
+    "Ethernet112": {},
+    "Ethernet112|10.0.0.56/31": {},
+    "Ethernet116": {},
+    "Ethernet116|10.0.0.58/31": {},
+    "Ethernet12": {},
+    "Ethernet120": {},
+    "Ethernet120|10.0.0.60/31": {},
+    "Ethernet124": {},
+    "Ethernet124|10.0.0.62/31": {},
+    "Ethernet12|10.0.0.6/31": {},
+    "Ethernet16": {},
+    "Ethernet16|10.0.0.8/31": {},
+    "Ethernet20": {},
+    "Ethernet20|10.0.0.10/31": {},
+    "Ethernet24": {},
+    "Ethernet24|10.0.0.12/31": {},
+    "Ethernet28": {},
+    "Ethernet28|10.0.0.14/31": {},
+    "Ethernet32": {},
+    "Ethernet32|10.0.0.16/31": {},
+    "Ethernet36": {},
+    "Ethernet36|10.0.0.18/31": {},
+    "Ethernet4": {},
+    "Ethernet40": {},
+    "Ethernet40|10.0.0.20/31": {},
+    "Ethernet44": {},
+    "Ethernet44|10.0.0.22/31": {},
+    "Ethernet48": {},
+    "Ethernet48|10.0.0.24/31": {},
+    "Ethernet4|10.0.0.2/31": {},
+    "Ethernet52": {},
+    "Ethernet52|10.0.0.26/31": {},
+    "Ethernet56": {},
+    "Ethernet56|10.0.0.28/31": {},
+    "Ethernet60": {},
+    "Ethernet60|10.0.0.30/31": {},
+    "Ethernet64": {},
+    "Ethernet64|10.0.0.32/31": {},
+    "Ethernet68": {},
+    "Ethernet68|10.0.0.34/31": {},
+    "Ethernet72": {},
+    "Ethernet72|10.0.0.36/31": {},
+    "Ethernet76": {},
+    "Ethernet76|10.0.0.38/31": {},
+    "Ethernet8": {},
+    "Ethernet80": {},
+    "Ethernet80|10.0.0.40/31": {},
+    "Ethernet84": {},
+    "Ethernet84|10.0.0.42/31": {},
+    "Ethernet88": {},
+    "Ethernet88|10.0.0.44/31": {},
+    "Ethernet8|10.0.0.4/31": {},
+    "Ethernet92": {},
+    "Ethernet92|10.0.0.46/31": {},
+    "Ethernet96": {},
+    "Ethernet96|10.0.0.48/31": {}
+  },
+  "LOOPBACK_INTERFACE": {
+    "Loopback0": {},
+    "Loopback0|10.1.0.1/32": {}
+  },
+  "PORT": {
+    "Ethernet0": {
+      "admin_status": "up"
+    },
+    "Ethernet4": {
+      "admin_status": "up"
+    },
+    "Ethernet8": {
+      "admin_status": "up"
+    }
+  }
+}
