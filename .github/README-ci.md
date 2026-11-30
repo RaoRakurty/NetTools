@@ -65,9 +65,12 @@ First run: 46293664522 (2026-11-29), green. See `docs/cicd.md` section 4.
 | github/codeql-action (init, analyze) | v4.39.5 (annotated tag e274593e…, dereferenced) | 915412ff23e8b7659517e607487dbeae018f2934 |
 | actions/attest-build-provenance | v4.2.2 | 4d101475d8b20a2381f78447822ac1eab6504dd8 |
 
-The CLI tools that `uv tool run` executes are pinned in `scripts/ci/tool-versions.sh`
-(pip-audit, cyclonedx-bom, zizmor, shellcheck-py, actionlint). `uvx` pins only the
-tool, not its transitive dependencies, and we accept that residual risk.
+CLI tool versions are pinned in `scripts/ci/tool-versions.sh`. **pip-audit** is
+hash-locked: it lives in the `audit` dependency group of `uv.lock` (with its whole
+dependency tree) and `scripts/ci/pip-audit.sh` installs that export into a throwaway
+venv with `--require-hashes` (F18). The others (cyclonedx-bom, zizmor,
+shellcheck-py) run through `uv tool run`, which pins only the tool, not its
+transitive dependencies; we accept that residual risk for tools that only read.
 `actionlint` is a release binary that is checked against the release's checksums
 file. The container images for promtool/amtool are read by digest from
 `compose.yml`.

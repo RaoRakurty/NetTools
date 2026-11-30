@@ -34,3 +34,6 @@ artifacts/evidence/*
 !artifacts/evidence/probe-2026-11-29/
 !artifacts/evidence/probe-gnmi-2026-11-29/
 !artifacts/evidence/milestones/
+
+# Claude Code agent worktrees (local only)
+.claude/worktrees/
