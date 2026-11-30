@@ -152,7 +152,8 @@ class IncidentService:
                 tuple(sorted({a["alertname"] for a in firing})),
             )
             devices = involved_devices(gen, ctx0)
-            maint = self.inc.maintenance_for(set(devices) | set(row["devices"]))
+            involved = set(devices) | set(row["devices"])
+            maint = self.inc.maintenance_for(involved) + change_lock_windows(self.jobs, involved)
             ctx = IncidentContext(
                 ctx0.incident_id,
                 ctx0.domain_kind,
@@ -551,6 +552,34 @@ def sync_job_transition(store: JobStore, job_id: str, _state: JobState) -> None:
     if row is None:
         return
     reconcile_incident(store, inc, str(row["incident_id"]), "netops-worker")
+
+
+def change_lock_windows(store: JobStore, devices: set[str]) -> list[dict[str, Any]]:
+    """Implicit maintenance: devices whose lock is held by an in-flight job.
+
+    A planned change makes the not-yet-changed (or mid-change) devices differ from
+    the new intent, so ConfigDrift can fire while the job still runs (live: hold
+    timer change, 2026-11-30). Diagnosis must not propose a competing fix for a
+    device another job owns: it is classified MAINTENANCE (escalate, no plan), like
+    a declared window. Recovery holds are excluded (they have their own handling)
+    and so are expired lock rows (they block nobody).
+    """
+    by_job: dict[str, list[str]] = {}
+    states: dict[str, str] = {}
+    for lk in store.lock_view():
+        if lk["status"] != "held" or lk["device"] not in devices:
+            continue
+        by_job.setdefault(lk["holder_job_id"], []).append(lk["device"])
+        states[lk["holder_job_id"]] = str(lk.get("holder_state") or "?")
+    return [
+        {
+            "window_id": f"change-job:{job_id}",
+            "reason": f"device lock held by in-flight job {job_id} ({states[job_id]})",
+            "devices": sorted(devs),
+            "implicit": True,
+        }
+        for job_id, devs in sorted(by_job.items())
+    ]
 
 
 def maintenance_guard(store: JobStore, plan: ChangePlan) -> list[str]:

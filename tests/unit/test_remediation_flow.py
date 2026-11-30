@@ -209,6 +209,29 @@ def test_refused_causes_escalate_without_plan(env: Env, fault: str) -> None:
     assert all(w[0] in ("mkdir", "tee") for d in env.fab.devices for w in env.fab.writes(d))
 
 
+def test_device_locked_by_inflight_job_is_maintenance_not_drift(env: Env) -> None:
+    """Live finding 2026-11-30: ConfigDrift fired on devices a change job was still
+    rolling out; diagnosis proposed competing remediation plans. A held change lock
+    now counts as an implicit maintenance window: escalate, no plan, no writes."""
+    env.port_down()
+    env.store.acquire_locks("c" * 32, ["leaf1"], 600)  # in-flight change job
+    iid = env.incident()
+    p = env.svc.propose(iid, "alice")
+    assert p.plan is None and p.refused
+    full = env.inc.get(iid)
+    assert full["state"] == "ESCALATED" and full["cause"] == "MAINTENANCE"
+    assert env.store.list_jobs() == []
+
+
+def test_expired_lock_row_does_not_suppress_diagnosis(env: Env) -> None:
+    env.port_down()
+    env.store.acquire_locks("c" * 32, ["leaf1"], 0.0)  # expired leftover row
+    env.store.clock.advance(1)
+    iid = env.incident()
+    p = env.svc.propose(iid, "alice")
+    assert p.plan is not None  # CONFIG_DRIFT -> restore-port-admin-state as usual
+
+
 def test_self_healed_fault_goes_stale_and_escalates(env: Env) -> None:
     env.port_down()
     iid = env.incident()
