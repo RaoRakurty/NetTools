@@ -109,6 +109,7 @@ SONiC internals are from the `master` branch unless a branch is named. Release b
 | Single-path routes point to `SAI_OBJECT_TYPE_NEXT_HOP` | Observed | same |
 | An admin-shutdown of a sonic-vs port does **not** drop carrier on the peer's veth end. The far side detects failure only on BGP hold-timer expiry | Observed (4 runs) | `milestones/slice-c/20261129T0605*`, `0608*` |
 | FRR 10.4.1 renders `timers bgp 3 9` under `router bgp`; neighbor JSON has `bgpTimerConfiguredHoldTimeMsecs` and the negotiated `bgpTimerHoldTimeMsecs` | Observed (throwaway node) | ADR-0015 |
+| Negotiated hold = the smaller of the local configured hold and the hold in the peer's OPEN; it changes only when the session re-establishes | Standard (RFC 4271 §4.2/§6.2) + observed in part: sessions kept 180 s until reset (Slice D); a 9 → 12 s change kept 9 s at the canary while the spines still ran 9 s (job b7beda6a). That a spine-side reset after both ends run 12 s yields 12 s is INFERRED, not yet observed live | https://www.rfc-editor.org/rfc/rfc4271 ; ADR-0015 addendum (2026-11-30) |
 | Alpine 3.22 busybox `ping` supports `-i 0.2` | Observed | scenario measurements |
 | COUNTERS_DB in docker-sonic-vs holds only name maps (no `FLEX_COUNTER_TABLE|PORT`), so the exporter uses kernel netdev stats | Observed | Slice E |
 

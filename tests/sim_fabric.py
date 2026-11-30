@@ -17,7 +17,7 @@ import re
 import threading
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Any
 
 from netops360.errors import TransportError
@@ -43,6 +43,24 @@ def full_gen() -> GeneratedEnv:
             REPO_ROOT / "intent", REPO_ROOT / "artifacts" / "generated", "full"
         )
     return _cache["full"]
+
+
+@dataclass(frozen=True)
+class TimersGen(GeneratedEnv):
+    """The full environment with every switch's intended ``timers bgp`` replaced (a
+    stand-in for an intent change such as 9 -> 12 s; test-only)."""
+
+    timers: tuple[int, int] = (3, 9)
+
+    def candidate_frr(self, device: str) -> str:
+        k, h = self.timers
+        return super().candidate_frr(device).replace(TIMERS_LINE, f" timers bgp {k} {h}\n")
+
+
+def gen_with_timers(keepalive: int, hold: int, gen: GeneratedEnv | None = None) -> TimersGen:
+    base = gen or full_gen()
+    data = {f.name: getattr(base, f.name) for f in fields(GeneratedEnv)}
+    return TimersGen(**data, timers=(keepalive, hold))
 
 
 @dataclass
@@ -185,24 +203,50 @@ class SimDevice:
 
 
 class SimFabric:
-    """All switches of the generated full environment, pre-ADR-0015 (no timers)."""
+    """All switches of the generated full environment, pre-ADR-0015 (no timers).
 
-    def __init__(self, gen: GeneratedEnv | None = None, *, deployed: bool = False) -> None:
+    ``deployed``: running config == intent. ``initial_timers``: running config == intent
+    except that every switch runs ``timers bgp K H`` (sessions negotiated at H).
+
+    Hold-time model (FRR/RFC 4271): the negotiated hold is min(local configured, peer
+    configured), fixed when the session establishes; changing ``timers bgp`` does not
+    touch an Established session. It renegotiates only on ``clear bgp`` or when the
+    session comes back up after going down.
+    """
+
+    def __init__(
+        self,
+        gen: GeneratedEnv | None = None,
+        *,
+        deployed: bool = False,
+        initial_timers: tuple[int, int] | None = None,
+    ) -> None:
         self.gen = gen or full_gen()
         self.lock = threading.RLock()
         # (device, "argv0 argv1") -> hook(argv), run before the command is handled
         self.block: dict[tuple[str, str], Callable[[tuple[str, ...]], None]] = {}
         self.devices: dict[str, SimDevice] = {}
         self.proto_down: set[tuple[str, str]] = set()
+        # every 'clear bgp' with the leaf's other uplinks' states at that moment
+        self.clears: list[dict[str, Any]] = []
         for d in self.gen.switches():
             cand = self.gen.candidate_frr(d.name)
-            text = cand if deployed else cand.replace(TIMERS_LINE, "")
+            if initial_timers is not None:
+                k, h = initial_timers
+                text = re.sub(r"(?m)^ timers bgp \d+ \d+$", f" timers bgp {k} {h}", cand)
+                hold_ms = h * 1000
+            elif deployed:
+                text = cand
+                hold_ms = 1000 * (_hold_of(cand) or 180)
+            else:
+                text = cand.replace(TIMERS_LINE, "")
+                hold_ms = 180000
             sessions = {
                 p["peer_ip"]: Session(
                     p["peer_ip"],
                     p["peer_device"],
                     int(p["peer_asn"]),
-                    hold_ms=9000 if deployed else 180000,
+                    hold_ms=hold_ms,
                 )
                 for p in self.gen.expectations["bgp"]["devices"][d.name]["peers"]
             }
@@ -232,7 +276,8 @@ class SimFabric:
             for s in dev.sessions.values():
                 up = self.link_up(name, s.peer_device) and (name, s.peer_ip) not in self.proto_down
                 if up and s.state != "Established":
-                    s.conns += 1
+                    s.conns += 1  # re-established: OPEN renegotiates the hold time
+                    s.hold_ms = 1000 * min(dev.hold_s(), self.devices[s.peer_device].hold_s())
                 s.state = "Established" if up else "Active"
 
     def protocol_down(self, device: str, peer_device: str) -> None:
@@ -251,6 +296,21 @@ class SimFabric:
         dev = self.devices[device]
         s = dev.sessions[peer_ip]
         peer = self.devices[s.peer_device]
+        leaf = device if device.startswith("leaf") else s.peer_device
+        spine = s.peer_device if leaf == device else device
+        self.clears.append(
+            {
+                "issuer": device,
+                "peer_device": s.peer_device,
+                "leaf": leaf,
+                "leaf_other_uplinks_established": [
+                    o.state == "Established"
+                    for o in self.devices[leaf].sessions.values()
+                    if o.peer_device != spine
+                ],
+                "negotiated_before_ms": s.hold_ms,
+            }
+        )
         self.proto_down.discard((device, peer_ip))
         for ps in peer.sessions.values():
             if ps.peer_device == device:
@@ -269,6 +329,13 @@ class SimFabric:
 
     def writes(self, device: str) -> list[tuple[str, ...]]:
         return [c for c in self.devices[device].log if _is_sim_write(c)]
+
+
+def _hold_of(frr_text: str) -> int | None:
+    for line in frr_text.splitlines():
+        if m := _TIMERS_RE.match(line.strip()):
+            return int(m.group(2))
+    return None
 
 
 def _is_sim_write(argv: tuple[str, ...]) -> bool:

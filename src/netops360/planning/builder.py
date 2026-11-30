@@ -5,7 +5,7 @@ target set, a current-state snapshot digest, the per-device diff (+digest),
 precheck outcomes (+digest), a risk/blast-radius classification derived from
 roles and redundancy, the recovery strategy and the ordered operations
 (canary leaf first, then batches; spines one per batch; BGP session resets one
-at a time, only where negotiated parameters differ from intent).
+at a time, placed in the stage where the negotiated hold actually changes).
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from netops360.clock import Clock, iso
+from netops360.deployment.sessions import clear_argv
 from netops360.domain.models import Role
 from netops360.errors import NetOps360Error
 from netops360.evidence.bundle import git_info
@@ -39,6 +40,7 @@ from netops360.sonic.apply import saved_matches_running
 from netops360.sonic.client import SonicClient
 from netops360.sonic.configdb import compute_patch
 from netops360.sonic.frr_config import compute_delta, parse_frr_config
+from netops360.sonic.parsers import BgpNeighbor
 
 # `frr defaults traditional` (observed: bgpTimerConfiguredHoldTimeMsecs 180000).
 FRR_DEFAULT_TIMERS = (60, 180)
@@ -63,7 +65,10 @@ def candidate_timers(frr_text: str) -> tuple[int, int]:
 
 
 def expected_hold_ms(gen: GeneratedEnv, a: str, b: str) -> int:
-    """Hold time negotiated in OPEN is the lower of both ends' configured values."""
+    """Negotiated hold once BOTH ends run intent: the lower of their intended values.
+
+    Not the expectation mid-rollout or for a partial rollout: there the peer may still
+    run another value (see ``place_session_resets`` and ``checks.check_bgp_hold``)."""
     return 1000 * min(
         candidate_timers(gen.candidate_frr(a))[1], candidate_timers(gen.candidate_frr(b))[1]
     )
@@ -147,46 +152,190 @@ def check_stages(gen: GeneratedEnv, stages: list[Stage]) -> None:
 
 
 # --------------------------------------------------------------------------- session resets
+#
+# Hold time is negotiated in OPEN as min(local configured, peer configured) and only
+# changes when the session re-establishes (ADR-0015 + addendum). The planner therefore
+# simulates, per session, the configured holds of both ends across the stage order
+# (initial = live configured values read at plan time; after an end's stage = its
+# intended value) and places a reset in exactly the stages where the negotiated value
+# would change, issued from the end changed in that stage. After every stage the
+# invariant "negotiated == min(both ends' current configured hold)" then holds, which
+# is what the postcheck verifies against the peer's live configured value.
+#
+# Timer decrease (both ends): the first end changed lowers the min -> reset in that
+# (leaf) stage. Timer increase: the min only rises once the later end is changed ->
+# reset in that (spine) stage, issued from the spine toward the leaf.
+
+
+def intended_hold_ms(gen: GeneratedEnv, device: str) -> int:
+    return 1000 * candidate_timers(gen.candidate_frr(device))[1]
+
+
+def address_seen_from(gen: GeneratedEnv, device: str, peer_device: str) -> str:
+    """``device``'s BGP address as ``peer_device`` sees it (its neighbor key there)."""
+    for p in gen.expectations["bgp"]["devices"][peer_device]["peers"]:
+        if p["peer_device"] == device:
+            return str(p["peer_ip"])
+    raise PlanningError(f"{peer_device} has no BGP peer entry for {device}")
+
+
+@dataclass(frozen=True)
+class SessionView:
+    """Live view of one BGP session (both ends), read at plan time."""
+
+    a: str
+    b: str
+    ip_on_a: str  # b's address as a sees it (a's neighbor key)
+    ip_on_b: str  # a's address as b sees it
+    configured_a_ms: int
+    configured_b_ms: int
+    negotiated_ms: int | None  # None: not Established on either end (unknown)
+
+    def other(self, end: str) -> str:
+        return self.b if end == self.a else self.a
+
+    def ip_from(self, end: str) -> str:
+        return self.ip_on_a if end == self.a else self.ip_on_b
 
 
 @dataclass(frozen=True)
 class SessionReset:
-    device: str  # where the reset is issued
+    device: str  # where the reset is issued (the end changed in this stage)
     peer_device: str
-    peer_ip: str
-    observed_hold_ms: int
-    expected_hold_ms: int
+    peer_ip: str  # peer's address as seen from `device`
+    observed_hold_ms: int  # negotiated before this reset (0: unknown / not Established)
+    expected_hold_ms: int  # negotiated after this reset
+    stage: str = ""
+    local_configured_ms: int = 0
+    peer_configured_ms: int = 0
+
+
+def session_views(
+    gen: GeneratedEnv, targets: list[str], switches: dict[str, SonicClient]
+) -> list[SessionView]:
+    """Every session with at least one targeted end, read live from BOTH ends.
+
+    Fails closed (PlanningError) when an end cannot be read: the reset schedule and the
+    postcheck expectation depend on the peer's live configured hold.
+    """
+    cache: dict[str, dict[str, BgpNeighbor]] = {}
+
+    def neighbors(dev: str) -> dict[str, BgpNeighbor]:
+        if dev not in cache:
+            try:
+                cache[dev] = switches[dev].bgp_neighbors()
+            except (KeyError, NetOps360Error) as exc:
+                raise PlanningError(
+                    f"cannot read BGP neighbors of {dev} (needed for the hold-time "
+                    f"schedule of its sessions): {exc}"
+                ) from None
+        return cache[dev]
+
+    running_hold: dict[str, int] = {}
+
+    def configured(dev: str, peer_ip: str) -> int:
+        n = neighbors(dev).get(peer_ip)
+        if n is not None and n.configured_hold_ms > 0:
+            return n.configured_hold_ms
+        if dev not in running_hold:  # session absent: fall back to the running config
+            try:
+                running_hold[dev] = 1000 * candidate_timers(switches[dev].frr_running_config())[1]
+            except (NetOps360Error, ValueError) as exc:
+                raise PlanningError(f"cannot read FRR running config of {dev}: {exc}") from None
+        return running_hold[dev]
+
+    out: list[SessionView] = []
+    seen: set[frozenset[str]] = set()
+    for name in sorted(targets):
+        for p in gen.expectations["bgp"]["devices"][name]["peers"]:
+            peer = str(p["peer_device"])
+            pair = frozenset((name, peer))
+            if pair in seen:
+                continue
+            seen.add(pair)
+            a, b = sorted((name, peer))
+            ip_on_a = address_seen_from(gen, b, a)
+            ip_on_b = address_seen_from(gen, a, b)
+            na, nb = neighbors(a).get(ip_on_a), neighbors(b).get(ip_on_b)
+            negotiated = next(
+                (n.hold_ms for n in (na, nb) if n is not None and n.state == "Established"),
+                None,
+            )
+            out.append(
+                SessionView(
+                    a=a,
+                    b=b,
+                    ip_on_a=ip_on_a,
+                    ip_on_b=ip_on_b,
+                    configured_a_ms=configured(a, ip_on_a),
+                    configured_b_ms=configured(b, ip_on_b),
+                    negotiated_ms=negotiated,
+                )
+            )
+    return out
+
+
+def stale_reset_issuers(
+    gen: GeneratedEnv, targets: list[str], views: list[SessionView], changed: set[str]
+) -> set[str]:
+    """Targets that need a reset-only stage: a session whose negotiated hold already
+    differs from min(both configured) while neither end changes configuration. Issued
+    from the leaf end when it is a target, else from the targeted end."""
+    out: set[str] = set()
+    for v in views:
+        if v.a in changed or v.b in changed:
+            continue  # the timeline places the reset in that end's stage
+        if v.negotiated_ms == min(v.configured_a_ms, v.configured_b_ms):
+            continue
+        ends = [e for e in (v.a, v.b) if e in targets]
+        leaves = [e for e in ends if gen.devices[e].role is Role.LEAF]
+        out.add((leaves or ends)[0])
+    return out
+
+
+def place_session_resets(
+    gen: GeneratedEnv, targets: list[str], views: list[SessionView], stages: list[Stage]
+) -> list[SessionReset]:
+    """Timeline per session across ``stages``: reset where the negotiated value changes."""
+    stage_of = {d: (i, st.name) for i, st in enumerate(stages) for d in st.devices}
+    out: list[SessionReset] = []
+    for v in views:
+        cfg = {v.a: v.configured_a_ms, v.b: v.configured_b_ms}
+        negotiated = v.negotiated_ms
+        ends = sorted((e for e in (v.a, v.b) if e in stage_of), key=lambda e: stage_of[e][0])
+        if len(ends) == 2 and stage_of[ends[0]][0] == stage_of[ends[1]][0]:
+            raise PlanningError(f"both ends of session {v.a}<->{v.b} in one stage")
+        for end in ends:
+            if end in targets:
+                cfg[end] = intended_hold_ms(gen, end)
+            new = min(cfg.values())
+            if new == negotiated:
+                continue
+            peer = v.other(end)
+            out.append(
+                SessionReset(
+                    device=end,
+                    peer_device=peer,
+                    peer_ip=v.ip_from(end),
+                    observed_hold_ms=negotiated or 0,
+                    expected_hold_ms=new,
+                    stage=stage_of[end][1],
+                    local_configured_ms=cfg[end],
+                    peer_configured_ms=cfg[peer],
+                )
+            )
+            negotiated = new
+    return sorted(out, key=lambda r: (stage_of[r.device][0], r.device, r.peer_device))
 
 
 def plan_session_resets(
-    gen: GeneratedEnv, targets: list[str], switches: dict[str, SonicClient]
+    gen: GeneratedEnv,
+    targets: list[str],
+    switches: dict[str, SonicClient],
+    stages: list[Stage],
 ) -> list[SessionReset]:
-    """Sessions whose negotiated hold time differs from what intent yields after the change.
-
-    Each session is reset from exactly one end: the leaf when it is a target, else the
-    targeted spine. Negotiated values are read from the issuing end (both ends report
-    the same negotiated hold).
-    """
-    out: list[SessionReset] = []
-    seen: set[frozenset[str]] = set()
-    for name in sorted(targets):
-        peers = gen.expectations["bgp"]["devices"][name]["peers"]
-        neighbors = switches[name].bgp_neighbors()
-        for p in peers:
-            pair = frozenset((name, p["peer_device"]))
-            if pair in seen:
-                continue
-            leaf_end = name if gen.devices[name].role is Role.LEAF else p["peer_device"]
-            issuer = leaf_end if leaf_end in targets else name
-            if issuer != name:
-                continue
-            seen.add(pair)
-            n = neighbors.get(p["peer_ip"])
-            want = expected_hold_ms(gen, name, p["peer_device"])
-            have = n.hold_ms if n is not None else 0
-            if have != want:
-                out.append(SessionReset(name, p["peer_device"], p["peer_ip"], have, want))
-    return out
+    """Resets for a given stage order (reads both ends of every targeted session)."""
+    return place_session_resets(gen, targets, session_views(gen, targets, switches), stages)
 
 
 # --------------------------------------------------------------------------- risk
@@ -247,7 +396,8 @@ def recovery_strategy(plan_id: str) -> dict[str, Any]:
         "config, FRR running/saved config, version, BGP state, digests)",
         "config_db": f"GCU 'config rollback {checkpoint_name(plan_id)}' (checkpoint per plan)",
         "frr": "compensating vtysh delta from current owned constructs back to the backup",
-        "sessions": "sessions reset during apply are reset again, one at a time",
+        "sessions": "sessions reset during apply are reset again, one at a time, from the "
+        "end that reset them; each must then negotiate min(both ends' configured hold)",
         "validation": "rollback succeeds only after config, services, BGP, routes/ECMP and "
         "host reachability validate",
         "on_failure": "RECOVERY_REQUIRED: device locks held; no automatic retry; operator "
@@ -295,13 +445,22 @@ def build_plan(
         prechecks += results
         if precheck_details is not None:
             precheck_details[name] = details
-    resets = plan_session_resets(gen, targets, switches)
+    views = session_views(gen, targets, switches)
+    changed = {d for d, df in diff.items() if not df.empty}
+    reset_only = stale_reset_issuers(gen, targets, views, changed)
+    with_ops = sorted(changed | reset_only)
+    exercising = {d for d, df in diff.items() if df.writes_config} | reset_only
+    stages = order_stages(gen, with_ops, leaf_batch_size, exercising)
+    resets = place_session_resets(gen, targets, views, stages)
+    if {r.device for r in resets} - exercising:
+        # A device that only resets sessions also exercises the change: let the canary
+        # choice see it, then re-place the resets on the final stage order.
+        exercising |= {r.device for r in resets}
+        stages = order_stages(gen, with_ops, leaf_batch_size, exercising)
+        resets = place_session_resets(gen, targets, views, stages)
     by_device: dict[str, list[SessionReset]] = {}
     for r in resets:
         by_device.setdefault(r.device, []).append(r)
-    with_ops = sorted({d for d, df in diff.items() if not df.empty} | set(by_device))
-    exercising = {d for d, df in diff.items() if df.writes_config} | set(by_device)
-    stages = order_stages(gen, with_ops, leaf_batch_size, exercising)
     ops: list[Operation] = []
     cp = checkpoint_name(plan_id)
 
@@ -335,9 +494,14 @@ def build_plan(
                     True,
                     peer_ip=r.peer_ip,
                     peer_device=r.peer_device,
-                    command=["vtysh", "-c", f"clear bgp ipv4 unicast {r.peer_ip}"],
-                    reason=f"negotiated hold {r.observed_hold_ms} ms != intended "
-                    f"{r.expected_hold_ms} ms (hold time is negotiated in OPEN)",
+                    command=clear_argv(r.peer_ip),
+                    negotiated_hold_before_ms=r.observed_hold_ms,
+                    negotiated_hold_after_ms=r.expected_hold_ms,
+                    reason=f"negotiated hold {r.observed_hold_ms} ms -> {r.expected_hold_ms} ms: "
+                    f"once {dev} is configured, min({dev} {r.local_configured_ms} ms, "
+                    f"{r.peer_device} {r.peer_configured_ms} ms) differs from the negotiated "
+                    "value (hold time is negotiated in OPEN; it changes only when the "
+                    "session re-establishes)",
                 )
             add(st.name, dev, "postcheck")
             add(st.name, dev, "persist")

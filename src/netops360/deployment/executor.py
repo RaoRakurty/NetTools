@@ -53,7 +53,6 @@ from netops360.jobs.states import TERMINAL, JobState
 from netops360.jobs.store import Job, JobStore, LeaseLostError, LockLostError, LockUnavailableError
 from netops360.lab.generated import GeneratedEnv
 from netops360.lab.host_client import HostClient
-from netops360.planning.builder import expected_hold_ms
 from netops360.planning.models import ChangePlan, Operation, precheck_digest
 from netops360.planning.prechecks import device_prechecks
 from netops360.planning.snapshot import combined_digest, snapshot_digests
@@ -73,7 +72,7 @@ from netops360.transports.base import (
     TransportIdentity,
 )
 from netops360.validation.change import compare, fabric_snapshot
-from netops360.validation.live import CheckResult, LiveContext
+from netops360.validation.live import CheckResult, LiveContext, wait_for
 from netops360.validation.suite import run_validation
 
 Echo = Callable[[str], None]
@@ -690,6 +689,29 @@ class ChangeExecutor:
             raise DiffMismatchError(dev, "FRR delta", approved.frr_delta, delta)
         self.rec.result("approved-diff-binding", True, dev)
 
+    def reset_target_hold(
+        self, c: SonicClient, dev: str, peer_ip: str, peer_dev: str, op: Operation
+    ) -> int:
+        """Negotiated hold a reset from ``dev`` will produce: min(local configured, the
+        PEER's live configured hold). Fails closed (NeedRollback, nothing written) when the
+        peer cannot be read, or when the value differs from the one the plan scheduled
+        (``negotiated_hold_after_ms``; absent in plans built before the ADR-0015 addendum)."""
+        n = c.bgp_neighbors().get(peer_ip)
+        peer_cfg, err = checks.peer_configured_hold_ms(self.switches, self.gen, dev, peer_dev)
+        if n is None or n.configured_hold_ms <= 0 or peer_cfg is None:
+            raise NeedRollback(
+                f"{dev}: cannot derive the negotiated hold for {peer_ip} "
+                f"({err or 'local configured hold unknown'}); reset not attempted"
+            )
+        want = min(n.configured_hold_ms, peer_cfg)
+        planned = op.detail.get("negotiated_hold_after_ms")
+        if planned is not None and int(planned) != want:
+            raise NeedRollback(
+                f"{dev}: reset of {peer_ip} would negotiate {want} ms, plan scheduled "
+                f"{planned} ms (configured holds changed); reset not attempted"
+            )
+        return want
+
     def run_op(self, ctx: LiveContext, op: Operation) -> None:
         dev = op.device
         prog = self.progress.setdefault(dev, DeviceProgress()) if dev else DeviceProgress()
@@ -765,10 +787,14 @@ class ChangeExecutor:
         elif op.kind == "bgp-session-reset":
             assert c is not None  # noqa: S101
             peer_ip, peer_dev = str(op.detail["peer_ip"]), str(op.detail["peer_device"])
-            want = expected_hold_ms(self.gen, dev, peer_dev)
+            try:
+                want = self.reset_target_hold(c, dev, peer_ip, peer_dev, op)
+            except NeedRollback:
+                self.write_phase("verified", f"{step}:refused")
+                raise
             now_n = c.bgp_neighbors().get(peer_ip)
             if now_n is not None and now_n.state == "Established" and now_n.hold_ms == want:
-                # Idempotent: already renegotiated (e.g. reset from the other end earlier).
+                # Idempotent: already renegotiated (e.g. the session re-established since).
                 self.step(
                     StepOutcome(
                         dev,
@@ -858,7 +884,7 @@ class ChangeExecutor:
     def hold_extra(self, ctx: LiveContext) -> Callable[[str], list[CheckResult]]:
         def extra(name: str) -> list[CheckResult]:
             if name in self.plan.targets:
-                return [checks.check_bgp_hold(ctx.switches[name], ctx.gen)]
+                return [checks.check_bgp_hold(ctx, name)]
             return []
 
         return extra
@@ -936,6 +962,18 @@ class ChangeExecutor:
                     ctx.switches[dev], ctx.gen, prog.backup.config_db, prog.backup.frr_running
                 )
             )
+        for dev in self.touched:
+            ips = set(self.progress[dev].resets)
+            if ips:
+                # Sessions reset during the job (apply and rollback) must have negotiated
+                # min(both ends' live configured hold) once every device is restored.
+                results.append(
+                    wait_for(
+                        ctx,
+                        lambda d=dev, i=ips: checks.check_bgp_hold_consistent(ctx, d, i),  # type: ignore[misc]
+                        30,
+                    )
+                )
         ok = self.record_checks(results)
         self.say("rollback validation: full non-disruptive suite (running == backup)")
         untouched_targets = set(self.plan.targets) - set(self.touched)
