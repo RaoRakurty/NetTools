@@ -240,9 +240,11 @@ def wait_for_server(
 class TlsRecorder(Protocol):
     """The part of :class:`~netops360.evidence.bundle.EvidenceRecorder` used here."""
 
-    def snapshot(self, phase: str, device: str, name: str, content: Any) -> None: ...
+    def snapshot(self, phase: str, device: str, name: str, content: Any) -> None:
+        """Store one evidence snapshot."""
 
-    def result(self, name: str, passed: bool, device: str = "", **detail: Any) -> bool: ...
+    def result(self, name: str, passed: bool, device: str = "", **detail: Any) -> bool:
+        """Record one check result and return ``passed``."""
 
 
 def enable_mutual_tls(
