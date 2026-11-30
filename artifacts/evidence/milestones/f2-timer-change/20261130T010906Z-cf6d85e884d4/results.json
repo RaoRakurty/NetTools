@@ -1,0 +1,275 @@
+{
+  "checks": [
+    {
+      "check": "precheck:sonic-identity",
+      "detail": {},
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "precheck:single-bgp-owner",
+      "detail": {},
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "precheck:gcu-available",
+      "detail": {},
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "precheck:ready-for-writes",
+      "detail": {},
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "precheck:services-running",
+      "detail": {},
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "precheck:bgp-established",
+      "detail": {},
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "precheck:interfaces-and-ips",
+      "detail": {},
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "precheck:frr-owned-constructs-parseable",
+      "detail": {},
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "precheck:not-held-for-recovery",
+      "detail": {},
+      "device": "leaf1",
+      "passed": true
+    },
+    {
+      "check": "precheck:sonic-identity",
+      "detail": {},
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "precheck:single-bgp-owner",
+      "detail": {},
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "precheck:gcu-available",
+      "detail": {},
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "precheck:ready-for-writes",
+      "detail": {},
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "precheck:services-running",
+      "detail": {},
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "precheck:bgp-established",
+      "detail": {},
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "precheck:interfaces-and-ips",
+      "detail": {},
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "precheck:frr-owned-constructs-parseable",
+      "detail": {},
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "precheck:not-held-for-recovery",
+      "detail": {},
+      "device": "leaf2",
+      "passed": true
+    },
+    {
+      "check": "precheck:sonic-identity",
+      "detail": {},
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "precheck:single-bgp-owner",
+      "detail": {},
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "precheck:gcu-available",
+      "detail": {},
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "precheck:ready-for-writes",
+      "detail": {},
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "precheck:services-running",
+      "detail": {},
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "precheck:bgp-established",
+      "detail": {},
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "precheck:interfaces-and-ips",
+      "detail": {},
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "precheck:frr-owned-constructs-parseable",
+      "detail": {},
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "precheck:not-held-for-recovery",
+      "detail": {},
+      "device": "leaf3",
+      "passed": true
+    },
+    {
+      "check": "precheck:sonic-identity",
+      "detail": {},
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "precheck:single-bgp-owner",
+      "detail": {},
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "precheck:gcu-available",
+      "detail": {},
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "precheck:ready-for-writes",
+      "detail": {},
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "precheck:services-running",
+      "detail": {},
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "precheck:bgp-established",
+      "detail": {},
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "precheck:interfaces-and-ips",
+      "detail": {},
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "precheck:frr-owned-constructs-parseable",
+      "detail": {},
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "precheck:not-held-for-recovery",
+      "detail": {},
+      "device": "spine1",
+      "passed": true
+    },
+    {
+      "check": "precheck:sonic-identity",
+      "detail": {},
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "precheck:single-bgp-owner",
+      "detail": {},
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "precheck:gcu-available",
+      "detail": {},
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "precheck:ready-for-writes",
+      "detail": {},
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "precheck:services-running",
+      "detail": {},
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "precheck:bgp-established",
+      "detail": {},
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "precheck:interfaces-and-ips",
+      "detail": {},
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "precheck:frr-owned-constructs-parseable",
+      "detail": {},
+      "device": "spine2",
+      "passed": true
+    },
+    {
+      "check": "precheck:not-held-for-recovery",
+      "detail": {},
+      "device": "spine2",
+      "passed": true
+    }
+  ],
+  "steps": []
+}

@@ -68,7 +68,15 @@ The offline simulator already modelled min() and renegotiation only on reset. It
 - the mid-rollout expectation, and fail closed when the peer is unreadable;
 - rollback after spine-side resets.
 
-Not yet re-run live. That a spine-side reset yields 12 s once both ends run 12 s follows from RFC 4271 and the min() behaviour observed above. It has not been observed directly.
+**Re-run live (2026-11-30, `milestones/f2-timer-change/`):**
+- **Increase 9 → 12 s, job `28b7180c`: SUCCEEDED.**
+  - 31 writes, 4 stages.
+  - The resets ran from spine1 in batch-2 and from spine2 in batch-3, one at a time and guarded.
+  - All 12 session views were Established, configured 12000 / negotiated 12000.
+- **Decrease back to 9 s, job `1bcaed17`: SUCCEEDED.**
+  - The resets ran from the leaves in the canary and batch-1 stages.
+  - All 12 views ended at 9000/9000.
+- **Observed directly:** a spine-side reset yields 12 s once both ends run 12 s. FRR 10.4.1 applies `no timers bgp 3 9` / `timers bgp 3 12` without dropping the session (the session stays up until the planned reset).
 
 ## Revisit triggers
 BFD enabled post-MVP; observed flapping; hardware deployment.

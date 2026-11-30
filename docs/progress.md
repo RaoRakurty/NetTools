@@ -2,7 +2,13 @@
 
 Newest entry first. Each entry covers: current slice, completed work, test results, blockers, next smallest step, uncommitted work.
 
-## 2026-11-30 — BGP timer increase rollout fixed (TESTED_OFFLINE)
+## 2026-11-30 — BGP timer increase rollout fixed (TESTED_LIVE_VS + VM)
+
+- **Live re-run with the fix (`milestones/f2-timer-change/`):**
+  - 9 → 12 s, job `28b7180c`: SUCCEEDED, 31 writes, spine-side resets in batch-2/3, 12/12 session views at 12000/12000.
+  - 12 → 9 s, job `1bcaed17`: SUCCEEDED, 31 writes, leaf-side resets, back to 9000/9000.
+  - These are the first real non-empty changes since F2: the per-device approved-diff binding was checked live on every write.
+  - During the rollout, drift alerts on devices not yet changed opened 2 incidents. They closed with no plan proposed (PR #9 rule).
 
 - **Live finding:** job b7beda6a raised the hold timer 9 → 12 s on all 5 switches. It was ROLLED_BACK at the canary leaf1 postcheck (`bgp-hold-time`); the rollback validated and the other devices got 0 writes.
   - Root cause: the expectation was min(both ends' *intended* hold), but mid-rollout the peer still runs its old value.
