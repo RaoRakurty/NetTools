@@ -240,3 +240,20 @@ def test_lab_runner_cleanup_trap_uses_a_global_run_dir() -> None:
     assert re.search(r"^RUN_DIR=\"\"$", text, re.MULTILINE), "RUN_DIR must be global"
     assert "local run_dir" not in text and "local RUN_DIR" not in text
     assert "trap cleanup EXIT" in text
+
+
+def test_image_fetch_script_pins_match_the_documented_tested_build() -> None:
+    """scripts/fetch-sonic-images.sh must pin the same build the docs and intent record."""
+    script = (REPO_ROOT / "scripts" / "fetch-sonic-images.sh").read_text()
+    matrix = (REPO_ROOT / "docs" / "compatibility_matrix.md").read_text()
+    fabric = yaml.safe_load((REPO_ROOT / "intent" / "fabric.yml").read_text())["platform"]
+    vs_sha = re.search(r'^VS_SHA256="([0-9a-f]{64})"$', script, re.MULTILINE)
+    vs_id = re.search(r'^VS_IMAGE_ID="(sha256:[0-9a-f]{64})"$', script, re.MULTILINE)
+    assert vs_sha and vs_id
+    assert f"`{vs_sha.group(1)[:8]}…{vs_sha.group(1)[-5:]}`" in matrix
+    assert vs_id.group(1) in matrix
+    assert 'VS_TAG="docker-sonic-vs:${BRANCH}"' in script
+    assert fabric["switch_image"] == "docker-sonic-vs:202511"
+    assert 'VM_TAG="vrnetlab/sonic_sonic-vs:${BRANCH}-${BUILD}"' in script
+    assert fabric["switch_vm_image"] == "vrnetlab/sonic_sonic-vs:202511-1290417"
+    assert "--https-only" in script  # downloads never fall back to plain HTTP

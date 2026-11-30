@@ -2,6 +2,20 @@
 
 Newest entry first. Each entry covers: current slice, completed work, test results, blockers, next smallest step, uncommitted work.
 
+## 2026-11-30 — one-command install for forks
+
+- **`make install`** (`scripts/install.sh`): host checks (never runs sudo; prints the exact install commands for anything missing), uv (pinned, user-local), `make setup`, SONiC image, intent/generate/doctor checks.
+  - `INSTALL_ARGS=--lab` also deploys `full`, validates (50 checks) and starts monitoring.
+  - `--with-vm` builds sonic-vm and uses `full-gnmi`: lab credentials file + lab CA, `lab-up-gnmi`, `gnmi-tls`.
+- **`make images`** (`scripts/fetch-sonic-images.sh`): `wget --https-only` from the SONiC build server, SHA-256 check against build 1290417, `docker load` + tag, image-ID check. It fails closed when upstream has moved to a newer build (`--accept-unpinned` to override). `--vm` builds the vrnetlab image at the pinned commit; `--from-dir` for offline files.
+- **Tested here:**
+  - `make install` end to end, with the image skipped because it was already loaded.
+  - The verify + `docker load` path with the real file under a temporary tag: tested image ID.
+  - The SHA-mismatch refusal.
+  - Not tested: a real download from upstream (the owner declined the network probe) and `--with-vm` from scratch.
+- **Docs:** `docs/getting_started.md` (requirements, the sources wget must reach, flags, hash-mismatch handling, Grafana login, troubleshooting); README quick start.
+- **Also:** `make doctor` shows Containerlab's `version:` line instead of its ASCII banner; a policy test keeps the script's pins in line with the compatibility matrix and intent.
+
 ## 2026-11-30 — MVP complete, v0.2.0
 
 - **Merged today:**

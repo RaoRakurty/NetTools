@@ -31,19 +31,24 @@ Status per slice: [docs/implementation_status.md](docs/implementation_status.md)
 
 ## Quick start
 
-Prerequisites: Linux x86_64 with Docker, Containerlab ≥ 0.83, and `uv` ([docs/environment.md](docs/environment.md) has the exact versions). Docker group membership is root-equivalent; see the threat model.
+**One command** (after Docker and Containerlab are installed; full guide: [docs/getting_started.md](docs/getting_started.md)):
 
 ```bash
-make setup            # uv sync --locked (Python 3.12, pinned deps)
-make ci-local         # lint, mypy, unit/contract/offline tests, generate --check, audit, SBOM
-make intent-validate  # validate both environments
-make generate         # deterministic artifacts under artifacts/generated/<env>/
+git clone https://github.com/RaoRakurty/NetTools.git && cd NetTools
+make install INSTALL_ARGS=--lab   # uv + Python env + SONiC image (wget, SHA-256 checked) + deploy + validate + monitoring
+```
 
-# Lab (needs the pinned SONiC image loaded as docker-sonic-vs:202511; see ADR-0006)
-make lab-up           # full fabric: deploy + bootstrap to intent (writes evidence)
-make validate LAB_ENV=full
-make telemetry-up     # Prometheus/Alertmanager/Grafana (127.0.0.1) + exporter
-make demo             # guided walkthrough (non-disruptive by default)
+`make install` alone stops before deploying. Add `--with-vm` for the `full-gnmi` environment (leaf3 as sonic-vm with gNMI). The image downloads use `wget`, so this host must be able to reach the sources listed in the getting-started guide.
+
+Everyday commands:
+
+```bash
+make lab-health LAB_ENV=full   # read-only health
+make validate LAB_ENV=full     # live suite + evidence (DISRUPTIVE but restoring)
+make telemetry-up              # Prometheus/Alertmanager/Grafana (127.0.0.1) + exporter
+make demo                      # guided walkthrough (non-disruptive by default)
+make ci-local                  # lint, mypy, offline tests, generate --check, audit, SBOM
+make lab-down LAB_ENV=full     # tear down
 ```
 
 Grafana on a remote lab host: `ssh -N -L 3000:127.0.0.1:3000 <user>@<lab-host>`, then open http://localhost:3000.

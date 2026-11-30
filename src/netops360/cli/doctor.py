@@ -59,8 +59,10 @@ def _tool(name: str, binary: str | None, argv_tail: Sequence[str], run: Runner) 
     if binary is None:
         return Check(name, MISSING, "not found on PATH")
     try:
-        first = run([binary, *argv_tail]).splitlines()
-        return Check(name, OK, first[0] if first else binary)
+        lines = run([binary, *argv_tail]).splitlines()
+        # containerlab prints an ASCII-art banner first; prefer its "version:" line.
+        tagged = [ln.strip() for ln in lines if ln.strip().startswith("version:")]
+        return Check(name, OK, tagged[0] if tagged else (lines[0] if lines else binary))
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
         return Check(name, WARN, f"{binary}: {exc}")
 

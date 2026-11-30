@@ -19,7 +19,7 @@ PARAMS ?=
 BUNDLE ?=
 DOCTOR_ARGS ?=
 
-.PHONY: help setup lint format typecheck test test-unit intent-validate generate doctor clean
+.PHONY: help install images setup lint format typecheck test test-unit intent-validate generate doctor clean
 
 help: ## List targets
 	@echo "NetOps360 make targets:"
@@ -35,6 +35,12 @@ help: ## List targets
 	@echo "           BUNDLE=<evidence dir> (evidence-verify; default newest), UV=$(UV)"
 	@echo "Disruptive targets: validate (shuts uplinks, always restores: bypass test),"
 	@echo "           scenario (refuses unless NETOPS360_ALLOW_FAULTS=1 is set)"
+
+install: ## ONE COMMAND: toolchain + env + SONiC image + checks (INSTALL_ARGS=--lab | --with-vm)
+	scripts/install.sh $(INSTALL_ARGS)
+
+images: ## Download (wget), verify SHA-256 and load the SONiC image(s) (IMAGE_ARGS=--vm)
+	scripts/fetch-sonic-images.sh $(IMAGE_ARGS)
 
 setup: ## Create .venv from the lockfile (uv sync --locked)
 	$(UV) sync --locked
