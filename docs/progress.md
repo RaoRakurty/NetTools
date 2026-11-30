@@ -2,6 +2,22 @@
 
 Newest entry first. Each entry covers: current slice, completed work, test results, blockers, next smallest step, uncommitted work.
 
+## 2026-11-30 — MVP complete, v0.2.0
+
+- **Merged today:**
+  - PR #5–#7: live-lab first runs, runner cleanup, hash-locked pip-audit (F18).
+  - PR #8: sonic-vm `lab redeploy-node`, plus the FEATURE readiness fix it found live.
+  - PR #9: held change locks count as maintenance in diagnosis.
+  - PR #10: hold-timer increase rollouts.
+- **Live proofs:**
+  - leaf3 redeploy 254 s.
+  - Real changes 9→12→9 s, both SUCCEEDED.
+  - Two live-lab runs from GitHub.
+- **Final regression:** 50/50 live checks; live pytest 21 passed / 3 skipped (fault-gated); 1030 offline tests; CI green.
+- **Open by design:** see `docs/implementation_status.md` "Overall".
+- **Next smallest step (optional):** pick a license; run a disruptive `make validate LAB_ENV=full-gnmi` before a demo.
+
+
 ## 2026-11-30 — BGP timer increase rollout fixed (TESTED_LIVE_VS + VM)
 
 - **Live re-run with the fix (`milestones/f2-timer-change/`):**

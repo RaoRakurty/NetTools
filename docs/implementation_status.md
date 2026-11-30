@@ -1,6 +1,16 @@
 # Implementation status
 
-Last updated: 2026-11-29. Status words are defined in `CLAUDE.md`.
+Last updated: 2026-11-30. Status words are defined in `CLAUDE.md`.
+
+## Overall: MVP complete (v0.2.0)
+Every slice in `docs/project_spec.md` is implemented and tested at the level shown below. Final regression on `main` (2026-11-30): `lab validate` 50/50 (`artifacts/evidence/20261130T012614Z-f1bc7145b66b`); live pytest 21 passed, 3 skipped (fault tests, which need an explicit `NETOPS360_ALLOW_FAULTS=1`); 1030 offline tests; CI green on GitHub; live-lab runs from GitHub on the lab host.
+
+Open by design, not unfinished work:
+- self-approval (single engineer, audit-flagged);
+- `reset-bgp-session` live drill (ADR-0016: not reproducible without a contrived fault);
+- API TLS (F6) and SSH host-key pinning before bootstrap (F15): ACCEPTED-RISK on this host-local lab;
+- the license choice (`LICENSE` is an Apache-2.0 placeholder).
+
 
 | Slice | Scope | Status | Gate evidence | Blockers |
 |---|---|---|---|---|

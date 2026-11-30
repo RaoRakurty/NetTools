@@ -104,7 +104,7 @@ flowchart LR
 | Finding | Row(s) | Status |
 |---|---|---|
 | F1 unexpected exception releases locks | T35 | IMPLEMENTED |
-| F2 approved diff not what is applied | T11 | IMPLEMENTED |
+| F2 approved diff not what is applied | T11 | IMPLEMENTED; exercised live by real changes (jobs 28b7180c, 1bcaed17; `milestones/f2-timer-change/`) |
 | F3 caller-selected self-approval / actor | T25 | IMPLEMENTED (lab default profile: ACCEPTED-RISK) |
 | F4 self-hosted runner boundary | T9, T24 | IMPLEMENTED (ephemeral on-demand runner, `lab` environment approval) + ACCEPTED-RISK (public repo, owner decision); live runs 46293664522, 46315211567 |
 | F5 unauthenticated DB writes / heartbeat | T26, T14 | IMPLEMENTED |
